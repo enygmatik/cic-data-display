@@ -1,0 +1,103 @@
+name: Promote tested CIC archive
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful default-branch CI run ID
+        required: true
+        type: string
+      artifact_id:
+        description: Candidate artifact ID
+        required: true
+        type: string
+      revision:
+        description: Tested commit SHA
+        required: true
+        type: string
+      version:
+        description: Tested version without v
+        required: true
+        type: string
+      digest:
+        description: Tested ZIP SHA-256
+        required: true
+        type: string
+      record:
+        description: Hardware checklist record reference
+        required: true
+        type: string
+      passed:
+        description: I confirm the hardware checklist passed
+        required: true
+        type: boolean
+      publish:
+        description: Publish after maintainer approval (unchecked runs verification only)
+        type: boolean
+        default: false
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.ref_protected
+    runs-on: ubuntu-24.04-arm
+    outputs:
+      archive: ${{ steps.check.outputs.archive }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+          artifact-ids: ${{ inputs.artifact_id }}
+          merge-multiple: true
+          path: candidate
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13'
+      - id: check
+        env:
+          APPROVAL: ${{ toJSON(inputs) }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .cic-dev/promote.py
+          make verify CANDIDATE=candidate
+          echo "$APPROVAL" > "$RUNNER_TEMP/approval.json"
+          jq -c . "$RUNNER_TEMP/approval.json" >> "$GITHUB_STEP_SUMMARY"
+  publish:
+    needs: verify
+    if: inputs.publish && vars.CIC_RELEASE_ENABLED == 'true'
+    environment: cic-release
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ARCHIVE: ${{ needs.verify.outputs.archive }}
+      DIGEST: ${{ inputs.digest }}
+      REVISION: ${{ inputs.revision }}
+      TAG: v${{ inputs.version }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+          artifact-ids: ${{ inputs.artifact_id }}
+          merge-multiple: true
+          path: candidate
+      - name: Publish unchanged bytes and confirm release download
+        run: |
+          cd candidate
+          echo "$DIGEST  $ARCHIVE" | sha256sum -c -
+          gh api "repos/$GH_REPO/git/refs" -X POST -f ref="refs/tags/$TAG" -f sha="$REVISION"
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes "Tested commit $REVISION" "$ARCHIVE" SHA256SUMS
+          gh release download "$TAG" -p "$ARCHIVE" -D downloaded
+          echo "$DIGEST  downloaded/$ARCHIVE" | sha256sum -c - || {
+            echo "::error::Release checksum mismatch. Withdraw this release immediately."
+            exit 1
+          }

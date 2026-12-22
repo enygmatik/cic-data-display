@@ -1,0 +1,14 @@
+/out/
+/.local/
+__pycache__/
+*.py[cod]
+.DS_Store
+.env
+*.zip
+*.img
+*.ifs
+*.bin
+*.so
+
+# Keep this project’s build tools visible despite a global .cic-dev/ ignore.
+!/.cic-dev/
