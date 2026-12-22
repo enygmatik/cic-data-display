@@ -18,7 +18,7 @@ Record the date, IDEmu release, firmware, CFW version, candidate digest and lang
 | Boot | BMW main menu appears and responds to the rotor. |
 | Framework | Confirm required CFW storage, REMOTE_HMI configuration and CFW app manager are available in the disposable guest. |
 | Installation | Confirm IDEmu supports a documented way to present the verified USB tree to CFW. Stop here if unavailable. Install through the guest app manager only. |
-| Rendering | Open the demo under Vehicle Information. Compare all three readings with `make preview`. Check the demo label, °C glyph, voltage decimal and clipping. |
+| Rendering | Open the demo under Vehicle Information. Compare all eight readings with `make preview`. When car settings are connected, switch units in the CIC and verify all five temperatures change together. Check the demo label, °C glyph, voltage decimal and clipping. |
 | Interaction | Rotate, press, go Back and reopen. Readings remain stable and the HMI stays responsive. |
 
 No step demonstrates live vehicle data or replaces the physical head unit check. If the emulator cannot load CFW, keep using offline preview and perform the remaining checks on hardware.

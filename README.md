@@ -1,6 +1,6 @@
 # cic-data-display
 
-A read-only demo for BMW CIC High using the [CIC Plugin Framework](https://github.com/josemalm32/cic-plugin-framework). Open **Vehicle Information → CIC Data Display (Demo)** to see three fixed readings. The plugin never queries the car. There is no validated vehicle build yet.
+A read-only demo for BMW CIC High using the [CIC Plugin Framework](https://github.com/josemalm32/cic-plugin-framework). Open **Vehicle Information → CIC Data Display (Demo)** to see eight simulated readings. The plugin never queries the car. There is no validated vehicle build yet.
 
 ## Try it locally
 
@@ -11,7 +11,13 @@ make test preview
 open out/preview.html
 ```
 
-The preview uses the same C callbacks as the module with a minimal host test double. It shows the actual row text in an illustrative layout. The CIC supplies the final typography, focus and navigation. See [IDEmu setup](docs/idemu.md) for the controller and layout checks.
+### Main dashboard
+
+The first of up to three dashboards displays boost pressure on a segmented 0–2 bar dial. Exhaust and intake temperatures sit above it. The right column shows battery voltage, gearbox temperature and digital RPM using icons, values and units. The lower band shows coolant and oil temperatures. Only this dashboard is available.
+
+Open `out/preview.html` for the Celsius fixture or `out/preview-f.html` for the Fahrenheit fixture. The standalone 1280 × 480 drawings are `out/engine.svg` and `out/engine-f.svg`. The preview approximates CIC typography using local system fonts.
+
+All five temperature values use a single unit preference per frame. The preview simulates the car setting. There is no in-app unit switch. The native demo currently defaults to Celsius until a verified car preference source can supply the unit. The SH4 module exposes the same data as text rows. Graphical rendering and controller behavior on the head unit remain unverified. See [IDEmu setup](docs/idemu.md).
 
 ## Prepare a target build
 
