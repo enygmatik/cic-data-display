@@ -128,7 +128,7 @@ function cell(s,x,y,w,big,peak){const c=peak?"":color(s),size=big?47:36;const t=
 function spot(s,x,y,w,big,peak,framed){const half=big?36:31,box=(c,k)=>`<rect x="${x-8}" y="${y-half}" width="${w+16}" height="${2*half}" fill="none" stroke="${c}" stroke-width="${k}"/>`;
  return(s?cell(s,x,y,w,big,peak):box('#4a5563',1.5))+(framed?box(O,4):'')}
 /* The dial scales to its sensor. */
-function dial(s,framed){const[full,numbers,unit]=DIALS[s.name],v=val(s),at=v===null?0:Math.max(0,Math.min(1,v/full)),c=color(s);
+function dial(s,framed){const[end,numbers,unit]=DIALS[s.name],v=val(s),at=v===null?0:Math.max(0,Math.min(1,v/end)),c=color(s);
  const P=(r,t)=>{const a=(150+240*t)*Math.PI/180;return(r*Math.cos(a)).toFixed(2)+' '+(r*Math.sin(a)).toFixed(2)};
  const sector=(f,t,fill)=>`<path fill="url(#${fill})" d="M${P(91,f)}A91 91 0 0 1 ${P(91,t)}L${P(79,t)}A79 79 0 0 0 ${P(79,f)}Z"/>`;
  let o=`<g text-anchor="middle" fill="#dbe7ff" transform="translate(320 270.4) scale(1.68)" role="img" aria-label="${s.name}: ${fmt(s,v)}"><path d="M-66.7 38.5A77 77 0 1 1 66.7 38.5" fill="none" stroke="#8291b8" stroke-opacity=".55" stroke-width="1"/>`;
@@ -183,7 +183,7 @@ function warning(p){const s=p.sensor,now=val(s),book=(x,y,way)=>`<g transform="t
  <g class="red">${icon(s,244,76,1.5)}</g>${T(350,118,s.name,38,'#f1f5f9')}
  ${T(244,232,'Now '+fmt(s,now)+'. Your limit is '+fmt(s,limits[s.name].max)+'.',38,'#f1f5f9')}
  ${T(244,280,'You set this limit in CIC Data Display.',38,'#f1f5f9')}${T(244,328,'It is not a BMW warning.',38,'#f1f5f9')}</g></g>`}
-/* Other dialogs reuse the panel over the live screen. */
+/* Other dialogs reuse the panel. */
 const alertBox=(s=warned())=>({kind:'alert',sensor:s,title:s.name+' above limit!',focus:0,close(){acked[s.name]=true;if(ours()&&!warned())focus=Math.max(0,focus-1)},
  list:[{t:'OK',a:'ok'}]});
 /* The sensors for the framed place. The dial gets its own short list and cannot be emptied. */

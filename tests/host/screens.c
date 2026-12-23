@@ -39,6 +39,10 @@ static void coolant(int value) {
 static void pick(int choice) {
     int list[UI_PICKER_ROWS], cursor, shows;
     for (int i = 0; i < UI_PICKER_ROWS && ui_picker(&ui, list, &cursor, &shows) && list[cursor] != choice; ++i) key(UI_TURN, 1);
+    if (!ui_picker(&ui, list, &cursor, &shows) || list[cursor] != choice) {
+        fprintf(stderr, "the sensor list has no row %d\n", choice);
+        exit(1);
+    }
     key(UI_PUSH, 0);
 }
 static int load(const char *path, struct DashboardFrame *f) {

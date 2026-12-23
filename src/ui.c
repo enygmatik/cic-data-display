@@ -116,10 +116,13 @@ static int named(const char *text, int length, const char *name) {
     return !length && !*name;
 }
 
-/* An entry that names no sensor leaves its place as delivered. */
+static void as_delivered(struct Ui *ui, int page) {
+    for (int slot = 0; slot < MAX_PLACES; ++slot) ui->places[page][slot] = 0;
+}
+
+/* An entry with a name that no sensor has leaves its place as delivered. */
 void ui_arrange(struct Ui *ui, const char *text) {
-    for (int page = 0; page < MAX_DASHBOARDS; ++page)
-        for (int slot = 0; slot < MAX_PLACES; ++slot) ui->places[page][slot] = 0;
+    for (int page = 0; page < MAX_DASHBOARDS; ++page) as_delivered(ui, page);
     for (int page = 0, slot = 0; *text && page < MAX_DASHBOARDS; ++text) {
         int length = 0;
         while (text[length] && text[length] != ',' && text[length] != '\n') ++length;
@@ -296,8 +299,7 @@ static void pick(struct Ui *ui, int steps, int push, int back) {
     for (int way = steps > 0 ? 1 : -1; steps; steps -= way)
         do cursor = (cursor + way + n) % n; while (rows[cursor] <= UI_HEADING);
     ui->choice = rows[cursor];
-    if (push && ui->choice == UI_RESET)
-        for (int slot = 0; slot < MAX_PLACES; ++slot) ui->places[ui->page][slot] = 0;
+    if (push && ui->choice == UI_RESET) as_delivered(ui, ui->page);
     else if (push) put(ui, ui->page, ui->slot, ui->choice);
     if (push || back) ui->popup = UI_NONE;
 }
@@ -330,7 +332,9 @@ void ui_key(struct Ui *ui, enum UiKey key, int steps, uint32_t now) {
             ui->page = (ui->page + tilt + MAX_DASHBOARDS) % MAX_DASHBOARDS;
             ui->focus = 0;
         } else if (back) show(ui, UI_MENU, 0);
-        else if (ui->screen == UI_PEAKS) ui->popup = push ? UI_OPTIONS : UI_NONE;
+        else if (ui->screen == UI_PEAKS) {
+            if (push) ui->popup = UI_OPTIONS;
+        }
         else if (n) {
             ui->focus = ((ui->focus + steps) % n + n) % n;
             if (push) open_picker(ui);

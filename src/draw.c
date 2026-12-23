@@ -375,6 +375,7 @@ static void link_box(const struct Ui *ui) {
 }
 
 static float left_of(int count, float w) { return .5f * WIDTH / (float)count - w / 2; }
+static float column_x(int column, int count, float w) { return (float)column * WIDTH / (float)count + left_of(count, w); }
 
 static void grid(const struct Ui *ui, int peak) {
     int list[MAX_PLACES], n = ui_places(ui, ui->page, list);
@@ -393,7 +394,7 @@ static void grid(const struct Ui *ui, int peak) {
     /* Keep a strip free when the last row would reach the helper or the status box. */
     int last = n - (rows - 1) * columns, strip = left_of(last, w) < 158;
     for (int i = 0; i < last && !peak && *link_text(ui); ++i) {
-        float x = (float)i * WIDTH / (float)last + left_of(last, w);
+        float x = column_x(i, last, w);
         if (((float)rows - .5f) * HEIGHT / (float)rows + 31 > 424 && x < 806 && x + w > 474) strip = 1;
     }
     float h = (float)(strip ? 416 : HEIGHT) / (float)rows;
@@ -403,7 +404,7 @@ static void grid(const struct Ui *ui, int peak) {
     }
     for (int i = 0; i < n; ++i) {
         int row = i / columns, count = n - row * columns < columns ? n - row * columns : columns;
-        float x = (float)(i % columns) * WIDTH / (float)count + left_of(count, w), y = ((float)row + .5f) * h;
+        float x = column_x(i % columns, count, w), y = ((float)row + .5f) * h;
         spot(ui, list[i], x, y, w, big, peak, !peak && i == ui->focus);
     }
 }

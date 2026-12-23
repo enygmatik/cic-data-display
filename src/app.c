@@ -53,7 +53,7 @@ struct App {
     enum Front front;
     int leaving, failed, closed, threads;
     pthread_t reader;           /* the source thread, the only one that calls refresh */
-    int loaded;                 /* the saved service mode is known */
+    int loaded;                 /* the saved service mode and arrangement are known */
     int unsaved;                /* service mode could not be written to the disk */
     unsigned char kept[MAX_DASHBOARDS][MAX_PLACES];     /* the arrangement as last read or written */
     int unkept;                 /* the arrangement could not be written to the disk */
@@ -210,11 +210,13 @@ static int load_service(struct App *app) {
     return data_file(app, "service-mode", path, sizeof path) && !access(path, F_OK);
 }
 
+static int data_folder(struct App *app) { return !mkdir(app->data, 0700) || errno == EEXIST; }
+
 static int save_service(struct App *app, int on) {
     char path[400];
     if (!data_file(app, "service-mode", path, sizeof path)) return 0;
     if (!on) return !unlink(path) || errno == ENOENT;
-    if (mkdir(app->data, 0700) && errno != EEXIST) return 0;
+    if (!data_folder(app)) return 0;
     int fd = open(path, O_WRONLY | O_CREAT, 0600);
     if (fd < 0) return 0;
     int ok = !fsync(fd);
@@ -234,7 +236,7 @@ static void load_places(struct App *app, char text[UI_ARRANGEMENT]) {
 static int save_places(struct App *app, const char *text, int length) {
     char path[400], fresh[400];
     if (!data_file(app, "dashboards", path, sizeof path) || !data_file(app, "dashboards.new", fresh, sizeof fresh)) return 0;
-    if (mkdir(app->data, 0700) && errno != EEXIST) return 0;
+    if (!data_folder(app)) return 0;
     int fd = open(fresh, O_WRONLY | O_CREAT | O_TRUNC, 0600);
     if (fd < 0) return 0;
     int ok = write(fd, text, (size_t)length) == length && !fsync(fd);
@@ -569,6 +571,8 @@ static void key(struct App *app, const CicFwKeyEventV1 *k) {
         if (k->key == CICFW_KEY_BACK) app->host->leave_fullscreen(app->ctx);
         return;
     }
+    struct Ui before;
+    memcpy(&before, &app->ui, sizeof before);
     if (k->key == CICFW_KEY_CW || k->key == CICFW_KEY_CCW)
         ui_key(&app->ui, UI_TURN, k->key == CICFW_KEY_CW ? steps : -steps, now_ms());
     else if (k->key == CICFW_KEY_PUSH) ui_key(&app->ui, UI_PUSH, 0, now_ms());
@@ -577,7 +581,8 @@ static void key(struct App *app, const CicFwKeyEventV1 *k) {
     else if (k->key == CICFW_KEY_LEFT) ui_key(&app->ui, UI_LEFT, 0, now_ms());
     else return;
     pthread_cond_broadcast(&app->wake);     /* service mode may have changed */
-    ++app->revision;
+    /* A key that changed nothing, such as a turn on Session peaks, costs no drawing. */
+    if (memcmp(&before, &app->ui, sizeof before)) ++app->revision;
     if (ui_fullscreen(&app->ui)) return;
     app->leaving = 1;
     app->host->leave_fullscreen(app->ctx);
