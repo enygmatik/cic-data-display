@@ -31,7 +31,6 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(render(log), {
             "Engine": "1900 RPM", "Boost": "0.85 bar", "Coolant": "80 °C",
             "Exhaust": "450 °C", "Intake": "-12 °C", "Oil": "101 °C",
-            "Gearbox": "--", "Battery": "--",
         })
         self.assertEqual(render(log, "--fahrenheit")["Intake"], "10 °F")
 
@@ -122,5 +121,3 @@ class EngineTests(unittest.TestCase):
                 self.assertEqual(result["Coolant"], coolant)
                 self.assertEqual(result["Exhaust"], exhaust)
                 self.assertEqual(result["Boost"], boost)
-                self.assertEqual(result["Battery"], "--")
-                self.assertEqual(result["Gearbox"], "--")

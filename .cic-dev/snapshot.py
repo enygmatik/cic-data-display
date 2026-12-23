@@ -35,7 +35,7 @@ def normalize(signal, value, unit):
     unit = unit.strip().lower()
     if signal == 32 and unit == "bar":
         pass
-    elif signal in (3, 4, 6, 14, 32, 34, 35):
+    elif signal in (3, 4, 6, 14, 32):
         if unit not in ("hpa", "mbar"):
             raise ValueError("expected pressure in hPa or mbar, or relative boost in bar")
         if signal == 32:

@@ -14,8 +14,9 @@ enum UiPopup { UI_NONE, UI_ALERT, UI_OPTIONS, UI_INVALID, UI_SERVICE, UI_PICKER 
 enum UiKey { UI_TURN, UI_PUSH, UI_BACK, UI_RIGHT, UI_LEFT };
 enum UiField { UI_MAX_AT, UI_MAX_ON, UI_MIN_AT, UI_MIN_ON, UI_NOTIFY, UI_SAVE, UI_CANCEL, UI_FIELDS };
 
-/* A dashboard page is a row of places. The second place of the first page is the dial. */
-enum { MAX_PLACES = 20, DIAL_PLACE = 1 };
+/* A dashboard page is a row of places: seven on the first page, six on the others.
+ * The second place of the first page is the dial. */
+enum { MAX_PLACES = 7, DIAL_PLACE = 1 };
 /* What a place shows or a picker row offers, besides a sensor. A heading is UI_HEADING minus its page. */
 enum { UI_EMPTY = -1, UI_RESET = -2, UI_HEADING = -3 };
 enum { UI_PICKER_ROWS = SENSOR_COUNT + MAX_DASHBOARDS + 2, UI_ARRANGEMENT = 1024 };
@@ -62,7 +63,7 @@ unsigned ui_requested(const struct Ui *);
 
 int ui_supported(const struct Ui *, int sensor);
 int ui_visible(const struct Ui *, int sensors[SENSOR_COUNT]);       /* every sensor the car has */
-/* The places of a page that are shown, in the order the frame visits them: a sensor or UI_EMPTY. */
+/* The places of a page in the order the frame visits them: a sensor or UI_EMPTY. */
 int ui_places(const struct Ui *, int page, int shows[MAX_PLACES]);
 /* The rows of the open picker, the row it is on, and what its place shows now. */
 int ui_picker(const struct Ui *, int rows[UI_PICKER_ROWS], int *cursor, int *shows);

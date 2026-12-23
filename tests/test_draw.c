@@ -135,10 +135,22 @@ static int moved(int left, int top, int right, int bottom) {
     return n;
 }
 
+/* A reading is a group 316 wide and 76 high. x and y are its top left corner. */
+static int ring(int x, int y) {
+    for (int dy = -3; dy <= 3; ++dy) for (int dx = -3; dx <= 3; ++dx) if (orange(x + dx, y + dy)) return 1;
+    return 0;
+}
+static int framed(int x, int y) { return ring(x + 158, y) && ring(x + 158, y + 76) && ring(x, y + 38) && ring(x + 316, y + 38); }
+static int ink(int x, int y) { return colored(x + 4, y + 4, x + 312, y + 72, 0xdbe7ff); }
+/* The value starts right beside its icon, at the same distance in every place. */
+static int value_beside_icon(int x, int y) {
+    return colored(x + 14, y + 4, x + 82, y + 72, 0xdbe7ff) > 100 && colored(x + 100, y + 20, x + 130, y + 60, 0xdbe7ff) > 100;
+}
+
 static void places(void) {
     start(UI_DASH); turn(4); shot();
-    assert(orange(960, 106) && orange(960, 178) && orange(806, 142) && orange(1114, 142) && !orange(960, 8) && !orange(960, 80));
-    keep(); turn(1); assert(moved(800, 100, 1120, 282) > 500 && orange(960, 204) && !orange(960, 106));
+    assert(framed(802, 137) && !framed(802, 6) && !framed(802, 267));
+    keep(); turn(1); assert(moved(794, 129, 1126, 351) > 500 && framed(802, 267) && !framed(802, 137));
     turn(-4); shot(); assert(orange(320, 98) && orange(148, 240) && orange(492, 240));
     key(UI_PUSH); pick(ENGINE_RPM); ui.now.sensors[ENGINE_RPM].value = 4000; shot();
     assert(near(265, 138, 0xf04a3a) && near(375, 138, 0x5c1a22));
@@ -147,20 +159,42 @@ static void places(void) {
     ui.now.sensors[BOOST_CENTIBAR].valid = ui.now.sensors[RAIL_BAR].valid = 0; keep();
     key(UI_PUSH); pick(RAIL_BAR); shot();
     assert(rows_changed(262, 116, 235, 300) > 8);
-    start(UI_DASH); key(UI_RIGHT); shot(); assert(row_line_at(120) && !row_line_at(160));
-    keep(); key(UI_PUSH); pick(UI_EMPTY); assert(moved(50, 10, 380, 96) > 500);
-    assert(!colored(70, 30, 360, 76, 0xdbe7ff) && orange(200, 29));
+    /* Seven places on the first page, each with its value beside its icon. */
+    static const int engine[][2] = {{162, 6}, {162, 398}, {802, 6}, {802, 137}, {802, 267}, {802, 398}};
+    start(UI_DASH); shot();
+    for (int i = 0; i < 6; ++i) {
+        assert(ink(engine[i][0], engine[i][1]) > 300 && value_beside_icon(engine[i][0], engine[i][1]));
+    }
+    /* Six on the others, in two columns above the hint. */
+    start(UI_DASH); key(UI_RIGHT); shot();
+    assert(row_line_at(139) && row_line_at(277) && row_line_at(416) && !row_line_at(120) && !row_line_at(160));
+    for (int i = 0; i < 6; ++i) {
+        int x = i % 2 ? 802 : 162, y = 31 + i / 2 * 139;
+        assert(ink(x, y) > 300 && value_beside_icon(x, y));
+        assert(framed(x, y) == !i);
+    }
+    assert(!colored(160, 420, 1280, 480, 0xdbe7ff));     /* nothing beside the hint */
+    keep(); key(UI_PUSH); pick(UI_EMPTY); assert(moved(154, 23, 486, 115) > 500);
+    assert(!ink(162, 31) && framed(162, 31));
+    /* Session peaks leaves the emptied place out: five readings, the last alone in its row. */
     key(UI_BACK); ui_select(&ui, 1); key(UI_RIGHT); shot();
-    assert(row_line_at(139) && !row_line_at(120));
+    assert(row_line_at(160) && row_line_at(320) && !row_line_at(139));
+    assert(ink(162, 42) && ink(802, 42) && ink(162, 202) && ink(802, 202) && ink(482, 362) && !colored(166, 366, 470, 434, 0xdbe7ff));
     no_frame_above_the_hint();
-    ui_arrange(&ui, "\n-,-,-,-,-,-,-,-,-,-\n");
+    key(UI_LEFT); shot();       /* seven on the first page, the dial's sensor among them */
+    assert(ink(162, 22) && ink(802, 22) && ink(162, 262) && ink(802, 262) && ink(482, 382) && !near(182, 305, 0xf04a3a));
+    key(UI_RIGHT);
+    ui_arrange(&ui, "\n-,-,-,-,-,-\n");
     shot();
-    assert(!colored(300, 200, 980, 300, 0xdbe7ff));
+    assert(!colored(160, 0, 1120, 480, 0xdbe7ff));
+    /* The status box and the hint stay clear of every place, and the last place keeps its whole frame. */
     start(UI_DASH); ui.recorded = 0; ui.capabilities = 0xffffffffu; ui.link = LINK_LOST; key(UI_RIGHT); turn(-1); shot();
-    assert(ui.focus == 9 && near(640, 428, 0x07090d) && orange(640, 333) && orange(640, 395) && orange(482, 364) && orange(798, 364));
+    assert(ui.focus == 5 && near(640, 428, 0x07090d) && framed(802, 309));
+    /* An engine that lacks a sensor leaves a faint box, without an icon. Before it is known, the icons stay. */
+    ui.capabilities = ~(1u << 19); shot(); assert(!ink(162, 170) && ink(802, 170) && near(320, 170, 0x4a5563));
     ui.capabilities = 0; ui.link = LINK_SEARCHING; coolant(92); shot();
-    assert(near(640, 428, 0x07090d));
-    no_frame_above_the_hint();
+    assert(near(640, 428, 0x07090d) && framed(802, 309));
+    for (int i = 0; i < 6; ++i) assert(ink(i % 2 ? 802 : 162, 31 + i / 2 * 139) > 300);
 }
 
 static void picker(void) {
@@ -173,7 +207,7 @@ static void picker(void) {
     keep(); coolant(97); assert(!moved(0, 0, 0, 0));
     turn(1); assert(moved(340, 56, 1210, 276) > 500);
     keep(); turn(6); assert(moved(340, 56, 1280, 480) > 500);
-    key(UI_BACK); keep(); ui.now = ui.held; assert(moved(160, 400, 470, 470) > 50);
+    key(UI_BACK); keep(); ui.now = ui.held; assert(moved(160, 396, 480, 476) > 50);
     start(UI_DASH); turn(1); key(UI_PUSH); shot(); assert(orange(700, 63));
     start(UI_DASH); key(UI_PUSH);
     for (int i = 0; i < UI_PICKER_ROWS; ++i) { turn(1); shot(); }
@@ -194,6 +228,9 @@ int main(void) {
     warning_fits();
     start(UI_DASH); coolant(101);
     ui_key(&ui, UI_PUSH, 0, 0); shot(); assert(near(250, 415, 0xc4281a));
+    /* The color fills the whole group, icon included, and nothing around it. */
+    assert(near(166, 402, 0xc4281a) && near(474, 470, 0xc4281a) && !near(156, 436, 0xc4281a) && !near(484, 436, 0xc4281a) && !near(320, 394, 0xc4281a));
+    assert(colored(176, 402, 244, 470, 0xffffff) > 100 && !colored(176, 402, 244, 470, 0xdfe9ff));
     start(UI_DASH); ui.page = 1; shot(); ui.page = 2; shot();
     start(UI_PEAKS); coolant(101); ui.popup = 0; ui.acknowledged[COOLANT_C] = 1; shot();
     for (int x = 220; x < 480; ++x) assert(!near(x, 398, 0xc4281a));         /* history is never colored */
@@ -213,6 +250,16 @@ int main(void) {
             ui.peaks.sensors[i] = ui.now.sensors[i];
         }
         for (ui.page = 0; ui.page < 3; ++ui.page) shot();
+        /* The widest readings stay inside their group, in any place. */
+        memset(ui.limits, 0, sizeof ui.limits);
+        for (int i = 0; i < SENSOR_COUNT; ++i) {
+            char text[64];
+            snprintf(text, sizeof text, "\n%s\n", signals[i].name);
+            ui_arrange(&ui, text);
+            ui.page = 1; shot();
+            assert(mode == 1 || ink(162, 31) > 300);
+            assert(!colored(480, 31, 640, 107, 0xdbe7ff));
+        }
     }
     start(UI_DASH); ui.recorded = 0; ui.page = 2;
     for (int n = 0; n <= 32; ++n) { ui.capabilities = n == 32 ? 0xffffffffu : (1u << n) - 1; shot(); }

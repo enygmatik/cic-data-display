@@ -9,8 +9,6 @@ static inline void test_frame(struct DashboardFrame *frame) {
         [INTAKE_C] = 42,
         [BOOST_CENTIBAR] = 84,
         [ENGINE_RPM] = 2450,
-        [BATTERY_DECIVOLT] = 138,
-        [GEARBOX_C] = 78,
         [COOLANT_C] = 92,
         [OIL_C] = 99,
         [TORQUE_NM] = 360,
@@ -41,8 +39,6 @@ static inline void test_frame(struct DashboardFrame *frame) {
         [THROTTLE] = 46,
         [WASTEGATE] = 32,
         [LOW_FUEL] = 524,
-        [FILTERED] = 179,
-        [UNCORRECTED] = 192,
     };
     for (int i = 0; i < SENSOR_COUNT; ++i) frame->sensors[i] = (struct Reading){values[i], 1, 0};
 }

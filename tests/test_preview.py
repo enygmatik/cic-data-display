@@ -42,7 +42,7 @@ class PreviewTests(unittest.TestCase):
         other = decode(fahrenheit[0][1])[1]
         changed = {y for y in range(480) if rows[y] != other[y]}
         self.assertTrue(changed)
-        self.assertFalse(changed.intersection(range(100, 200)))     # dial top and voltage have no unit choice
+        self.assertFalse(changed.intersection(range(100, 200)))     # dial top and RPM have no unit choice
 
     def test_recording(self):
         shots = preview.screens([], ("3 1200\n", "3 4000\n6 95\n"))

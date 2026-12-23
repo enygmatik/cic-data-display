@@ -314,26 +314,30 @@ static const char *reading(char *row, int i, struct Reading r, enum TemperatureU
     return space + 1;
 }
 
-static void cell(const struct Ui *ui, int i, float x, float y, float w, int big, int peak) {
+/* A reading is one group: the icon, then the value and its unit. x is its left edge, y its middle.
+ * The widest reading, -20.00 mg/cyc, fills the group at these sizes. */
+enum { GROUP = 316, GROUP_HALF = 38 };
+
+static void cell(const struct Ui *ui, int i, float x, float y, int peak) {
     char row[CICFW_ROW_MAX];
     const struct DashboardFrame *f = peak ? &ui->peaks : &ui->now;
     int level = peak ? 0 : ui_level(ui, i);
     const char *unit = reading(row, i, f->sensors[i], f->unit);
-    icon(i, x, y - 24, 1, 0xdfe9ff);
-    if (level) rect(x + 66, y - (big ? 31 : 26), w - 66, big ? 62 : 52, solid(level > 0 ? RED : BLUE, 1));
-    text(DASH_FONT, x + w - (big ? 86 : 88), y + (big ? 16 : 12), row, big ? 47 : 36, 2, level ? WHITE : TEXT);
-    text(DASH_FONT, x + w - (big ? 74 : 78), y + (big ? 12 : 9), unit, big ? 28 : 21, 0, level ? WHITE : TEXT);
+    unsigned ink = level ? WHITE : TEXT;
+    if (level) rect(x, y - GROUP_HALF, GROUP, 2 * GROUP_HALF, solid(level > 0 ? RED : BLUE, 1));
+    icon(i, x + 14, y - 33.6f, 1.4f, level ? WHITE : 0xdfe9ff);
+    text(DASH_FONT, x + 102, y + 15, row, 42, 0, ink);
+    text(DASH_FONT, x + 112 + text_width(DASH_FONT, row, 42), y + 15, unit, 24, 0, ink);
 }
 
 /* An open panel is opaque from the end of the dimmed part to the right edge. */
 static int under_panel(const struct Ui *ui, float left) { return ui->popup && left >= 450; }
 
-static void spot(const struct Ui *ui, int shows, float x, float y, float w, int big, int peak, int framed) {
-    float half = big ? 36 : 31;
-    if (under_panel(ui, x - 8)) return;
-    if (shows == UI_EMPTY) frame(x - 8, y - half, w + 16, 2 * half, 1.5f, 0x4a5563);
-    else cell(ui, shows, x, y, w, big, peak);
-    if (framed) frame(x - 8, y - half, w + 16, 2 * half, 4, ORANGE);
+static void spot(const struct Ui *ui, int shows, float x, float y, int peak, int framed) {
+    if (under_panel(ui, x)) return;
+    if (shows == UI_EMPTY) frame(x, y - GROUP_HALF, GROUP, 2 * GROUP_HALF, 1.5f, 0x4a5563);
+    else cell(ui, shows, x, y, peak);
+    if (framed) frame(x, y - GROUP_HALF, GROUP, 2 * GROUP_HALF, 4, ORANGE);
 }
 
 static void helper(const struct Ui *ui, int peak) {
@@ -377,49 +381,26 @@ static void link_box(const struct Ui *ui) {
     text(DASH_FONT, 640, 454, message, 25, 1, ORANGE);
 }
 
-static float left_of(int count, float w) { return .5f * WIDTH / (float)count - w / 2; }
-static float column_x(int column, int count, float w) { return (float)column * WIDTH / (float)count + left_of(count, w); }
+enum { LEFT_COLUMN = 162, RIGHT_COLUMN = 802, ABOVE_HINT = 416 };
 
-static int drop_emptied(int list[MAX_PLACES], int n) {
-    int kept = 0;
-    for (int i = 0; i < n; ++i) if (list[i] != UI_EMPTY) list[kept++] = list[i];
-    return kept;
-}
-
-enum { HELPER_RIGHT = 158, STATUS_LEFT = 474, STATUS_RIGHT = 806, STATUS_TOP = 424 };
-
-static int last_row_collides(const struct Ui *ui, int peak, int rows, int last, float w) {
-    float bottom = ((float)rows - .5f) * HEIGHT / (float)rows + 31;
-    if (left_of(last, w) < HELPER_RIGHT) return 1;
-    if (peak || !*link_text(ui) || bottom <= STATUS_TOP) return 0;
-    for (int i = 0; i < last; ++i) {
-        float x = column_x(i, last, w);
-        if (x < STATUS_RIGHT && x + w > STATUS_LEFT) return 1;
-    }
-    return 0;
-}
-
+/* Two columns. A dashboard page keeps the strip with the hint and the status box free. */
 static void grid(const struct Ui *ui, int peak) {
-    int list[MAX_PLACES], n = ui_places(ui, ui->page, list), places = n;
-    if (peak) n = drop_emptied(list, n);
-    if (places && !n) return;
-    int columns = n > 12 ? 4 : n > 8 ? 3 : 2, rows = (n + columns - 1) / columns, big = columns == 2;
-    float w = big ? 320 : columns == 4 ? 256 : 300;
-    if (!n) {
-        const char *message = link_text(ui);
-        if (peak || !*message) text(DASH_FONT, WIDTH / 2, 252, *message ? message : "No supported sensors", 36, 1, TEXT);
-        return;
+    int list[MAX_PLACES], n = ui_places(ui, ui->page, list);
+    if (peak) {
+        int kept = 0;
+        for (int i = 0; i < n; ++i) if (list[i] != UI_EMPTY) list[kept++] = list[i];
+        n = kept;
     }
-    int last = n - (rows - 1) * columns, strip = last_row_collides(ui, peak, rows, last, w);
-    float h = (float)(strip ? 416 : HEIGHT) / (float)rows;
-    for (int i = 1; i < rows + strip; ++i) {
+    if (!n) return;
+    int rows = (n + 1) / 2;
+    float h = (float)(peak ? HEIGHT : ABOVE_HINT) / (float)rows;
+    for (int i = 1; i < rows + !peak; ++i) {
         divider(8, (float)(int)((float)i * h + .5f));
         divider(648, (float)(int)((float)i * h + .5f));
     }
     for (int i = 0; i < n; ++i) {
-        int row = i / columns, count = n - row * columns < columns ? n - row * columns : columns;
-        float x = column_x(i % columns, count, w), y = ((float)row + .5f) * h;
-        spot(ui, list[i], x, y, w, big, peak, !peak && i == ui->focus);
+        float x = i == n - 1 && !(i % 2) ? (WIDTH - GROUP) / 2 : i % 2 ? RIGHT_COLUMN : LEFT_COLUMN;
+        spot(ui, list[i], x, ((float)(i / 2) + .5f) * h, peak, !peak && i == ui->focus);
     }
 }
 
@@ -486,8 +467,8 @@ static void dial(const struct Ui *ui, int sensor, int framed) {
 }
 
 static void dashboard(const struct Ui *ui, int peak) {
-    static const float main_page[][2] = {{174, 44}, [DIAL_PLACE] = {0, 0}, {174, 436}, {814, 44}, {814, 142},
-                                         {814, 240}, {814, 338}, {814, 436}};
+    static const float main_page[MAX_PLACES][2] = {{LEFT_COLUMN, 44}, [DIAL_PLACE] = {0, 0}, {LEFT_COLUMN, 436}, {RIGHT_COLUMN, 44},
+                                                   {RIGHT_COLUMN, 175}, {RIGHT_COLUMN, 305}, {RIGHT_COLUMN, 436}};
     struct Paint navy = {0, 0, WIDTH, 144 * .375f, 0, 1, 3, {{0, 0x2b3454}, {.57f, 0x1e2540}, {1, 0x151a2f}}, 0};
     static unsigned char *cache;
     static int cached_width, cached_height;
@@ -503,10 +484,12 @@ static void dashboard(const struct Ui *ui, int peak) {
     if (ui->page || peak) grid(ui, peak);
     else {
         int shows[MAX_PLACES], n = ui_places(ui, 0, shows);
-        for (int i = 0; i < 4; ++i) divider(i % 2 ? 648 : 8, i < 2 ? 86 : 392);
+        divider(8, 86);
+        divider(8, 392);
+        for (int i = 0; i < 3; ++i) divider(648, (float)(109 + i * 131));
         for (int i = 0; i < n; ++i) {
             if (i == DIAL_PLACE) dial(ui, shows[i], i == ui->focus);
-            else spot(ui, shows[i], main_page[i][0], main_page[i][1], 292, 1, 0, i == ui->focus);
+            else spot(ui, shows[i], main_page[i][0], main_page[i][1], 0, i == ui->focus);
         }
     }
     helper(ui, peak);

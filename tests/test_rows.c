@@ -10,7 +10,7 @@ int main(void) {
     char row[CICFW_ROW_MAX];
     const char *want[] = {
         "Exhaust: 328 °C", "Intake: 42 °C", "Boost: 0.84 bar", "Engine: 2450 RPM",
-        "Battery: 13.8 V", "Gearbox: 78 °C", "Coolant: 92 °C", "Oil: 99 °C"
+        "Coolant: 92 °C", "Oil: 99 °C"
     };
     assert(display_temperature(-40, FAHRENHEIT) == -40);
     assert(display_temperature(-19, FAHRENHEIT) == -2);
@@ -19,7 +19,7 @@ int main(void) {
     assert(display_temperature(92, CELSIUS) == 92);
     const char *fahrenheit[] = {
         "Exhaust: 622 °F", "Intake: 108 °F", "Boost: 0.84 bar", "Engine: 2450 RPM",
-        "Battery: 13.8 V", "Gearbox: 172 °F", "Coolant: 198 °F", "Oil: 210 °F"
+        "Coolant: 198 °F", "Oil: 210 °F"
     };
     struct DashboardFrame frame;
     test_frame(&frame);

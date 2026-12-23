@@ -26,7 +26,6 @@ static void packets(void) {
     telemetry_frame(&t, 200, CELSIUS, &f);
     assert(f.sensors[BOOST_CENTIBAR].valid && f.sensors[BOOST_CENTIBAR].value == 85);
     assert(f.sensors[ENGINE_RPM].value == 2760 && f.sensors[COOLANT_C].value == 92);
-    assert(!f.sensors[GEARBOX_C].valid && !f.sensors[BATTERY_DECIVOLT].valid);
     assert(receive(&t, "N57/1 X 4", 210));
     telemetry_frame(&t, 210, CELSIUS, &f);
     assert(!f.sensors[BOOST_CENTIBAR].valid);
