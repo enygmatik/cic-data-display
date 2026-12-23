@@ -5,7 +5,8 @@
 
 #define ORANGE 0xff7a2fu
 #define DASH_PAGE (pixel(182, 305, 0xf04a3a) && showing())      /* lit part of the boost dial */
-#define BOOST_DIAL pixel(243, 150, 0xf04a3a)     /* lit at 0.84 bar, dark at 2450 RPM */
+#define BOOST_DIAL_LIT pixel(243, 150, 0xf04a3a)
+#define SECOND_PAGE pixel(98, 436, ORANGE)      /* the 2 of "2/3" in the page hint */
 #define LIST_PAGE (pixel(700, 166, ORANGE) || pixel(700, 63, ORANGE) || pixel(700, 114, ORANGE))
 
 #define MENU_ROWS (!full && !native && count == 4 && !strcmp(list[0], "Dashboards"))
@@ -19,7 +20,7 @@ static int row_of(const char *text) {
     return -1;
 }
 
-static char places[64];     /* the file with the arrangement */
+static char places[64];
 static void write_places(const char *text) {
     FILE *f = fopen(places, "w");
     assert(f && fputs(text, f) >= 0 && !fclose(f));
@@ -32,23 +33,20 @@ static int saved(const char *text) {
     found[n] = 0;
     return f && !strcmp(found, text);
 }
-/* Renderer folders in the data folder. An app that was shut down removes its own a moment later. */
-static int channels(const char *data) {
+static int renderer_folders(const char *data) {
     DIR *d = opendir(data);
     int n = 0;
     for (struct dirent *e; d && (e = readdir(d));) n += !strncmp(e->d_name, "v-", 2);
     if (d) closedir(d);
     return n;
 }
-/* Puts Engine on the dial, from the first place of the first page. */
 static void engine_on_dial(void) {
     press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1); eventually(pixel(700, 63, ORANGE));
-    press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1); eventually(DASH_PAGE && !BOOST_DIAL);
+    press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1); eventually(DASH_PAGE && !BOOST_DIAL_LIT);
 }
-/* Reset this page is one click back from the first sensor. */
 static void reset_page(void) {
     press_key(CICFW_KEY_PUSH, 1); eventually(pixel(700, 114, ORANGE));
-    press_key(CICFW_KEY_CCW, 1); press_key(CICFW_KEY_PUSH, 1); eventually(DASH_PAGE && BOOST_DIAL);
+    press_key(CICFW_KEY_CCW, 1); press_key(CICFW_KEY_PUSH, 1); eventually(DASH_PAGE && BOOST_DIAL_LIT);
 }
 
 /* An answer without a question changes nothing. */
@@ -88,7 +86,6 @@ int main(void) {
     choose_row(0); assert(full && !*label);
     eventually(DASH_PAGE);
     assert(renderers == 1 && logged("full") == 1);
-    /* Tilting changes the page, both ways, and Back reaches the BMW menu, where it stays. */
     press_key(CICFW_KEY_RIGHT, 1); eventually(!pixel(182, 305, 0xf04a3a));
     press_key(CICFW_KEY_LEFT, 1); eventually(DASH_PAGE);
     press_key(CICFW_KEY_LEFT, 1); eventually(!pixel(182, 305, 0xf04a3a));
@@ -112,9 +109,8 @@ int main(void) {
     assert(MENU_ONLY); eventually(!showing());
     choose_row(2); assert(native && row_of("Coolant: max 92 °C") == coolant);
     choose_row(coolant); eventually(showing() && LIST_PAGE); press_key(CICFW_KEY_BACK, 1); assert(MENU_ONLY); eventually(!showing());
-    choose_row(1); eventually(showing() && !LIST_PAGE);
-    /* On Session peaks tilting changes the page too, and Push opens Options. */
-    press_key(CICFW_KEY_RIGHT, 1); for (int i = 0; i < 20; ++i) tick();
+    choose_row(1); eventually(showing() && !LIST_PAGE); assert(!SECOND_PAGE);
+    press_key(CICFW_KEY_RIGHT, 1); eventually(SECOND_PAGE);
     assert(full && !LIST_PAGE);
     press_key(CICFW_KEY_PUSH, 1); eventually(pixel(700, 63, ORANGE));
     /* A camera view hides the overlay. It returns to the same place. */
@@ -176,26 +172,23 @@ int main(void) {
     eventually(MENU_ONLY);
     restart_app(); open_app(); for (int i = 0; i < 20; ++i) tick();
     assert(MENU_ONLY); choose_row(0); assert(full); eventually(DASH_PAGE);
-    /* A sensor put in a place is on the disk at once, and a restart shows it again. */
     snprintf(places, sizeof places, "%s/dashboards", data);
-    assert(BOOST_DIAL && access(places, F_OK));
+    assert(BOOST_DIAL_LIT && access(places, F_OK));
     engine_on_dial(); assert(full);
     eventually(saved(",Engine\n\n\n"));
-    restart_app(); open_app(); choose_row(0); eventually(DASH_PAGE && !BOOST_DIAL);
-    /* A name this version does not know leaves its place as delivered. The others apply. */
+    restart_app(); open_app(); choose_row(0); eventually(DASH_PAGE && !BOOST_DIAL_LIT);
     write_places("Nonsense,Engine\n");
-    restart_app(); open_app(); choose_row(0); eventually(DASH_PAGE && !BOOST_DIAL);
+    restart_app(); open_app(); choose_row(0); eventually(DASH_PAGE && !BOOST_DIAL_LIT);
     reset_page(); eventually(saved("\n\n\n"));
-    restart_app(); open_app(); choose_row(0); eventually(DASH_PAGE && BOOST_DIAL);
+    restart_app(); open_app(); choose_row(0); eventually(DASH_PAGE && BOOST_DIAL_LIT);
     write_places("");
-    restart_app(); open_app(); choose_row(0); eventually(DASH_PAGE && BOOST_DIAL);
-    /* A disk that cannot be written: the place still changes, and the menu says so. The next change tries again. */
-    eventually(channels(data) == 1);
+    restart_app(); open_app(); choose_row(0); eventually(DASH_PAGE && BOOST_DIAL_LIT);
+    eventually(renderer_folders(data) == 1);
     assert(!chmod(data, 0500));
     engine_on_dial(); for (int i = 0; i < 10; ++i) tick();
     press_key(CICFW_KEY_BACK, 1); assert(MENU_ROWS && !strcmp(label, "Dashboards could not be saved"));
     assert(!chmod(data, 0700));
-    choose_row(0); assert(full); eventually(DASH_PAGE && !BOOST_DIAL);
+    choose_row(0); assert(full); eventually(DASH_PAGE && !BOOST_DIAL_LIT);
     reset_page(); eventually(saved("\n\n\n"));
     press_key(CICFW_KEY_BACK, 1); assert(MENU_ONLY);
     choose_row(0); assert(full); eventually(DASH_PAGE);

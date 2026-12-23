@@ -146,7 +146,7 @@ int main(int argc, char **argv) {
     else
 #endif
     {
-        int room = 4 * (int)sizeof(struct ScreenMessage);
+        int room = SCREEN_ROOM;
         fd = socket(AF_UNIX, SOCK_DGRAM, 0);
         setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &room, sizeof room);
         snprintf(address.sun_path, sizeof address.sun_path, "%s/view", argv[1]);

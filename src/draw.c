@@ -325,15 +325,17 @@ static void cell(const struct Ui *ui, int i, float x, float y, float w, int big,
     text(DASH_FONT, x + w - (big ? 74 : 78), y + (big ? 12 : 9), unit, big ? 28 : 21, 0, level ? WHITE : TEXT);
 }
 
-/* One place of a page: a reading, or a faint box when it was emptied. The frame marks where Push acts. */
+/* An open panel is opaque from the end of the dimmed part to the right edge. */
+static int under_panel(const struct Ui *ui, float left) { return ui->popup && left >= 450; }
+
 static void spot(const struct Ui *ui, int shows, float x, float y, float w, int big, int peak, int framed) {
     float half = big ? 36 : 31;
+    if (under_panel(ui, x - 8)) return;
     if (shows == UI_EMPTY) frame(x - 8, y - half, w + 16, 2 * half, 1.5f, 0x4a5563);
     else cell(ui, shows, x, y, w, big, peak);
     if (framed) frame(x - 8, y - half, w + 16, 2 * half, 4, ORANGE);
 }
 
-/* Bottom-left hint, as on the BMW map: tilting changes the number shown. */
 static void helper(const struct Ui *ui, int peak) {
     char page[4] = {(char)('1' + ui->page), '/', (char)('0' + MAX_DASHBOARDS), 0};
     struct Paint rim = {0, 414, 0, 58, 0, 1, 3, {{0, 0xffffff}, {.45f, 0x7d8894}, {1, 0xd4dde6}}, 0};
@@ -369,6 +371,7 @@ static void link_box(const struct Ui *ui) {
     const char *message = link_text(ui);
     if (!*message) return;
     float w = text_width(DASH_FONT, message, 25) + 36;
+    if (under_panel(ui, 640 - w / 2)) return;
     rect(640 - w / 2, 424, w, 42, solid(0x07090d, 1));
     frame(640 - w / 2, 424, w, 42, 1.5f, 0x4a5563);
     text(DASH_FONT, 640, 454, message, 25, 1, ORANGE);
@@ -377,14 +380,29 @@ static void link_box(const struct Ui *ui) {
 static float left_of(int count, float w) { return .5f * WIDTH / (float)count - w / 2; }
 static float column_x(int column, int count, float w) { return (float)column * WIDTH / (float)count + left_of(count, w); }
 
+static int drop_emptied(int list[MAX_PLACES], int n) {
+    int kept = 0;
+    for (int i = 0; i < n; ++i) if (list[i] != UI_EMPTY) list[kept++] = list[i];
+    return kept;
+}
+
+enum { HELPER_RIGHT = 158, STATUS_LEFT = 474, STATUS_RIGHT = 806, STATUS_TOP = 424 };
+
+static int last_row_collides(const struct Ui *ui, int peak, int rows, int last, float w) {
+    float bottom = ((float)rows - .5f) * HEIGHT / (float)rows + 31;
+    if (left_of(last, w) < HELPER_RIGHT) return 1;
+    if (peak || !*link_text(ui) || bottom <= STATUS_TOP) return 0;
+    for (int i = 0; i < last; ++i) {
+        float x = column_x(i, last, w);
+        if (x < STATUS_RIGHT && x + w > STATUS_LEFT) return 1;
+    }
+    return 0;
+}
+
 static void grid(const struct Ui *ui, int peak) {
     int list[MAX_PLACES], n = ui_places(ui, ui->page, list), places = n;
-    if (peak) {         /* nothing was recorded for an emptied place */
-        int kept = 0;
-        for (int i = 0; i < n; ++i) if (list[i] != UI_EMPTY) list[kept++] = list[i];
-        n = kept;
-    }
-    if (places && !n) return;   /* a page the driver emptied stays blank */
+    if (peak) n = drop_emptied(list, n);
+    if (places && !n) return;
     int columns = n > 12 ? 4 : n > 8 ? 3 : 2, rows = (n + columns - 1) / columns, big = columns == 2;
     float w = big ? 320 : columns == 4 ? 256 : 300;
     if (!n) {
@@ -392,12 +410,7 @@ static void grid(const struct Ui *ui, int peak) {
         if (peak || !*message) text(DASH_FONT, WIDTH / 2, 252, *message ? message : "No supported sensors", 36, 1, TEXT);
         return;
     }
-    /* Keep a strip free when the last row would reach the helper or the status box. */
-    int last = n - (rows - 1) * columns, strip = left_of(last, w) < 158;
-    for (int i = 0; i < last && !peak && *link_text(ui); ++i) {
-        float x = column_x(i, last, w);
-        if (((float)rows - .5f) * HEIGHT / (float)rows + 31 > 424 && x < 806 && x + w > 474) strip = 1;
-    }
+    int last = n - (rows - 1) * columns, strip = last_row_collides(ui, peak, rows, last, w);
     float h = (float)(strip ? 416 : HEIGHT) / (float)rows;
     for (int i = 1; i < rows + strip; ++i) {
         divider(8, (float)(int)((float)i * h + .5f));
@@ -426,7 +439,6 @@ static void spoke(float at, float inner, float outer, float width, unsigned rgb)
     fill(solid(rgb, 1));
 }
 
-/* The dial shows one of the sensors that have a scale for it. */
 static void dial(const struct Ui *ui, int sensor, int framed) {
     const struct Dial *scale = ui_dial(sensor);
     struct Reading r = ui->now.sensors[sensor];
@@ -474,9 +486,8 @@ static void dial(const struct Ui *ui, int sensor, int framed) {
 }
 
 static void dashboard(const struct Ui *ui, int peak) {
-    /* The first page, in the order the frame visits it. The dial is drawn by itself. */
-    static const float main_page[][2] = {{174, 44}, {0, 0}, {174, 436}, {814, 44}, {814, 142}, {814, 240},
-                                         {814, 338}, {814, 436}};
+    static const float main_page[][2] = {{174, 44}, [DIAL_PLACE] = {0, 0}, {174, 436}, {814, 44}, {814, 142},
+                                         {814, 240}, {814, 338}, {814, 436}};
     struct Paint navy = {0, 0, WIDTH, 144 * .375f, 0, 1, 3, {{0, 0x2b3454}, {.57f, 0x1e2540}, {1, 0x151a2f}}, 0};
     static unsigned char *cache;
     static int cached_width, cached_height;
@@ -507,7 +518,7 @@ struct Row {
     const char *label;
     char value[CICFW_ROW_MAX];
     int boxed, check, off, info;    /* check: 0 none, 1 clear, 2 set */
-    int current;                    /* ticked: what is in use now */
+    int ticked;
 };
 
 static void arc_line(float from, float mid, float to, float width, struct Paint paint) {
@@ -568,7 +579,7 @@ static void panel_row(const struct Row *r, int slot, int focused, int editing) {
         }
     } else if (r->value[0])
         text(PANEL_FONT, RIGHT - 24, y + 38, r->value, 32, 2, strcmp(r->value, "Off") ? WHITE : 0x94a1b0);
-    if (r->current) tick(RIGHT - 62, y + 28, ink, 5);
+    if (r->ticked) tick(RIGHT - 62, y + 28, ink, 5);
     if (!focused) return;
     frame(LEFT, y + 1, editing ? 306 : RIGHT - LEFT, ROW - 3, editing ? 2 : 4, editing ? 0x9a5631 : ORANGE);
     connector(y + ROW / 2, LEFT);
@@ -670,14 +681,12 @@ static void editor(const struct Ui *ui, const char *clock) {
     panel(signals[ui->sensor].name, clock, rows, UI_FIELDS, 0, UI_FIELDS, ui->focus, ui->editing);
 }
 
-/* A panel opened over a screen leaves that screen dimmed, left of the curve. */
 static void dim(void) {
     view.side = -1;
     rect(0, 0, 450, HEIGHT, solid(0x05070b, .58f));
     view.side = 0;
 }
 
-/* The sensors for the framed place, eight rows at a time: a click then redraws two rows, not the list. */
 static void picker(const struct Ui *ui, const char *clock) {
     static const char *const groups[] = {"Engine", "Performance", "Diagnostics"};
     int list[UI_PICKER_ROWS], cursor, shows, count = ui_picker(ui, list, &cursor, &shows);
@@ -690,7 +699,7 @@ static void picker(const struct Ui *ui, const char *clock) {
         rows[i].label = row == UI_EMPTY ? "Empty" : row == UI_RESET ? "Reset this page" :
                         row <= UI_HEADING ? groups[UI_HEADING - row] : signals[row].name;
         rows[i].info = rows[i].off = row <= UI_HEADING;
-        rows[i].current = row == shows;
+        rows[i].ticked = row == shows;
     }
     dim();
     panel(shows == UI_EMPTY ? "Empty" : signals[shows].name, clock, rows, n, start, count, cursor, 0);
@@ -804,7 +813,7 @@ static void warning(const struct Ui *ui) {
 void draw_ui(const struct Ui *ui, const char *clock, unsigned char *bgra, int width, int height) {
     static struct Ui behind;
     if (width <= 0 || height <= 0 || width > MAX_WIDTH) return;
-    if (ui->popup == UI_PICKER) {       /* the screen behind the picker holds still */
+    if (ui->popup == UI_PICKER) {
         behind = *ui;
         behind.now = ui->held;
         ui = &behind;
