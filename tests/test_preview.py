@@ -30,7 +30,7 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(captions, [caption for caption, _ in fahrenheit])
         self.assertEqual(captions[0], "Dash: Engine")
         self.assertEqual(len(set(captions)), len(captions))
-        for part in ("Session peaks", "Options", "Cancel", "Alert setup", "minimum", "warning"):
+        for part in ("Session peaks", "Options", "Alert setup", "minimum", "warning"):
             self.assertTrue(any(part in caption for caption in captions), part)
         shots = dict(celsius)
         for part, color in (("Below", (0x2a, 0x74, 0xd8)), ("After OK", (0xc4, 0x28, 0x1a))):

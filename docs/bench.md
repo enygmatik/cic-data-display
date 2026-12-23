@@ -4,8 +4,8 @@ No part of the graphical app has run on a head unit. These points come from read
 
 | Check | Expected |
 | --- | --- |
-| Open the app from Vehicle Information, leave it with Back and repeat several times | The menu with Dash first, every time. No screen opens by itself. |
-| Choose Dash right after opening | The Engine dashboard. CIC Live Monitor once saw a black screen here in a car. Note whether another push brings the picture. |
+| Open the app from Vehicle Information, leave it with Back and repeat several times | The menu with Dashboards first, every time. No screen opens by itself. |
+| Choose Dashboards right after opening | The Engine dashboard. CIC Live Monitor once saw a black screen here in a car. Note whether another push brings the picture. |
 | Push, then each menu row, then Back | The BMW list keeps its focus. Back from the list leaves the app. |
 | Leave the menu with Back and open the app again | The menu, with peaks and limits kept |
 | Press MENU on a dashboard, then open the app again | Same as above |
@@ -13,16 +13,36 @@ No part of the graphical app has run on a head unit. These points come from read
 | Turn quickly and hold | No lost or doubled steps. The drawing speed on SH4 is unknown. The CFW log has a `screen:` line with drawing and sending times every five seconds. |
 | Tilt right on Session peaks | Options opens |
 | Clock in the panel header | Matches the head unit. It uses the system time zone and shows `--:--` before the clock is set. |
-| Kill the `renderer` process | The BMW screen returns and the BMW status label reports a display failure. Dash starts it again. |
+| Kill the `renderer` process | The BMW screen returns and the BMW status label reports a display failure. Dashboards starts it again. |
 | Restart the interface with a dashboard open | No leftover overlay |
 | Execute permission of `renderer` after USB installation | Kept by the app manager |
 | Fonts and colors at arm's length, by day and night | Legible |
-| A real warning on the menu, on a dashboard and during setup | A menu row, or the full-screen warning with a live reading. It is legible at arm's length and opens without a visible delay. The setup draft survives. |
+| A real warning on the menu, in Alerts, in Settings, on a dashboard and during setup | The first row of the BMW list, or the full-screen warning with a live reading. It is legible at arm's length and opens without a visible delay. The setup draft survives. Pushing the row in Alerts or Settings opens the warning, and OK leads to the menu. |
 | Coolant, rail pressure and cylinder corrections compared with INPA or ISTA, one tool at a time | Same values, units and signs |
 | Reader processes (`n57-collect`) | One while reading. None after an interruption, or one minute after the menu appears. Opening the menu again starts it. |
-| Turn on Service mode, then look for `n57-collect` | Gone within a few seconds, and *Engine reading is stopped* appears |
-| Restart the CIC with Service mode on and open the app | *Service mode is on* above or below the menu. No `n57-collect`. Dash asks whether to turn it off. |
+| Turn on Service mode, then look for `n57-collect` | Gone within a few seconds, and the row changes from *Stopping engine reading...* to *Engine reading is stopped* by itself |
+| Restart the CIC with Service mode on and open the app | *Service mode is on* above or below the menu. No `n57-collect`. Dashboards asks whether to turn it off, in a BMW popup. |
 | Use an OBD scanner with Service mode on | Connects and reads as it does without the app |
+
+## BMW screens for Settings, Alerts and the service question
+
+These three are no longer drawn by the app. They use the list screen and the popup of CFW 0.9.1, and have only run on a computer, against a stand-in written from the CFW 0.9.2 source. Check each point on the CIC.
+
+| Check | Expected |
+| --- | --- |
+| Open **Settings** | A BMW list titled *Settings*, with one row. No picture of ours over it. |
+| Push **Service mode** several times | The row changes between Off and On each time, and the focus stays on it |
+| Back from Settings or Alerts | The app's menu, with its focus kept. No extra back row in the lists. |
+| Open **Alerts** | A BMW list titled *Alerts*, one row per sensor of this engine, such as *Coolant: Off*. Note where long rows are cut. |
+| An engine with more than 32 sensors | The last row is *More sensors*, and pushing it shows the rest with *First sensors* at the end |
+| Push a sensor in Alerts | The list closes and the drawn setup opens. **This is the least certain step:** CFW shows nothing drawn over its list, so the app closes the list first and asks for the drawn screen when the menu reports back. Note a flash of the menu, a black screen, or a setup that never opens. |
+| Save, Cancel or Back in the setup | The app's menu. Open Alerts again: the new limits are in the row. |
+| With service mode on, choose Dashboards | A BMW popup *Service mode is on. Turn it off?* with **Turn off** and **Keep on**. Note which button has the focus. |
+| Answer **Keep on**, then again with Back | The menu, and service mode stays on |
+| Answer **Turn off** | The menu, without *Service mode is on*. Dashboards then opens with one more push. |
+| Open the popup, then press MENU and open the app again | The menu. Every row still works. |
+| Reverse camera or PDC over Settings and over Alerts | The list returns in the same place, and nothing of ours is drawn over it |
+| Install on a CFW older than 0.9.1 | Dashboards and Session peaks work. Alerts, Settings and the service question show *This screen needs a newer CFW*. |
 
 ## Finding the unit setting
 

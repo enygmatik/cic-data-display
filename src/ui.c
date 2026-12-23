@@ -34,13 +34,19 @@ static int next_alert(const struct Ui *ui) {
     return -1;
 }
 
-int ui_fullscreen(const struct Ui *ui) { return ui->screen != UI_MENU || ui->popup; }
+static int drawn(const struct Ui *ui) {
+    return ui->screen == UI_DASH || ui->screen == UI_PEAKS || ui->screen == UI_EDITOR;
+}
 
-/* The BMW menu cannot show a dialog by itself. It gets a row instead. */
+int ui_fullscreen(const struct Ui *ui) { return drawn(ui) || (ui->popup && ui->popup != UI_SERVICE); }
+int ui_list(const struct Ui *ui) { return !ui->popup && (ui->screen == UI_ALERTS || ui->screen == UI_SETTINGS); }
+const char *ui_title(const struct Ui *ui) { return ui->screen == UI_ALERTS ? "Alerts" : "Settings"; }
+
+/* A BMW list cannot show a dialog by itself. It gets a row instead. */
 static void announce(struct Ui *ui) {
     if (ui->popup == UI_ALERT && !pending(ui, ui->alert_sensor)) ui->popup = UI_NONE;
     int i = next_alert(ui);
-    if (ui->popup || ui->screen == UI_MENU || i < 0) return;
+    if (ui->popup || !drawn(ui) || i < 0) return;
     ui->popup = UI_ALERT;
     ui->alert_sensor = i;
 }
@@ -111,12 +117,6 @@ int ui_enabled(const struct Ui *ui, int field) {
     return (field != UI_MAX_AT && field != UI_NOTIFY) || ui->draft.has_max;
 }
 
-static int position(const struct Ui *ui, int sensor) {
-    int list[SENSOR_COUNT], n = ui_visible(ui, -1, list);
-    for (int i = 0; i < n; ++i) if (list[i] == sensor) return i;
-    return 0;
-}
-
 static void push_editor(struct Ui *ui) {
     struct Limit *d = &ui->draft;
     if (!ui_enabled(ui, ui->focus)) return;
@@ -135,66 +135,47 @@ static void push_editor(struct Ui *ui) {
         ui->limits[ui->sensor] = *d;
         ui->acknowledged[ui->sensor] = 0;
         /* fall through */
-    default: show(ui, UI_ALERTS, position(ui, ui->sensor));
+    default: show(ui, UI_MENU, 0);      /* CFW cannot open its list again from a drawn screen */
     }
 }
 
-static void ask_service(struct Ui *ui, int screen) {
-    show(ui, UI_MENU, 0);
-    ui->popup = UI_SERVICE;
-    ui->popup_focus = 0;        /* Keep on */
-    ui->after = screen;
-}
-
+/* The saved choice can arrive after a screen was opened. The menu's status label explains it. */
 void ui_service(struct Ui *ui, int on) {
     ui->service = on;
-    if (on && ui->screen != UI_MENU && ui->screen != UI_SETTINGS) ask_service(ui, ui->screen);
+    if (!on || !ui_fullscreen(ui)) return;
+    show(ui, UI_MENU, 0);
+    ui->popup = UI_NONE;
+}
+
+void ui_answer(struct Ui *ui, int off) {
+    if (ui->popup != UI_SERVICE) return;
+    ui->popup = UI_NONE;
+    if (off) ui->service = 0;
 }
 
 static void answer(struct Ui *ui, int push, uint32_t now) {
     int popup = ui->popup;
     ui->popup = UI_NONE;
     if (popup == UI_ALERT) ui->acknowledged[ui->alert_sensor] = 1;
-    if (!push) return;
-    if (popup == UI_OPTIONS) {
-        ui->popup = UI_RESET;
-        ui->popup_focus = 0;    /* Cancel */
-    } else if (popup == UI_RESET && ui->popup_focus) {
+    if (push && popup == UI_OPTIONS) {      /* Reset peaks, its only entry */
         clear(&ui->peaks);
         ui->reset_at = now;
         ui->has_reset = 1;
-    } else if (popup == UI_SERVICE && ui->popup_focus) {
-        ui->service = 0;
-        show(ui, ui->after, 0);
     }
 }
 
 void ui_key(struct Ui *ui, enum UiKey key, int steps, uint32_t now) {
-    int list[SENSOR_COUNT], push = key == UI_PUSH, back = key == UI_BACK;
+    int push = key == UI_PUSH, back = key == UI_BACK;
+    if (!ui_fullscreen(ui)) return;         /* BMW moves through its own lists */
     if (key != UI_TURN) steps = 0;
     if (steps > 32) steps = 32;
     if (steps < -32) steps = -32;
     if (ui->popup) {
-        if ((ui->popup == UI_RESET || ui->popup == UI_SERVICE) && steps) ui->popup_focus = steps > 0;
         if (push || back) answer(ui, push, now);
     } else if (ui->screen == UI_DASH || ui->screen == UI_PEAKS) {
         ui->page = (ui->page + steps % MAX_DASHBOARDS + MAX_DASHBOARDS) % MAX_DASHBOARDS;
         if (ui->screen == UI_PEAKS && (push || key == UI_RIGHT)) ui->popup = UI_OPTIONS;
         else if (push || back) show(ui, UI_MENU, 0);
-    } else if (ui->screen == UI_SETTINGS) {
-        if (push) ui->service = !ui->service;
-        if (back) show(ui, UI_MENU, 0);
-    } else if (ui->screen == UI_ALERTS) {
-        int n = ui_visible(ui, -1, list);
-        ui->focus += steps;
-        if (ui->focus >= n) ui->focus = n - 1;
-        if (ui->focus < 0) ui->focus = 0;
-        if (back) show(ui, UI_MENU, 0);
-        else if (push && n) {
-            ui->sensor = list[ui->focus];
-            ui->draft = ui->limits[ui->sensor];
-            show(ui, UI_EDITOR, ui->draft.has_max ? UI_MAX_AT : UI_MAX_ON);
-        }
     } else if (ui->screen == UI_EDITOR && ui->editing) {
         int *value = ui->focus == UI_MAX_AT ? &ui->draft.max : &ui->draft.min;
         if (steps) *value = turned(ui->sensor, *value, steps);
@@ -207,16 +188,28 @@ void ui_key(struct Ui *ui, enum UiKey key, int steps, uint32_t now) {
             if (next >= 0 && next < UI_FIELDS) ui->focus = next;
         }
         if (push) push_editor(ui);
-        if (back) show(ui, UI_ALERTS, position(ui, ui->sensor));
+        if (back) show(ui, UI_MENU, 0);
     }
     announce(ui);
 }
 
+static int limits(char *out, int pos, const struct Ui *ui, int i) {
+    const struct Limit *l = &ui->limits[i];
+    if (!l->has_min && !l->has_max) return append_text(out, pos, "Off");
+    if (!l->has_max) pos = append_text(out, pos, "min ");
+    if (!l->has_min) pos = append_text(out, pos, "max ");
+    if (l->has_min) pos = append_reading(out, pos, i, (struct Reading){l->min, 1, 0}, ui->now.unit);
+    if (l->has_min && l->has_max) pos = append_text(out, pos, " to ");
+    if (l->has_max) pos = append_reading(out, pos, i, (struct Reading){l->max, 1, 0}, ui->now.unit);
+    return l->alert ? append_text(out, pos, ", alert") : pos;
+}
+
+/* CFW takes a limited number of rows. A longer Alerts list continues behind its last row. */
 int ui_rows(struct Ui *ui, char rows[][CICFW_ROW_MAX], int max) {
-    static const char *const names[] = {"Dash", "Session peaks", "Alerts", "Settings"};
-    int n = 0, i = next_alert(ui);
+    static const char *const names[] = {"Dashboards", "Session peaks", "Alerts", "Settings"};
+    int list[SENSOR_COUNT], n = 0, i = next_alert(ui);
     if (!rows || max <= 0) return 0;
-    ui->menu_alert = i >= 0 && max > 4 ? i + 1 : 0;
+    ui->menu_alert = i >= 0 && max > (ui->screen == UI_MENU ? 4 : 1) ? i + 1 : 0;
     if (ui->menu_alert) {
         int pos = append_text(rows[n], 0, "! ");
         pos = append_text(rows[n], pos, signals[i].name);
@@ -225,26 +218,57 @@ int ui_rows(struct Ui *ui, char rows[][CICFW_ROW_MAX], int max) {
         pos = append_text(rows[n], pos, ", limit ");
         append_reading(rows[n++], pos, i, (struct Reading){ui->limits[i].max, 1, 0}, ui->now.unit);
     }
-    for (int k = 0; k < 4 && n < max; ++k) append_text(rows[n++], 0, names[k]);
+    if (ui->screen == UI_SETTINGS) {
+        append_text(rows[n++], 0, !ui->service ? "Service mode: Off" :
+                    ui->reading ? "Service mode: On. Stopping engine reading..." : "Service mode: On. Engine reading is stopped");
+    } else if (ui->screen == UI_ALERTS) {
+        int total = ui_visible(ui, -1, list), room = max - n;
+        if (ui->focus >= total || ui->focus < 0) ui->focus = 0;
+        ui->listed = total - ui->focus;
+        if (total > room && ui->listed > room - 1) ui->listed = room - 1;
+        for (int k = 0; k < ui->listed; ++k) {
+            int sensor = list[ui->focus + k];
+            limits(rows[n], append_text(rows[n], append_text(rows[n], 0, signals[sensor].name), ": "), ui, sensor);
+            ++n;
+        }
+        if (!total) append_text(rows[n++], 0, "No supported sensors");
+        else if (total > room) append_text(rows[n++], 0, ui->focus + ui->listed < total ? "More sensors" : "First sensors");
+    } else {
+        for (int k = 0; k < 4 && n < max; ++k) append_text(rows[n++], 0, names[k]);
+    }
     return n;
 }
 
 void ui_select(struct Ui *ui, int row) {
+    static const int screens[] = {UI_DASH, UI_PEAKS, UI_ALERTS, UI_SETTINGS};
+    int list[SENSOR_COUNT];
+    if (ui_fullscreen(ui)) return;
+    ui->popup = UI_NONE;        /* a question that was left without an answer */
     if (ui->menu_alert && row-- == 0) {
         /* Ignore a row that went stale between drawing and selection. */
         if (!pending(ui, ui->menu_alert - 1)) return;
+        show(ui, UI_MENU, 0);
         ui->alert_sensor = ui->menu_alert - 1;
         ui->popup = UI_ALERT;
         return;
     }
-    static const int screens[] = {UI_DASH, UI_PEAKS, UI_ALERTS, UI_SETTINGS};
-    if (row < 0 || row > 3) return;
-    ui->page = 0;
-    if (ui->service && row < 3) {
-        ask_service(ui, screens[row]);
-        return;
+    if (ui->screen == UI_SETTINGS) {
+        if (!row) ui->service = !ui->service;
+    } else if (ui->screen == UI_ALERTS) {
+        int total = ui_visible(ui, -1, list);
+        if (row < 0 || row > ui->listed || ui->focus + ui->listed > total) return;
+        if (row == ui->listed) {
+            if (total) ui->focus = ui->focus + ui->listed < total ? ui->focus + ui->listed : 0;
+            return;
+        }
+        ui->sensor = list[ui->focus + row];
+        ui->draft = ui->limits[ui->sensor];
+        show(ui, UI_EDITOR, ui->draft.has_max ? UI_MAX_AT : UI_MAX_ON);
+    } else if (row >= 0 && row <= 3) {
+        ui->page = 0;
+        if (ui->service && row < 3) ui->popup = UI_SERVICE;
+        else show(ui, screens[row], 0);
     }
-    show(ui, screens[row], 0);
     announce(ui);
 }
 

@@ -59,8 +59,9 @@ static void start(int screen) {
     if (screen == UI_MENU) return;
     ui_select(&ui, screen == UI_PEAKS ? 1 : 2);
     if (screen == UI_PEAKS) return;
-    ui_key(&ui, UI_TURN, COOLANT_C, 0);
-    if (screen == UI_EDITOR) ui_key(&ui, UI_PUSH, 0, 0);
+    char rows[SENSOR_COUNT + 1][CICFW_ROW_MAX];
+    ui_rows(&ui, rows, SENSOR_COUNT + 1);
+    ui_select(&ui, COOLANT_C);
 }
 
 /* The warning replaces the screen: no dial behind it, the controller with OK, a red icon. */
@@ -117,13 +118,10 @@ int main(void) {
     for (int x = 220; x < 480; ++x) assert(!near(x, 398, 0xc4281a));         /* history is never colored */
     ui.page = 2; shot();
     start(UI_PEAKS); ui_key(&ui, UI_PUSH, 0, 0); shot(); ui_key(&ui, UI_PUSH, 0, 0); shot();
-    start(UI_ALERTS); shot(); ui_key(&ui, UI_TURN, 32, 0); shot();
     start(UI_EDITOR); shot(); ui_key(&ui, UI_PUSH, 0, 0); shot();
     ui_key(&ui, UI_PUSH, 0, 0); ui.draft.has_max = 0; ui.focus = UI_MAX_ON; shot();
     ui.popup = UI_INVALID; shot();
     start(UI_MENU); coolant(101); { char r[5][CICFW_ROW_MAX]; ui_rows(&ui, r, 5); } ui_select(&ui, 0); shot();
-    start(UI_MENU); ui_select(&ui, 3); shot(); ui.service = ui.reading = 1; shot(); assert(near(700, 63, 0xff7a2f));
-    ui_key(&ui, UI_BACK, 0, 0); ui_select(&ui, 0); shot(); assert(near(700, 166, 0xff7a2f));
     /* Every sensor missing, at its extremes, in both units and in every page layout. */
     for (int mode = 0; mode < 4; ++mode) {
         start(UI_DASH);
@@ -143,7 +141,6 @@ int main(void) {
         assert(near(640, 428, 0x07090d) == (link != LINK_OK));
         assert(!near(478, 440, 0x07090d) && !near(802, 440, 0x07090d));
     }
-    ui.link = LINK_OK; ui.capabilities = 0; ui.screen = UI_ALERTS; shot();
     unsigned char *shown = calloc(1280 * 480, 4);
     assert(shown);
     start(UI_DASH);

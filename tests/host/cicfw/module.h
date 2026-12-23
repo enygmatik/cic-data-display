@@ -23,6 +23,12 @@
 #define CICFW_KEY_CW 13u
 #define CICFW_KEY_CCW 14u
 typedef struct { uint32_t struct_size, key, steps, pressed; } CicFwKeyEventV1;
+#define CICFW_HOST_CAP_HMI_SCREEN 8u
+#define CICFW_HOST_CAP_HMI_POPUP 32u
+#define CICFW_HMI_POPUP_YES 122u
+#define CICFW_HMI_POPUP_NO 123u
+typedef struct { uint32_t struct_size; const char *title, *label; } CicFwHmiScreenV1;
+typedef struct { uint32_t struct_size; const char *title, *text, *yes, *no; } CicFwHmiPopupV1;
 typedef struct {
     uint32_t abi_major, struct_size;
     void *ctx;
@@ -40,9 +46,9 @@ typedef struct {
     const char *data_dir;
     int (*spawn_logged)(void *, const char *, char *const []);
     int (*hmi_page)(void *, const void *);
-    int (*hmi_screen)(void *, const void *);
+    int (*hmi_screen)(void *, const CicFwHmiScreenV1 *);
     int (*hmi_options)(void *, const void *);
-    int (*hmi_popup)(void *, const void *);
+    int (*hmi_popup)(void *, const CicFwHmiPopupV1 *);
 } CicFwHostV1;
 typedef struct {
     uint32_t abi_major, struct_size;

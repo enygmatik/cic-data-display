@@ -525,12 +525,6 @@ static void connector(float y, float x) {
 
 enum { SHOWN = 8, ROW = 52, FIRST = 62, LEFT = 482, RIGHT = 1196 };
 
-static int scrolled(int focus, int count) {
-    int start = focus - SHOWN + 2;
-    if (start > count - SHOWN) start = count - SHOWN;
-    return start < 0 ? 0 : start;
-}
-
 static void panel_row(const struct Row *r, int slot, int focused, int editing) {
     float y = (float)(FIRST + slot * ROW), x = LEFT + 22;
     unsigned ink = r->off ? 0x7d8896 : WHITE;
@@ -630,47 +624,6 @@ static void value(struct Row *r, int sensor, int number, int valid, enum Tempera
     append_reading(r->value, 0, sensor, (struct Reading){number, valid, 0}, unit);
 }
 
-static void limits(char *out, const struct Ui *ui, int i) {
-    const struct Limit *l = &ui->limits[i];
-    int pos = 0;
-    if (!l->has_min && !l->has_max) { append_text(out, 0, "Off"); return; }
-    if (!l->has_max) pos = append_text(out, pos, "min ");
-    if (!l->has_min) pos = append_text(out, pos, "max ");
-    if (l->has_min) pos = append_reading(out, pos, i, (struct Reading){l->min, 1, 0}, ui->now.unit);
-    if (l->has_min && l->has_max) pos = append_text(out, pos, " to ");
-    if (l->has_max) append_reading(out, pos, i, (struct Reading){l->max, 1, 0}, ui->now.unit);
-}
-
-static const char *const sections[] = {"Dash", "Session peaks", "Alerts", "Settings"};
-
-static void alert_list(const struct Ui *ui, const char *clock) {
-    struct Row rows[SHOWN];
-    int list[SENSOR_COUNT], n = ui_visible(ui, -1, list), start = scrolled(ui->focus, n), shown = 0;
-    memset(rows, 0, sizeof rows);
-    for (; shown < SHOWN && start + shown < n; ++shown) {
-        rows[shown].label = signals[list[start + shown]].name;
-        limits(rows[shown].value, ui, list[start + shown]);
-    }
-    if (!n) {
-        rows[0].label = "No supported sensors";
-        rows[0].info = shown = 1;
-    }
-    parent("CIC Data", sections, 4, 2);
-    panel("Alerts", clock, rows, shown, start, n, ui->focus, 0);
-}
-
-static void settings(const struct Ui *ui, const char *clock) {
-    struct Row rows[2];
-    memset(rows, 0, sizeof rows);
-    rows[0].label = "Service mode";
-    rows[0].check = 1 + ui->service;
-    rows[1].info = 1;
-    rows[1].label = !ui->service ? "Stops reading for an OBD scanner" :
-                    ui->reading ? "Stopping engine reading..." : "Engine reading is stopped";
-    parent("CIC Data", sections, 4, 3);
-    panel("Settings", clock, rows, 2, 0, 2, 0, 0);
-}
-
 static void editor(const struct Ui *ui, const char *clock) {
     static const char *const labels[UI_FIELDS] = {
         "Maximum at:", "Maximum", "Minimum at:", "Minimum", "Alert above maximum", "Save", "Cancel"};
@@ -698,8 +651,8 @@ static void editor(const struct Ui *ui, const char *clock) {
 }
 
 static void popup(const struct Ui *ui, const char *clock) {
-    struct Row rows[4];
-    const char *title = "Session peaks";
+    struct Row rows[2];
+    const char *title;
     int n = 2, focus = 1;
     memset(rows, 0, sizeof rows);
     rows[0].info = 1;
@@ -708,21 +661,6 @@ static void popup(const struct Ui *ui, const char *clock) {
         rows[0].label = "Reset peaks";
         rows[0].info = focus = 0;
         n = 1;
-    } else if (ui->popup == UI_RESET) {
-        rows[0].label = "Reset all session peaks?";
-        rows[1].label = "Cancel";
-        rows[2].label = "Reset";
-        n = 3;
-        focus = 1 + ui->popup_focus;
-    } else if (ui->popup == UI_SERVICE) {
-        title = "Service mode";
-        rows[0].label = "Service mode is on";
-        rows[1].label = "Turn it off?";
-        rows[1].info = 1;
-        rows[2].label = "Keep on";
-        rows[3].label = "Turn off";
-        n = 4;
-        focus = 2 + ui->popup_focus;
     } else {
         title = signals[ui->sensor].name;
         rows[0].label = "Minimum must be below maximum";
@@ -838,9 +776,7 @@ void draw_ui(const struct Ui *ui, const char *clock, unsigned char *bgra, int wi
         return;
     }
     if (ui->screen == UI_DASH || ui->screen == UI_PEAKS) dashboard(ui, ui->screen == UI_PEAKS);
-    else if (ui->screen == UI_ALERTS) alert_list(ui, clock);
     else if (ui->screen == UI_EDITOR) editor(ui, clock);
-    else if (ui->screen == UI_SETTINGS) settings(ui, clock);
     else rect(0, 0, WIDTH, HEIGHT, fade(0, HEIGHT, 0x3a4452, 0xa4b1c1));
     if (ui->popup) popup(ui, clock);
 }

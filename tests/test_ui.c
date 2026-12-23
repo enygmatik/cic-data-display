@@ -31,11 +31,13 @@ static void fresh(void) {
 static void limit(int sensor, int min, int max, int alert) {
     ui.limits[sensor] = (struct Limit){min, max, min != -999, max != -999, (unsigned char)alert};
 }
+static int count;       /* rows of the last list, with as much room as CFW gives */
 static const char *row(int n) {
     static char rows[32][CICFW_ROW_MAX];
-    int count = ui_rows(&ui, rows, 32);
+    count = ui_rows(&ui, rows, 32);
     return n < count ? rows[n] : "";
 }
+static void leave_list(void) { assert(ui_list(&ui)); ui.screen = UI_MENU; }    /* Back: CFW shows the menu again */
 
 static void navigation(void) {
     fresh();
@@ -43,14 +45,24 @@ static void navigation(void) {
     turn(-1); assert(ui.page == 2);
     turn(4); assert(ui.page == 0);
     turn(1); key(UI_PUSH); at(UI_MENU, 0); assert(!ui_fullscreen(&ui));
-    assert(!strcmp(row(0), "Dash") && !strcmp(row(1), "Session peaks") && !strcmp(row(2), "Alerts") && !strcmp(row(3), "Settings") && !*row(4));
+    assert(!strcmp(row(0), "Dashboards") && !strcmp(row(1), "Session peaks") && !strcmp(row(2), "Alerts") && !strcmp(row(3), "Settings") && !*row(4));
     ui_select(&ui, 9); at(UI_MENU, 0);
     ui_select(&ui, 0); at(UI_DASH, 0); assert(ui.page == 0 && ui_fullscreen(&ui));
     key(UI_BACK); at(UI_MENU, 0);
     ui_select(&ui, 1); at(UI_PEAKS, 0); key(UI_BACK); at(UI_MENU, 0);
+    /* Alerts is a BMW list. The keys are not ours, and a list longer than CFW takes continues. */
+    char expected[CICFW_ROW_MAX];
     ui_select(&ui, 2); at(UI_ALERTS, 0);
-    turn(-5); at(UI_ALERTS, 0); turn(32); turn(32); at(UI_ALERTS, SENSOR_COUNT - 1);
-    key(UI_BACK); at(UI_MENU, 0);
+    assert(ui_list(&ui) && !ui_fullscreen(&ui) && !strcmp(ui_title(&ui), "Alerts"));
+    turn(3); key(UI_PUSH); key(UI_BACK); at(UI_ALERTS, 0);
+    snprintf(expected, sizeof expected, "%s: Off", signals[0].name);
+    assert(SENSOR_COUNT == 38 && !strcmp(row(0), expected) && count == 32 && !strcmp(row(31), "More sensors"));
+    ui_select(&ui, 31); at(UI_ALERTS, 31);
+    snprintf(expected, sizeof expected, "%s: Off", signals[31].name);
+    assert(!strcmp(row(0), expected) && count == 8 && !strcmp(row(7), "First sensors"));
+    ui_select(&ui, 9); at(UI_ALERTS, 31);
+    ui_select(&ui, 7); at(UI_ALERTS, 0);
+    leave_list(); at(UI_MENU, 0);
     ui_select(&ui, 0); at(UI_DASH, 0);
 }
 
@@ -62,11 +74,8 @@ static void peaks(void) {
     limit(COOLANT_C, 80, 100, 1);
     key(UI_PUSH); ui_select(&ui, 1); turn(1);
     key(UI_RIGHT); assert(ui.popup == UI_OPTIONS); key(UI_BACK); assert(!ui.popup && ui.page == 1);
-    key(UI_PUSH); key(UI_PUSH); assert(ui.popup == UI_RESET && !ui.popup_focus);
-    key(UI_PUSH); assert(!ui.popup && ui.peaks.sensors[ENGINE_RPM].valid);
-    key(UI_PUSH); key(UI_PUSH); turn(1); key(UI_BACK); assert(ui.peaks.sensors[ENGINE_RPM].valid);
-    key(UI_PUSH); key(UI_PUSH); turn(1); turn(-1); key(UI_PUSH); assert(ui.peaks.sensors[ENGINE_RPM].valid);
-    key(UI_PUSH); key(UI_PUSH); turn(1); key(UI_PUSH);
+    key(UI_PUSH); turn(1); assert(ui.popup == UI_OPTIONS && ui.peaks.sensors[ENGINE_RPM].valid);
+    key(UI_PUSH);                                           /* Reset peaks, without a question */
     assert(!ui.popup && ui.page == 1 && !ui.peaks.sensors[ENGINE_RPM].valid && ui.limits[COOLANT_C].max == 100);
     /* The cached frame predates the reset and cannot seed it. */
     ui_sample(&ui, &frame); assert(!ui.peaks.sensors[COOLANT_C].valid && ui.now.sensors[COOLANT_C].valid);
@@ -77,8 +86,9 @@ static void peaks(void) {
 
 static void open_editor(int sensor) {
     ui.screen = UI_MENU; ui.popup = 0;
-    ui_select(&ui, 2); turn(sensor > 32 ? 32 : sensor); if (sensor > 32) turn(sensor - 32);
-    key(UI_PUSH); assert(ui.screen == UI_EDITOR && ui.sensor == sensor);
+    char rows[SENSOR_COUNT][CICFW_ROW_MAX];
+    ui_select(&ui, 2); assert(ui_rows(&ui, rows, SENSOR_COUNT) == SENSOR_COUNT);
+    ui_select(&ui, sensor); assert(ui.screen == UI_EDITOR && ui.sensor == sensor && ui_fullscreen(&ui));
 }
 
 static void editor(void) {
@@ -91,14 +101,15 @@ static void editor(void) {
     key(UI_BACK); assert(ui.draft.max == 92 && ui.screen == UI_EDITOR && !ui.editing);
     key(UI_PUSH); turn(8); key(UI_PUSH); assert(ui.draft.max == 100);
     turn(2); at(UI_EDITOR, UI_MIN_ON); key(UI_PUSH); turn(1); at(UI_EDITOR, UI_NOTIFY); key(UI_PUSH);
-    key(UI_BACK); at(UI_ALERTS, COOLANT_C); assert(!ui.limits[COOLANT_C].has_max);   /* Back drops the draft */
+    key(UI_BACK); at(UI_MENU, 0); assert(!ui.limits[COOLANT_C].has_max);   /* Back drops the draft */
     open_editor(COOLANT_C); key(UI_PUSH); turn(1); at(UI_EDITOR, UI_MIN_ON); key(UI_PUSH);
     assert(ui.draft.max == ui.draft.min);
     turn(2); at(UI_EDITOR, UI_SAVE); key(UI_PUSH); assert(ui.popup == UI_INVALID);
     key(UI_PUSH); at(UI_EDITOR, UI_SAVE); assert(!ui.limits[COOLANT_C].has_max);
     turn(-3); at(UI_EDITOR, UI_MIN_AT); key(UI_PUSH); turn(-12); key(UI_PUSH); turn(3); key(UI_PUSH);
-    at(UI_ALERTS, COOLANT_C); assert(ui.limits[COOLANT_C].min == 80 && ui.limits[COOLANT_C].max == 92);
-    open_editor(COOLANT_C); turn(6); at(UI_EDITOR, UI_CANCEL); key(UI_PUSH); at(UI_ALERTS, COOLANT_C);
+    at(UI_MENU, 0); assert(ui.limits[COOLANT_C].min == 80 && ui.limits[COOLANT_C].max == 92);
+    ui_select(&ui, 2); assert(!strcmp(row(COOLANT_C), "Coolant: 80 °C to 92 °C"));
+    open_editor(COOLANT_C); turn(6); at(UI_EDITOR, UI_CANCEL); key(UI_PUSH); at(UI_MENU, 0);
     for (int i = 0; i < SENSOR_COUNT; ++i) {
         int k = signals[i].decimals == 2 ? 100 : signals[i].decimals ? 10 : 1, s = ui_step(i);
         assert(s > 0 && (signals[i].max - signals[i].min) * k <= s * 250);
@@ -114,10 +125,10 @@ static void editor(void) {
 }
 
 static void alerts(void) {
-    int screens[] = {UI_DASH, UI_PEAKS, UI_ALERTS, UI_EDITOR};
-    for (int s = 0; s < 4; ++s) {
+    int screens[] = {UI_DASH, UI_PEAKS, UI_EDITOR};
+    for (int s = 0; s < 3; ++s) {
         fresh(); limit(COOLANT_C, 80, 100, 1);
-        if (s) { key(UI_PUSH); if (s < 3) ui_select(&ui, s); else { open_editor(COOLANT_C); key(UI_PUSH); turn(7); } }
+        if (s) { key(UI_PUSH); if (s < 2) ui_select(&ui, s); else { open_editor(COOLANT_C); key(UI_PUSH); turn(7); } }
         int focus = ui.focus, editing = ui.editing, draft = ui.draft.max;
         feed(COOLANT_C, 72, 1); assert(!ui.popup && ui_level(&ui, COOLANT_C) == -1);   /* color only */
         feed(COOLANT_C, 80, 1); assert(!ui_level(&ui, COOLANT_C));
@@ -140,36 +151,58 @@ static void alerts(void) {
     feed(COOLANT_C, 101, 1); assert(ui.alert_sensor == OIL_C || ui.alert_sensor == COOLANT_C);
     int first = ui.alert_sensor; key(UI_BACK); assert(ui.popup == UI_ALERT && ui.alert_sensor != first);
     key(UI_PUSH); assert(!ui.popup && ui.screen == UI_DASH);
-    /* A question on screen is answered before the alert replaces it. */
-    fresh(); limit(COOLANT_C, -999, 100, 1); key(UI_PUSH); ui_select(&ui, 1); key(UI_PUSH); key(UI_PUSH);
-    feed(COOLANT_C, 101, 1); assert(ui.popup == UI_RESET); key(UI_PUSH); assert(ui.popup == UI_ALERT);
+    /* A menu on screen is answered before the alert replaces it. */
+    fresh(); limit(COOLANT_C, -999, 100, 1); key(UI_PUSH); ui_select(&ui, 1); key(UI_PUSH);
+    feed(COOLANT_C, 101, 1); assert(ui.popup == UI_OPTIONS); key(UI_BACK); assert(ui.popup == UI_ALERT);
     /* The BMW menu shows a row, and its dialog returns to the menu. */
     fresh(); limit(COOLANT_C, -999, 100, 1); key(UI_PUSH); feed(COOLANT_C, 101, 1);
-    assert(!ui_fullscreen(&ui) && !strcmp(row(0), "! Coolant 101 °C, limit 100 °C") && !strcmp(row(1), "Dash"));
+    assert(!ui_fullscreen(&ui) && !strcmp(row(0), "! Coolant 101 °C, limit 100 °C") && !strcmp(row(1), "Dashboards"));
     ui_select(&ui, 0); assert(ui.popup == UI_ALERT && ui_fullscreen(&ui)); key(UI_PUSH);
-    at(UI_MENU, 0); assert(!ui_fullscreen(&ui) && !strcmp(row(0), "Dash"));
+    at(UI_MENU, 0); assert(!ui_fullscreen(&ui) && !strcmp(row(0), "Dashboards"));
     feed(COOLANT_C, 90, 1); feed(COOLANT_C, 101, 1); row(0); feed(COOLANT_C, 90, 1);
     ui_select(&ui, 0); at(UI_MENU, 0);                                 /* stale row does nothing */
     row(0); feed(COOLANT_C, 101, 1); ui_select(&ui, 1); assert(ui.screen == UI_PEAKS && ui.popup == UI_ALERT);
+    /* The other BMW lists show the same row, and the warning returns to the menu. */
+    for (int list = 2; list < 4; ++list) {
+        fresh(); limit(COOLANT_C, -999, 100, 1); key(UI_PUSH); ui_select(&ui, list); feed(COOLANT_C, 101, 1);
+        assert(!ui.popup && ui_list(&ui) && !strcmp(row(0), "! Coolant 101 °C, limit 100 °C"));
+        assert(!strcmp(row(1), list == 3 ? "Service mode: Off" : "Exhaust: Off") && count == (list == 3 ? 2 : 32));
+        if (list == 3) { ui_select(&ui, 1); assert(ui.service); }
+        ui_select(&ui, 0); assert(ui.popup == UI_ALERT && ui.screen == UI_MENU && ui_fullscreen(&ui) && !ui_list(&ui));
+        key(UI_PUSH); at(UI_MENU, 0);
+    }
+    fresh(); limit(COOLANT_C, -999, 100, 1); key(UI_PUSH); ui_select(&ui, 2); feed(COOLANT_C, 101, 1);
+    assert(!strcmp(row(1 + COOLANT_C), "Coolant: max 100 °C, alert"));
+    ui_select(&ui, 1 + COOLANT_C); assert(ui.screen == UI_EDITOR && ui.sensor == COOLANT_C && ui.popup == UI_ALERT);
 }
 
 static void service(void) {
     static const int screens[] = {UI_DASH, UI_PEAKS, UI_ALERTS};
     fresh(); limit(COOLANT_C, 80, 100, 1); key(UI_BACK);
-    ui_select(&ui, 3); at(UI_SETTINGS, 0); turn(3); key(UI_RIGHT); assert(!ui.service);
-    key(UI_PUSH); at(UI_SETTINGS, 0); assert(ui.service); key(UI_PUSH); assert(!ui.service);
-    key(UI_PUSH); key(UI_BACK); at(UI_MENU, 0); assert(ui.service);
+    ui_select(&ui, 3); at(UI_SETTINGS, 0);
+    assert(ui_list(&ui) && !ui_fullscreen(&ui) && !strcmp(ui_title(&ui), "Settings"));
+    assert(!strcmp(row(0), "Service mode: Off") && count == 1);
+    turn(3); key(UI_PUSH); ui_select(&ui, 4); assert(!ui.service);          /* the keys are BMW's */
+    ui_select(&ui, 0); at(UI_SETTINGS, 0); assert(ui.service && !strcmp(row(0), "Service mode: On. Engine reading is stopped"));
+    ui.reading = 1; assert(!strcmp(row(0), "Service mode: On. Stopping engine reading...")); ui.reading = 0;
+    ui_select(&ui, 0); assert(!ui.service);
+    ui_select(&ui, 0); leave_list(); assert(ui.service);
     for (int i = 0; i < 3; ++i) {
-        ui_select(&ui, i); assert(ui.popup == UI_SERVICE && !ui.popup_focus && ui.screen == UI_MENU);
-        key(UI_PUSH); at(UI_MENU, 0); assert(ui.service);
-        ui_select(&ui, i); turn(1); key(UI_BACK); at(UI_MENU, 0); assert(ui.service);
-        ui_select(&ui, i); turn(1); key(UI_PUSH); at(screens[i], 0); assert(!ui.service);
+        /* A BMW popup asks. Until it is turned off, no screen opens. */
+        ui_select(&ui, i); assert(ui.popup == UI_SERVICE && ui.screen == UI_MENU && !ui_fullscreen(&ui) && !ui_list(&ui));
+        ui_answer(&ui, 0); at(UI_MENU, 0); assert(ui.service);
+        ui_select(&ui, i); ui_select(&ui, i); assert(ui.popup == UI_SERVICE);       /* left without an answer */
+        ui_answer(&ui, 1); at(UI_MENU, 0); assert(!ui.service);
+        ui_answer(&ui, 1); at(UI_MENU, 0);
+        ui_select(&ui, i); at(screens[i], 0);
         assert(ui.peaks.sensors[COOLANT_C].valid && ui.limits[COOLANT_C].max == 100);
-        key(UI_BACK); ui_service(&ui, 1);
+        ui.screen = UI_MENU; ui_service(&ui, 1);
     }
     ui_select(&ui, 3); at(UI_SETTINGS, 0);
-    ui_service(&ui, 0); key(UI_BACK); ui_select(&ui, 1);
-    ui_service(&ui, 1); assert(ui.popup == UI_SERVICE && ui.after == UI_PEAKS);
+    /* The saved choice arrives after a drawn screen opened: back to the menu. A BMW list stays. */
+    ui_service(&ui, 0); ui_service(&ui, 1); at(UI_SETTINGS, 0);
+    ui_service(&ui, 0); leave_list(); ui_select(&ui, 1); at(UI_PEAKS, 0);
+    ui_service(&ui, 1); at(UI_MENU, 0); assert(ui.service && !ui_fullscreen(&ui));
 }
 
 static void polling(void) {
@@ -180,7 +213,8 @@ static void polling(void) {
     ui.capabilities = 0x18u; assert(ui_requested(&ui) == 0x18u);
     assert(ui_supported(&ui, BOOST_CENTIBAR) && !ui_supported(&ui, COOLANT_C) && !ui_supported(&ui, GEARBOX_C));
     int list[SENSOR_COUNT]; assert(ui_visible(&ui, -1, list) == 3 && ui_visible(&ui, 0, list) == 8 && !ui_visible(&ui, 2, list));
-    ui.capabilities = 0; key(UI_BACK); ui_select(&ui, 2); turn(1); key(UI_PUSH); at(UI_ALERTS, 0);
+    ui.capabilities = 0; key(UI_BACK); ui_select(&ui, 2);
+    assert(!strcmp(row(0), "No supported sensors") && count == 1); ui_select(&ui, 0); at(UI_ALERTS, 0);
 }
 
 int main(void) {

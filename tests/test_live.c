@@ -122,19 +122,19 @@ int main(void) {
     sessions();
     link_states();
     boot(data);
-    offered = CICFW_HOST_CAP_KEY | CICFW_HOST_CAP_VISIBILITY;
+    offered = CICFW_HOST_CAP_KEY | CICFW_HOST_CAP_VISIBILITY | CICFW_HOST_CAP_HMI_SCREEN | CICFW_HOST_CAP_HMI_POPUP;
     open_app(); choose_row(0);
     eventually(pixel(182, 305, 0xf04a3a) && showing());     /* collector to pixels: 0.72 bar */
     assert(sources == 1);
     /* Coolant alert: setup by hand, then a rising value. */
-    press_key(CICFW_KEY_BACK, 1); choose_row(2); eventually(showing() && pixel(700, 63, 0xff7a2f));
-    press_key(CICFW_KEY_CW, 4);     /* Exhaust, Intake, Boost, Engine, Coolant: what this car has */
-    press_key(CICFW_KEY_PUSH, 1);
+    press_key(CICFW_KEY_BACK, 1); choose_row(2);
+    /* Exhaust, Intake, Boost, Engine, Coolant, Manifold, Ambient: what this car has */
+    assert(native && count == 7 && !strcmp(list[4], "Coolant: Off"));
+    choose_row(4); eventually(showing() && pixel(700, 114, 0xff7a2f));
     press_key(CICFW_KEY_PUSH, 1);   /* maximum on, at 92 */
     press_key(CICFW_KEY_CW, 2); press_key(CICFW_KEY_PUSH, 1);
     press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1);
-    press_key(CICFW_KEY_BACK, 1);
-    assert(!full);
+    assert(!full && !native);
     FILE *hot = fopen("out/hot", "w"); assert(hot); fclose(hot);
     eventually(list_has("! Coolant 105"));      /* on the BMW menu, through refresh() */
     assert(refreshes > 0 && list_has("limit 92"));
@@ -160,22 +160,21 @@ int main(void) {
     visible(1); eventually(sources == before + 1 && showing());
     /* Service mode ends the reader, and nothing starts it again. */
     press_key(CICFW_KEY_BACK, 1); choose_row(3); eventually(running(data));
-    press_key(CICFW_KEY_PUSH, 1); eventually(!running(data));
+    choose_row(0); eventually(!running(data) && strstr(list[0], "Engine reading is stopped"));
     before = sources;
-    press_key(CICFW_KEY_BACK, 1); open_app();
-    choose_row(0); for (int i = 0; i < 40; ++i) tick();
-    press_key(CICFW_KEY_BACK, 1); restart_app(); open_app();
+    back_list(); open_app();
+    choose_row(0); assert(asking); for (int i = 0; i < 40; ++i) tick();
+    answer(0); restart_app(); open_app();
     for (int i = 0; i < 40; ++i) tick();
     assert(sources == before && !running(data));
-    choose_row(0); press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1);
+    choose_row(0); answer(1); choose_row(0);
     eventually(sources == before + 1 && pixel(182, 305, 0xf04a3a) && showing());
     /* Set an alert, leave, and open the menu again: it warns without another push. */
-    press_key(CICFW_KEY_BACK, 1); choose_row(2); press_key(CICFW_KEY_CW, 4);
-    press_key(CICFW_KEY_PUSH, 1); press_key(CICFW_KEY_PUSH, 1);
+    press_key(CICFW_KEY_BACK, 1); choose_row(2); choose_row(4);
+    press_key(CICFW_KEY_PUSH, 1);
     press_key(CICFW_KEY_CW, 2); press_key(CICFW_KEY_PUSH, 1);
-    press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1);
     test_keep_ms = 1500;
-    press_key(CICFW_KEY_BACK, 1); assert(!full); eventually(!running(data));
+    press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1); assert(!full); eventually(!running(data));
     before = sources;
     hot = fopen("out/hot", "w"); assert(hot); fclose(hot);
     for (int i = 0; i < 20; ++i) tick();

@@ -6,8 +6,25 @@
 #define DASH_PAGE (pixel(182, 305, 0xf04a3a) && showing())      /* lit part of the boost dial */
 #define LIST_PAGE (pixel(700, 166, ORANGE) || pixel(700, 63, ORANGE) || pixel(700, 114, ORANGE))
 
-#define MENU_ROWS (!full && count == 4 && !strcmp(list[0], "Dash"))
+#define MENU_ROWS (!full && !native && count == 4 && !strcmp(list[0], "Dashboards"))
+#define BASIC (CICFW_HOST_CAP_KEY | CICFW_HOST_CAP_VISIBILITY)
+#define SERVICE_ON "Service mode: On. Engine reading is stopped"
 #define MENU_ONLY (MENU_ROWS && !*label)
+
+/* The row with this text, or -1. */
+static int row_of(const char *text) {
+    for (int i = 0; i < count; ++i) if (!strcmp(list[i], text)) return i;
+    return -1;
+}
+
+/* An answer without a question changes nothing. */
+static void answer_ignored(void) {
+    pthread_mutex_lock(&runtime);
+    module->event(self, CICFW_MOD_EV_ACTION, CICFW_HMI_POPUP_YES, NULL);
+    render();
+    unlock();
+    assert(MENU_ONLY);
+}
 
 int main(void) {
     char data[] = "out/session-XXXXXX";
@@ -28,8 +45,12 @@ int main(void) {
     /* An old CFW without screens: said in the status label, never as a row. */
     choose_row(0); assert(MENU_ROWS && strstr(label, "newer CFW"));
     open_app(); assert(MENU_ROWS && strstr(label, "newer CFW"));
-    offered = CICFW_HOST_CAP_KEY | CICFW_HOST_CAP_VISIBILITY;
+    /* A CFW before 0.9.1 draws our screens, but has no list screen and no popup. */
+    offered = BASIC;
     open_app(); assert(!full);
+    for (int row = 2; row < 4; ++row) { choose_row(row); assert(MENU_ROWS && strstr(label, "newer CFW")); }
+    offered = BASIC | CICFW_HOST_CAP_HMI_SCREEN | CICFW_HOST_CAP_HMI_POPUP;
+    open_app(); assert(MENU_ROWS);
     choose_row(0); assert(full && !*label);
     eventually(DASH_PAGE);
     assert(renderers == 1 && logged("full") == 1);
@@ -42,8 +63,20 @@ int main(void) {
     cic_language = 4; pthread_mutex_lock(&runtime); settle(); unlock(); assert(MENU_ONLY);
     eventually(!showing());
     choose_row(7); assert(!full);
-    choose_row(2); assert(full); eventually(showing() && LIST_PAGE); assert(renderers == 1);
-    press_key(CICFW_KEY_BACK, 1); eventually(!full && !showing());
+    /* Alerts is CFW's list screen. Nothing is drawn over it, and Back returns to the menu. */
+    choose_row(2); assert(!full && native && !strcmp(title, "Alerts") && !*note && !strcmp(list[0], "Exhaust: Off"));
+    assert(count == 31 && !strcmp(list[30], "More sensors"));
+    for (int i = 0; i < 20; ++i) tick();
+    assert(!showing() && !full && native && renderers == 1);
+    choose_row(30); assert(native && !strcmp(list[count - 1], "First sensors"));
+    back_list(); assert(MENU_ONLY);
+    /* A sensor closes the list first, then the drawn setup opens. Leaving it ends on the menu. */
+    choose_row(2); int coolant = row_of("Coolant: Off");
+    choose_row(coolant); assert(full && !native); eventually(showing() && LIST_PAGE);
+    press_key(CICFW_KEY_PUSH, 1); press_key(CICFW_KEY_CW, 3); press_key(CICFW_KEY_PUSH, 1);
+    assert(MENU_ONLY); eventually(!showing());
+    choose_row(2); assert(native && row_of("Coolant: max 92 °C") == coolant);
+    choose_row(coolant); eventually(showing() && LIST_PAGE); press_key(CICFW_KEY_BACK, 1); assert(MENU_ONLY); eventually(!showing());
     choose_row(1); eventually(showing() && !LIST_PAGE);
     press_key(CICFW_KEY_RIGHT, 1); eventually(pixel(700, 63, ORANGE));
     /* A camera view hides the overlay. It returns to the same place. */
@@ -76,27 +109,32 @@ int main(void) {
     choose_row(0); assert(full && !*label); eventually(renderers == before + 1);
     for (int i = 0; i < 30; ++i) tick();
     /* Service mode survives a restart. Choosing a screen then only asks about it. */
-    press_key(CICFW_KEY_BACK, 1); choose_row(3); assert(full);
-    press_key(CICFW_KEY_PUSH, 1); press_key(CICFW_KEY_BACK, 1);
+    press_key(CICFW_KEY_BACK, 1); choose_row(3);
+    assert(!full && native && !strcmp(title, "Settings") && !*note && !strcmp(list[0], "Service mode: Off"));
+    choose_row(0); assert(native && count == 1 && !strncmp(list[0], "Service mode: On", 16));
+    eventually(!strcmp(list[0], SERVICE_ON));       /* redrawn when the reader has stopped */
+    back_list();
     assert(MENU_ROWS && !strcmp(label, "Service mode is on"));
     char flag[64]; snprintf(flag, sizeof flag, "%s/service-mode", data);
     eventually(!access(flag, F_OK));
     restart_app(); open_app();
     eventually(MENU_ROWS && !strcmp(label, "Service mode is on"));
     for (int row = 0; row < 3; ++row) {
-        choose_row(row); assert(full); eventually(showing() && pixel(700, 166, ORANGE));
-        press_key(row ? CICFW_KEY_BACK : CICFW_KEY_PUSH, 1);        /* Keep on is selected first */
+        choose_row(row); assert(asking && !full && !native);
+        assert(!strcmp(question, "Service mode|Service mode is on. Turn it off?|Turn off|Keep on"));
+        answer(0);
         assert(MENU_ROWS && !strcmp(label, "Service mode is on"));
     }
-    choose_row(0); press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1); assert(full);
-    eventually(DASH_PAGE); eventually(access(flag, F_OK));
+    choose_row(1); answer(1); assert(MENU_ONLY); eventually(access(flag, F_OK));
+    answer_ignored();
+    choose_row(0); assert(full); eventually(DASH_PAGE);
     press_key(CICFW_KEY_BACK, 1); assert(MENU_ONLY);
     /* A disk that cannot be written: service mode still holds, and the label says so. */
     assert(!chmod(data, 0500));
-    choose_row(3); press_key(CICFW_KEY_PUSH, 1); press_key(CICFW_KEY_BACK, 1);
+    choose_row(3); choose_row(0); back_list();
     eventually(MENU_ROWS && strstr(label, "could not be saved"));
     assert(!chmod(data, 0700));
-    choose_row(3); press_key(CICFW_KEY_PUSH, 1); press_key(CICFW_KEY_BACK, 1);
+    choose_row(3); choose_row(0); back_list();
     eventually(MENU_ONLY);
     restart_app(); open_app(); for (int i = 0; i < 20; ++i) tick();
     assert(MENU_ONLY); choose_row(0); assert(full); eventually(DASH_PAGE);

@@ -63,7 +63,7 @@ The installer writes `CFWINSTALL.TXT` on the stick. It is normal that it lists `
 ## 4. First test, parked
 
 1. Start the engine and wait until the CIC is ready.
-2. Open **Vehicle information → CIC Data Display**. The menu appears. Push the controller on **Dash**. If the screen then stays empty, push once more.
+2. Open **Vehicle information → CIC Data Display**. The menu appears. Push the controller on **Dashboards**. If the screen then stays empty, push once more.
 3. Wait up to a minute. The app has to find the engine controller first. A small box at the bottom says what it is doing:
 
    | Box | Meaning |

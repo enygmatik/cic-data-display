@@ -33,7 +33,13 @@ push(); press('temp', '101'); at('Main menu'); shows('! Coolant 101 °C, limit 1
 up(5); push(); at('Alert'); push(); at('Main menu'); press('temp', '92');
 // Any sensor can warn, not only coolant
 press('go', 'alerts'); up(40); push(); at('Alert setup'); push(); up(1); push(); up(5); push();
-down(3); push(); down(1); push(); at('Alert'); shows('Exhaust'); push(); at('Alerts');
+down(3); push(); down(1); push(); at('Main menu'); shows('! Exhaust 328 °C, limit 305 °C');
+up(5); push(); at('Alert'); shows('Exhaust'); push(); at('Main menu');
+// Alerts and Settings are BMW lists: a longer list continues behind its last row, and a warning is their first row
+press('go', 'alerts'); shows('Coolant: 80 °C to 100 °C, alert'); up(40); shows('Exhaust: Off');
+down(40); shows('More sensors'); hides('Exhaust: Off'); push(); shows('First sensors'); down(40); push(); shows('Exhaust: Off'); hides('First sensors');
+press('go', 'warninglist'); at('Alerts'); shows('! Coolant 101 °C, limit 100 °C'); up(40); push(); at('Alert'); push(); at('Main menu');
+press('go', 'settings'); press('temp', '101'); at('Settings'); shows('! Coolant 101 °C, limit 100 °C'); shows('Service mode: Off'); back(); at('Main menu');
 
 // Without engine data there are no values and no warnings, and Dash says why
 press('go', 'dash'); press('temp', '101'); at('Alert'); press('link', '3'); at(DASH);
@@ -46,11 +52,13 @@ status(/stopped, a minute/); hides('! Coolant 101 °C, limit 100 °C');
 back(); push(); status(/running/); shows('! Coolant 101 °C, limit 100 °C');
 
 // Service mode: stops the reader, asks first, survives a restart
-press('go', 'settings'); push(); shows('Stopping engine reading...'); settle(); shows('Engine reading is stopped');
+press('go', 'settings'); shows('Service mode: Off');
+push(); shows('Service mode: On. Stopping engine reading...'); settle(); shows('Service mode: On. Engine reading is stopped');
 status(/stopped by service mode.*Service mode is on/); back(); at('Main menu');
 press('do', 'restart'); at('BMW menu'); push(); status(/Service mode is on/); up(4);
-push(); at('Service mode'); push(); at('Main menu'); push(); down(1); back(); at('Main menu');
-push(); down(1); push(); at(DASH); status(/^Engine reader: running\.$/);
+push(); at('Service mode'); shows('Service mode is on. Turn it off?'); back(); at('Main menu'); status(/Service mode is on/);
+push(); down(1); push(); at('Main menu'); status(/Service mode is on/);
+push(); push(); at('Main menu'); status(/running, for up to a minute\.$/); push(); at(DASH); status(/^Engine reader: running\.$/);
 press('do', 'restart'); push(); status(/running, for up to a minute\.$/);
 // A choice that could not be saved is lost by the restart
 press('do', 'disk'); up(4); down(3); push(); at('Settings'); push(); status(/could not be saved/);
@@ -64,7 +72,7 @@ assert.deepEqual(Array.from(context.sensors, s => [s.name, s.page, s.unit, s.dec
 
 // Same texts as the app. These few belong to states the demo does not have.
 const absent = ['No supported sensors', 'Display failed. See the CFW log', 'This screen needs a newer CFW'];
-const label = read('src/app.c').match(/static void status\([\s\S]*?\n}/)[0];
+const app = read('src/app.c'), label = app.match(/static void status\([\s\S]*?\n}/)[0] + app.match(/static void present\([\s\S]*?\n}/)[0];
 const texts = [read('src/ui.c'), read('src/draw.c'), label].join('\n').replace(/^#.*$/gm, '').match(/"(?:[^"\\\n]|\\.)*"/g)
   .map(t => t.slice(1, -1)).filter(t => /^[A-Z][a-z]/.test(t));
 assert(texts.length > 25);

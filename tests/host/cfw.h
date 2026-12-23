@@ -24,6 +24,8 @@ static CicFwHostV1 host;
 static pthread_mutex_t runtime = PTHREAD_MUTEX_INITIALIZER;
 static char list[32][CICFW_ROW_MAX];
 static int count, full, pending;
+static int native, asking, callback;     /* CFW's list screen is open, its popup is open, inside a press or answer */
+static char title[96], note[96], question[96];
 static _Atomic int leave_requested, last_renderer, no_renderer, refreshes, renderers, sources;
 static char log_path[256];
 static _Thread_local int peer = -1;
@@ -84,8 +86,32 @@ static void refresh(void *ctx) {
     render();
     pthread_mutex_unlock(&runtime);
 }
-static void enter(void *ctx) { (void)ctx; full = 1; pending = 1; }
-static void leave(void *ctx) { (void)ctx; if (full) pending = 2; }
+static void enter(void *ctx) { (void)ctx; if (native) return; full = 1; pending = 1; }
+static void leave(void *ctx) { (void)ctx; if (full || native) pending = 2; }
+/* As in runtime.c: only from a press or an answer, never over a drawn screen, and one screen at a time. */
+static int templates(unsigned capability) { return callback && (host.capabilities & capability) && !full; }
+static int hmi_screen(void *ctx, const CicFwHmiScreenV1 *s) {
+    (void)ctx;
+    if (!templates(CICFW_HOST_CAP_HMI_SCREEN)) return -1;
+    if (!s) {
+        if (!native) return -1;
+        pending = 2;
+        return 0;
+    }
+    if (s->struct_size < sizeof *s) return -1;
+    snprintf(title, sizeof title, "%s", s->title ? s->title : "");
+    snprintf(note, sizeof note, "%s", s->label ? s->label : "");
+    if (!native) pending = 3;
+    native = 1;
+    return 0;
+}
+static int hmi_popup(void *ctx, const CicFwHmiPopupV1 *p) {
+    (void)ctx;
+    if (!templates(CICFW_HOST_CAP_HMI_POPUP) || !p || p->struct_size < sizeof *p || !p->yes) return -1;
+    snprintf(question, sizeof question, "%s|%s|%s|%s", p->title, p->text, p->yes, p->no ? p->no : "");
+    asking = 1;
+    return 0;
+}
 static void request(void *ctx) { (void)ctx; leave_requested = 1; }
 
 /* The status label. CFW empties it on every open, before asking for rows. */
@@ -121,9 +147,9 @@ static void send_language(void) {
 }
 static void reopen(void) {
     label[0] = 0;
-    if (full) {
+    if (full || native) {
         module->event(self, CICFW_MOD_EV_VISIBILITY, 0, NULL);
-        full = 0;
+        full = native = asking = 0;
         module->event(self, CICFW_MOD_EV_FOCUS, 1, NULL);
     }
     label[0] = 0;
@@ -145,13 +171,32 @@ static void unlock(void) {
     while (pending) {
         int what = pending;
         pending = 0;
-        if (what == 1) module->event(self, CICFW_MOD_EV_VISIBILITY, 1, NULL);
+        if (what != 2) module->event(self, CICFW_MOD_EV_VISIBILITY, 1, NULL);    /* CFW reports its list screen too */
         else { reopen(); settle(); }
     }
     pthread_mutex_unlock(&runtime);
 }
 static void open_app(void) { pthread_mutex_lock(&runtime); reopen(); settle(); unlock(); }
-static void choose_row(int row) { pthread_mutex_lock(&runtime); module->select(self, row); render(); unlock(); }
+static void choose_row(int row) {
+    pthread_mutex_lock(&runtime);
+    assert(!full && !asking);
+    callback = 1; module->select(self, row); callback = 0;
+    render();
+    unlock();
+}
+/* Back on CFW's list screen returns to the app's menu. */
+static void back_list(void) { pthread_mutex_lock(&runtime); assert(native && !asking); pending = 2; unlock(); }
+/* A button of the popup, or Back, which CFW reports as the second button. */
+static void answer(int yes) {
+    pthread_mutex_lock(&runtime);
+    assert(asking);
+    asking = 0;
+    callback = 1;
+    module->event(self, CICFW_MOD_EV_ACTION, yes ? CICFW_HMI_POPUP_YES : CICFW_HMI_POPUP_NO, NULL);
+    callback = 0;
+    render();
+    unlock();
+}
 static void visible(int on) { pthread_mutex_lock(&runtime); module->event(self, CICFW_MOD_EV_VISIBILITY, on, NULL); unlock(); }
 static void press_key(unsigned key, unsigned steps) {
     CicFwKeyEventV1 k = {sizeof k, key, steps, 1};
@@ -210,6 +255,7 @@ static void boot(char *data) {
         .set_message = set_message,
         .log = log_line, .parcel_bytes = parcel_bytes,
         .enter_fullscreen = enter, .leave_fullscreen = leave, .request_leave_fullscreen = request,
+        .hmi_screen = hmi_screen, .hmi_popup = hmi_popup,
         .dir = "tests/host", .data_dir = data, .gfx_library = "out/host-gfx.so", .spawn_logged = spawn_child};
     assert(module->init(NULL, &self));
     host.gfx_library = NULL; assert(module->init(&host, &self)); host.gfx_library = "out/host-gfx.so";
@@ -220,7 +266,7 @@ static void boot(char *data) {
 static void restart_app(void) {
     pthread_mutex_lock(&runtime);
     module->shutdown(self);
-    full = pending = 0;
+    full = pending = native = asking = 0;
     language = 0;
     offered = host.capabilities;
     host.capabilities = 0;

@@ -1,5 +1,7 @@
 /* CFW module adapter. The HMI thread only updates struct Ui under a short lock.
- * One thread owns the renderer process, another one the data source. */
+ * One thread owns the renderer process, another one the data source.
+ * Alerts, Settings and the service question are CFW's BMW screens (0.9.1). They only open from a
+ * press or an answer, and CFW shows nothing drawn while its list screen is open. */
 #include "app.h"
 #include "transport.h"
 #include <errno.h>
@@ -54,6 +56,7 @@ struct App {
     int loaded;                 /* the saved service mode is known */
     int unsaved;                /* service mode could not be written to the disk */
     int refused;                /* a screen was chosen that this CFW cannot show */
+    int then;                   /* the BMW list is closing to make room for a drawn screen */
     int labelled;               /* the BMW status label holds our text */
     char identity[192];
     char menu[CICFW_ROW_MAX];   /* first row as last drawn */
@@ -147,14 +150,15 @@ struct Need app_need(struct App *app) {
     return need;
 }
 
-/* The menu shows an alert as its first row. Returns nonzero when that row changed. */
+/* A BMW list shows an alert as its first row. Returns nonzero when the first row changed. */
 static int menu_changed(struct App *app) {
     struct Ui copy = app->ui;
     char rows[5][CICFW_ROW_MAX];
     if (app->front != MENU || app->closed) return 0;
     ui_rows(&copy, rows, 5);
     int appeared = copy.menu_alert != app->ui.menu_alert;
-    if (!strcmp(rows[0], app->menu) || (!appeared && now_ms() - app->menu_at < 1000)) return 0;
+    /* A live value is redrawn once a second at most. */
+    if (!strcmp(rows[0], app->menu) || (copy.menu_alert && !appeared && now_ms() - app->menu_at < 1000)) return 0;
     return 1;
 }
 
@@ -462,14 +466,53 @@ static int rows(void *state, char out[][CICFW_ROW_MAX], int max) {
     return n;
 }
 
+#define OFFERS(h, call, capability) ((h)->struct_size >= offsetof(CicFwHostV1, call) + sizeof (h)->call && \
+                                      (h)->call && ((h)->capabilities & (capability)))
+
+/* Brings CFW to what the press asked for. listed: its list screen was open before the press. */
+static void present(struct App *app, int listed) {
+    const CicFwHostV1 *h = app->host;
+    struct Ui *ui = &app->ui;
+    int sent = 1;
+    if (ui->popup == UI_SERVICE) {
+        CicFwHmiPopupV1 popup = {sizeof popup, "Service mode", "Service mode is on. Turn it off?", "Turn off", "Keep on"};
+        sent = OFFERS(h, hmi_popup, CICFW_HOST_CAP_HMI_POPUP) && !h->hmi_popup(app->ctx, &popup);
+    } else if (ui_list(ui)) {
+        CicFwHmiScreenV1 screen = {sizeof screen, ui_title(ui), NULL};
+        sent = OFFERS(h, hmi_screen, CICFW_HOST_CAP_HMI_SCREEN) && !h->hmi_screen(app->ctx, &screen);
+    } else if (ui_fullscreen(ui) && listed) {
+        /* CFW ignores enter_fullscreen under its list. Close it, and enter when the menu is back. */
+        app->then = !h->hmi_screen(app->ctx, NULL);
+        if (app->then) return;
+        ui->screen = UI_MENU;
+        ui->popup = UI_NONE;
+    } else if (ui_fullscreen(ui)) {
+        enter(app);
+        return;
+    }
+    if (!sent) {
+        app->refused = !listed;
+        ui->screen = UI_MENU;
+        ui->popup = UI_NONE;
+    }
+    forward(app, MENU);
+}
+
 static int press(void *state, int row) {
     struct App *app = state;
     pthread_mutex_lock(&app->lock);
     app->refused = (app->host->capabilities & NEEDED) != NEEDED;
     if (!app->refused && app->front == MENU) {
+        if (app->then) {        /* the list never closed: start again from the menu */
+            app->then = 0;
+            app->ui.screen = UI_MENU;
+            app->ui.popup = UI_NONE;
+        }
+        int listed = ui_list(&app->ui);
         ui_select(&app->ui, row);
-        if (ui_fullscreen(&app->ui)) enter(app);
-        else forward(app, MENU);
+        present(app, listed);
+        ++app->revision;
+        pthread_cond_broadcast(&app->wake);     /* service mode may have changed */
     }
     pthread_mutex_unlock(&app->lock);
     return CICFW_SEL_STAY;
@@ -518,14 +561,25 @@ static int32_t event(void *state, uint32_t kind, uint32_t id, const void *parcel
     pthread_mutex_lock(&app->lock);
     if (kind == CICFW_MOD_EV_KEY && parcel && ((const CicFwKeyEventV1 *)parcel)->struct_size >= sizeof(CicFwKeyEventV1)) {
         key(app, parcel);
-    } else if (kind == CICFW_MOD_EV_VISIBILITY && id) {
+    } else if (kind == CICFW_MOD_EV_ACTION && (id == CICFW_HMI_POPUP_YES || id == CICFW_HMI_POPUP_NO)) {
+        /* Back also answers no. Turning it off leaves the user on the menu, to choose again:
+         * CFW is still closing its popup here. */
+        ui_answer(&app->ui, id == CICFW_HMI_POPUP_YES);
         ++app->revision;
-        if (app->front != SHOWN) forward(app, SHOWN);
+        pthread_cond_broadcast(&app->wake);
+    } else if (kind == CICFW_MOD_EV_VISIBILITY && id) {
+        /* CFW also reports its own list screen as visible. Only a drawn screen counts. */
+        ++app->revision;
+        if (app->front != SHOWN && ui_fullscreen(&app->ui) && !app->then) forward(app, SHOWN);
     } else if (kind == CICFW_MOD_EV_VISIBILITY) {
         if (app->front == SHOWN) app->front = app->leaving ? MENU : INTERRUPTED;
         app->keep_from = now_ms();
+    } else if (kind == CICFW_MOD_EV_FOCUS && id && app->then && ui_fullscreen(&app->ui)) {
+        app->then = 0;
+        enter(app);
     } else if (kind == CICFW_MOD_EV_FOCUS && id) {
-        /* Our own exit, or the app was opened again while a screen was hidden. */
+        /* Our own exit, Back from a BMW list, or the app was opened again while a screen was hidden. */
+        app->then = 0;
         app->ui.screen = UI_MENU;
         app->ui.popup = UI_NONE;
         app->leaving = 0;

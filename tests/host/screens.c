@@ -9,6 +9,7 @@
 #include <string.h>
 
 static struct Ui ui;
+static char rows[SENSOR_COUNT + 1][CICFW_ROW_MAX];
 static unsigned char pixels[1280 * 480 * 4], line[1280 * 3];
 static const char *folder;
 static int count;
@@ -79,24 +80,18 @@ int main(int argc, char **argv) {
     key(UI_BACK, 0); ui_select(&ui, 1);
     pages(peaks);
     key(UI_PUSH, 0); shot("Session peaks: Push opens Options");
-    key(UI_PUSH, 0); shot("Reset peaks asks first, with Cancel selected");
     key(UI_BACK, 0); key(UI_BACK, 0); ui_select(&ui, 2);
-    key(UI_TURN, COOLANT_C); shot("Alerts: choose a sensor");
-    key(UI_PUSH, 0); key(UI_PUSH, 0);                                       /* maximum on */
+    ui_rows(&ui, rows, SENSOR_COUNT + 1); ui_select(&ui, COOLANT_C);        /* Alerts is a BMW list */
+    key(UI_PUSH, 0);                                                        /* maximum on */
     key(UI_TURN, 1); key(UI_PUSH, 0); key(UI_TURN, 1); key(UI_PUSH, 0);     /* minimum and alert on */
     key(UI_TURN, -2); key(UI_PUSH, 0); key(UI_TURN, -12); key(UI_PUSH, 0);  /* minimum 80 */
     key(UI_TURN, -2); key(UI_PUSH, 0); key(UI_TURN, 8);                     /* maximum 100 */
     shot("Alert setup: turn to change the maximum");
     key(UI_PUSH, 0); key(UI_TURN, 5); shot("Alert setup: Save");
-    key(UI_PUSH, 0); shot("Alerts: limits saved");
-    key(UI_BACK, 0); ui_select(&ui, 0);
+    key(UI_PUSH, 0); ui_select(&ui, 0);
     coolant(72); shot("Below the minimum: blue, no message");
     coolant(101); shot("Above the maximum: a warning opens over any screen");
     key(UI_PUSH, 0); shot("After OK the reading stays red");
-    key(UI_BACK, 0); ui_select(&ui, 3); shot("Settings: service mode off");
-    key(UI_PUSH, 0); shot("Settings: service mode on, for an OBD scanner");
-    key(UI_BACK, 0); ui_select(&ui, 0); shot("Service mode: every screen asks first");
-    key(UI_TURN, 1); key(UI_PUSH, 0);
     ui_suspend(&ui);
     ui.recorded = 0; ui.link = LINK_SEARCHING; ui.capabilities = 0;
     shot("No engine data yet: the reason is shown");
