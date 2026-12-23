@@ -19,6 +19,7 @@
 #define CICFW_KEY_BACK 2u
 #define CICFW_KEY_PUSH 8u
 #define CICFW_KEY_UP 9u
+#define CICFW_KEY_LEFT 11u
 #define CICFW_KEY_RIGHT 12u
 #define CICFW_KEY_CW 13u
 #define CICFW_KEY_CCW 14u

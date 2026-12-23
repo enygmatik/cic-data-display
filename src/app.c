@@ -55,6 +55,8 @@ struct App {
     pthread_t reader;           /* the source thread, the only one that calls refresh */
     int loaded;                 /* the saved service mode is known */
     int unsaved;                /* service mode could not be written to the disk */
+    unsigned char kept[MAX_DASHBOARDS][MAX_PLACES];     /* the arrangement as last read or written */
+    int unkept;                 /* the arrangement could not be written to the disk */
     int refused;                /* a screen was chosen that this CFW cannot show */
     int then;                   /* the BMW list is closing to make room for a drawn screen */
     int labelled;               /* the BMW status label holds our text */
@@ -197,20 +199,20 @@ static void release(struct App *app) {
     free(app);
 }
 
-/* Service mode is a file, so it outlives the app, updates and restarts. */
-static int service_file(struct App *app, char *path, size_t size) {
-    int n = snprintf(path, size, "%s/service-mode", app->data);
+/* What must outlive the app, updates and restarts is a file in its data folder. */
+static int data_file(struct App *app, const char *name, char *path, size_t size) {
+    int n = snprintf(path, size, "%s/%s", app->data, name);
     return n > 0 && (size_t)n < size;
 }
 
 static int load_service(struct App *app) {
     char path[400];
-    return service_file(app, path, sizeof path) && !access(path, F_OK);
+    return data_file(app, "service-mode", path, sizeof path) && !access(path, F_OK);
 }
 
 static int save_service(struct App *app, int on) {
     char path[400];
-    if (!service_file(app, path, sizeof path)) return 0;
+    if (!data_file(app, "service-mode", path, sizeof path)) return 0;
     if (!on) return !unlink(path) || errno == ENOENT;
     if (mkdir(app->data, 0700) && errno != EEXIST) return 0;
     int fd = open(path, O_WRONLY | O_CREAT, 0600);
@@ -219,13 +221,53 @@ static int save_service(struct App *app, int on) {
     return !close(fd) && ok;
 }
 
+/* The arrangement of the dashboards. A missing file gives the pages as delivered. */
+static void load_places(struct App *app, char text[UI_ARRANGEMENT]) {
+    char path[400];
+    int fd = data_file(app, "dashboards", path, sizeof path) ? open(path, O_RDONLY) : -1;
+    ssize_t n = fd < 0 ? 0 : read(fd, text, UI_ARRANGEMENT - 1);
+    if (fd >= 0) close(fd);
+    text[n > 0 ? n : 0] = 0;
+}
+
+/* Written beside the file and moved over it, so that a power cut leaves the old or the new one. */
+static int save_places(struct App *app, const char *text, int length) {
+    char path[400], fresh[400];
+    if (!data_file(app, "dashboards", path, sizeof path) || !data_file(app, "dashboards.new", fresh, sizeof fresh)) return 0;
+    if (mkdir(app->data, 0700) && errno != EEXIST) return 0;
+    int fd = open(fresh, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    if (fd < 0) return 0;
+    int ok = write(fd, text, (size_t)length) == length && !fsync(fd);
+    return !close(fd) && ok && !rename(fresh, path);
+}
+
+/* Runs on the renderer thread: the source thread stays with the engine for as long as a dashboard is
+ * shown, and a place chosen there must be on the disk before the ignition goes off. */
+static void keep_places(struct App *app) {
+    char text[UI_ARRANGEMENT];
+    pthread_mutex_lock(&app->lock);
+    int changed = app->loaded && memcmp(app->kept, app->ui.places, sizeof app->kept);
+    int length = changed ? ui_arrangement(&app->ui, text) : 0;
+    if (changed) memcpy(app->kept, app->ui.places, sizeof app->kept);
+    pthread_mutex_unlock(&app->lock);
+    if (!changed) return;
+    int saved = save_places(app, text, length);
+    pthread_mutex_lock(&app->lock);
+    app->unkept = !saved;
+    pthread_mutex_unlock(&app->lock);
+}
+
 static void *source_thread(void *arg) {
     struct App *app = arg;
     unsigned done = 0;
+    char places[UI_ARRANGEMENT];
     int stored = load_service(app);
+    load_places(app, places);
     pthread_mutex_lock(&app->lock);
     app->reader = pthread_self();
     app->loaded = 1;
+    ui_arrange(&app->ui, places);
+    memcpy(app->kept, app->ui.places, sizeof app->kept);
     ui_service(&app->ui, stored);
     ++app->revision;
     pthread_mutex_unlock(&app->lock);
@@ -380,6 +422,7 @@ static void *renderer_thread(void *arg) {
             continue;
         }
         if (r.ready) show(app, &r);
+        keep_places(app);
         pause_ms(10);
     }
     stop_child(r.pid);
@@ -445,6 +488,7 @@ static void status(struct App *app) {
     const char *text = app->failed ? "Display failed. See the CFW log" :
                        app->refused ? "This screen needs a newer CFW" :
                        app->unsaved ? "Service mode could not be saved" :
+                       app->unkept ? "Dashboards could not be saved" :
                        app->ui.service ? "Service mode is on" : NULL;
     if (text || app->labelled) app->host->set_message(app->ctx, text);
     app->labelled = text != NULL;
@@ -530,6 +574,7 @@ static void key(struct App *app, const CicFwKeyEventV1 *k) {
     else if (k->key == CICFW_KEY_PUSH) ui_key(&app->ui, UI_PUSH, 0, now_ms());
     else if (k->key == CICFW_KEY_BACK) ui_key(&app->ui, UI_BACK, 0, now_ms());
     else if (k->key == CICFW_KEY_RIGHT) ui_key(&app->ui, UI_RIGHT, 0, now_ms());
+    else if (k->key == CICFW_KEY_LEFT) ui_key(&app->ui, UI_LEFT, 0, now_ms());
     else return;
     pthread_cond_broadcast(&app->wake);     /* service mode may have changed */
     ++app->revision;

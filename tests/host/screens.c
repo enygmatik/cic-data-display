@@ -35,6 +35,12 @@ static void coolant(int value) {
     f.sensors[COOLANT_C].value = value;
     ui_sample(&ui, &f);
 }
+/* Turns in the open picker to a row and takes it. */
+static void pick(int choice) {
+    int list[UI_PICKER_ROWS], cursor, shows;
+    for (int i = 0; i < UI_PICKER_ROWS && ui_picker(&ui, list, &cursor, &shows) && list[cursor] != choice; ++i) key(UI_TURN, 1);
+    key(UI_PUSH, 0);
+}
 static int load(const char *path, struct DashboardFrame *f) {
     FILE *in = fopen(path, "r");
     int sensor, value, got = EOF;
@@ -46,7 +52,7 @@ static int load(const char *path, struct DashboardFrame *f) {
     return in && got == EOF ? 0 : -1;
 }
 static void pages(const char *const captions[3]) {
-    for (int i = 0; i < 3; ++i) { shot(captions[i]); key(UI_TURN, 1); }
+    for (int i = 0; i < 3; ++i) { shot(captions[i]); key(UI_RIGHT, 0); }
 }
 
 int main(int argc, char **argv) {
@@ -73,6 +79,14 @@ int main(int argc, char **argv) {
     test_frame(&frame);
     ui_sample(&ui, &frame);
     pages(live);
+    key(UI_TURN, 3); shot("Dash: turning moves the frame");
+    key(UI_PUSH, 0); shot("Dash: Push opens the sensors for the framed place");
+    key(UI_TURN, 8); shot("Sensor list: the next eight rows");
+    pick(OIL_C); key(UI_TURN, 1); key(UI_PUSH, 0); pick(UI_EMPTY);
+    shot("Dash: Oil in Intake's place, and an emptied place");
+    key(UI_TURN, -3); key(UI_PUSH, 0); shot("Dash: the dial has its own short list");
+    pick(ENGINE_RPM); shot("Dash: the dial with Engine");
+    key(UI_PUSH, 0); pick(UI_RESET);
     frame.sensors[EXHAUST_C].value = 612; frame.sensors[ENGINE_RPM].value = 4120;
     ui_sample(&ui, &frame);
     test_frame(&frame);
