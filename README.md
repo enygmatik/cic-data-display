@@ -1,55 +1,75 @@
 # cic-data-display
 
-A read-only demo for BMW CIC High using the [CIC Plugin Framework](https://github.com/josemalm32/cic-plugin-framework). Open **Vehicle Information → CIC Data Display (Demo)** to see eight simulated readings. The plugin never queries the car. There is no validated vehicle build yet.
+A read-only display of engine data for BMW CIC High, using the [CIC Plugin Framework](https://github.com/josemalm32/cic-plugin-framework). It appears as **Vehicle information → CIC Data Display**. The readings come from the car's engine controller, see [engine data](docs/engine-data.md). The app has not run on a head unit yet.
+
+## Put it on the car
+
+```sh
+make setup    # once, downloads the compiler image
+make usb
+```
+
+This needs Docker with Linux ARM64 support. `make usb` tests and builds the app, downloads the pinned sources and CFW 0.9.2 if needed, checks their digests and fills `usb/` with everything for the stick. Compilation runs in a container without network access. Follow the [installation guide](docs/install.md). Git ignores the folder. If you share it, keep the notices in it, see [Licenses](#licenses).
 
 ## Try it locally
 
-Use a C99 compiler, Make and Python 3.13. On macOS the Apple command line tools provide the compiler and Make. Override Python with `make PYTHON=/path/to/python3.13 test`.
+Use a C99 compiler, POSIX threads, Unix sockets, Make and Python 3.13. On macOS the Apple command line tools provide the compiler and Make. Override Python with `make PYTHON=/path/to/python3.13 test`.
 
 ```sh
 make test preview
 open out/preview.html
 ```
 
-### Main dashboard
+### Screens
 
-The first of up to three dashboards displays boost pressure on a segmented 0–2 bar dial. Exhaust and intake temperatures sit above it. The right column shows battery voltage, gearbox temperature and digital RPM using icons, values and units. The lower band shows coolant and oil temperatures. Only this dashboard is available.
+The app opens on its BMW menu with **Dash** first, so one push shows the dashboard. There, turn the controller to change pages and push it for the menu.
 
-Open `out/preview.html` for the Celsius fixture or `out/preview-f.html` for the Fahrenheit fixture. The standalone 1280 × 480 drawings are `out/engine.svg` and `out/engine-f.svg`. The preview approximates CIC typography using local system fonts.
+- **Dash** has three pages. *Engine* has the only dial, boost pressure from 0 to 2 bar, with exhaust, intake, battery, gearbox, RPM, coolant and oil around it. *Performance* shows torque, estimated power and pressures. *Diagnostics* shows the particulate filter, cylinder corrections, ignition, lambda and fuel supply. Only what the engine provides is shown.
+- While there is no engine data, a small box at the bottom of **Dash** says why: *Finding the engine...*, *No answer. Ignition on?*, *Diagnosis not available*, *Lost. Reconnecting...*, *Engine not supported* or *Stopped. Reopen app*.
+- **Session peaks** shows the highest value of each reading on the same three pages. Push or tilt right for **Options → Reset peaks**.
+- **Alerts** lists the sensors. Push one to set a maximum and a minimum by turning the controller. A reading above its maximum turns red and one below its minimum turns blue. With **Alert above maximum** on, a warning also opens over any screen of the app. It returns only after the reading has dropped to the maximum or lower and risen again.
 
-All five temperature values use a single unit preference per frame. The preview simulates the car setting. There is no in-app unit switch. The native demo currently defaults to Celsius until a verified car preference source can supply the unit. The SH4 module exposes the same data as text rows. Graphical rendering and controller behavior on the head unit remain unverified. See [IDEmu setup](docs/idemu.md).
+- **Settings → Service mode** stops the engine reader completely, so an OBD scanner can work without this app in the way. It stays on after a restart. While it is on, **Dash**, **Session peaks** and **Alerts** only ask whether to turn it off.
 
-## Prepare a target build
+Each time the menu opens, the app reads the engine for up to a minute, so a warning can appear there. Reading then stops until you open a screen or the menu again.
 
-1. Obtain `CFW-sdk.zip` from the [framework build](https://github.com/josemalm32/cic-plugin-framework#build) matching your runtime. The USB installer is a different archive. Record the source revision and review the kit's `AGENTS.md` and [SDK instructions](https://github.com/josemalm32/cic-plugin-framework/blob/main/docs/develop/agent-sdk.md). This native list uses the module header directly. It does not require an LVGL renderer.
-2. Use a trusted archive digest. Compare `shasum -a 256 "$CFW_SDK"` with your approved build record. For an authorized hosted archive set `CFW_SDK_URL` instead of `CFW_SDK`. No SDK or compiler is redistributed by this project.
-3. Start Docker with Linux ARM64 support and run the following from this directory. Replace the example values with the actual archive and 64-character digest.
+All limits start off. They are your own choices, not vehicle recommendations. Peaks and limits last until the head unit restarts.
+
+The menu is a BMW list. A separate program draws the other screens in the CIC style, following the [UI demo](docs/ui/ui-demo.html). `out/preview.html` and `out/preview-f.html` show every screen, drawn by the same C code as the head unit, in Celsius and Fahrenheit. Their numbers are fixed test values from `tests/`, which are not part of the app. Text uses [PT Sans](licenses/PTSans-OFL.txt) and [Arimo](licenses/Arimo-OFL.txt), stored as outlines in `src/assets.h` by `.cic-dev/assets.py`.
+
+### UI demo
+
+Open `docs/ui/ui-demo.html` in a browser to try the screens and the app logic without a car: the controller, alerts, missing engine data, Service mode, the one-minute limit and a restart of the CIC. It is a separate copy of the logic, in JavaScript, so change it together with the app. New ideas can be tried there first. `make demo` checks its behavior, and that its texts and sensors match the C code.
+
+The app currently shows Celsius. Behavior on the head unit is unverified. See the [bench checks](docs/bench.md).
+
+| Source | Role |
+| --- | --- |
+| `src/ui.c` | Navigation, peaks, limits and alerts, without I/O |
+| `src/app.c` | CFW module adapter and worker threads |
+| `src/live.c`, `src/telemetry.c` | Starts the engine reader and checks its readings |
+| `src/renderer.c`, `src/draw.c` | Separate drawing program |
+
+## Checks
+
+GitHub Actions runs the tests and uploads the screen preview. It does not build for the CIC. No Make target writes to a device or publishes anything.
+
+The build requires ELF32 little-endian SuperH, an exported module query and only QNX system libraries. This cannot prove that the app works on the head unit.
+
+## Vehicle data
+
+Run `make engines` to list the 78 primary controller identities and their potential dashboard readings. The [offline ECU lookup](docs/vehicle-data.md#engine-coverage) covers selected diesel and petrol profiles, including M57N2. It does not require a VIN or a connection to the car.
 
 ```sh
-export CFW_SDK="$HOME/Downloads/CFW-sdk.zip"
-export CFW_SDK_SHA256="<approved archive SHA-256>"
-make pin-sdk
-make setup
-make doctor
-make ci
+make identify PROTOCOL=KWP ADDRESS=12 VARIANT=4C53 INDEX=0012
+make identify PROTOCOL=UDS ADDRESS=12 INDEX=0F13F0
+make snapshot LOG="/path/to/session.csv" PROTOCOL=UDS ADDRESS=12 INDEX=0F13F0
 ```
 
-`pin-sdk` writes a project-specific `sdk.lock.json` with the archive and inventory hashes. Review that file with the source change. Run this target only for the first pin or an intentional SDK update. Later checkouts can use the lock and an archive path or URL. Local file paths stay outside the lock. Setup verifies the SDK and pulls the pinned ubis ARM64 toolchain. It requires network access for the image pull. Compilation uses a separate container without networking or writable source mounts.
+These examples use separate ECU identities. Match the identity to the actual recording. Omitting all identity arguments preserves unfiltered CSV import. See [signal coverage and limits](docs/vehicle-data.md). The offline catalog does not restrict the app. No hardware compatibility has been verified.
 
-| Command | Result |
-| --- | --- |
-| `make doctor` | Check host compiler, SDK, Docker and image architecture |
-| `make probe` | Link a minimal module and inspect it in `out/probe/` |
-| `make build` | Build the real library and ELF report under `out/target/` |
-| `make package` | Test, probe, rebuild and package in `out/candidate/` |
-| `make verify CANDIDATE=out/candidate` | Recheck archive layout, ELF header, metadata and checksum |
-| `make ci` | Generate preview, run the package pipeline and verify the fresh candidate |
-| `make emulate` | Check the local IDEmu installation and firmware images |
+## Licenses
 
-The cross-compiler differs from upstream Momentics. The target build requires ELF32 little-endian SuperH, an exported module query and no external runtime imports. Static checks cannot establish HMI compatibility. If the probe fails, retain the compiler output and compare with the official QNX toolchain before proceeding.
+CIC Data Display is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md): free for personal and other noncommercial use.
 
-## Delivery
-
-[Installation](docs/install.md) · [Hardware approval and releases](docs/release.md) · [Implementation plan](docs/plans/2026-12-22-1204-feat-cic-data-display-plan.md)
-
-GitHub Actions runs host checks and uploads the preview before requiring target dependencies. Configure an authorized SDK source and digest as described in the release guide. A missing SDK fails target CI. Uncommitted local packages are marked `uncommitted` and cannot be promoted. No Make target writes to a device or publishes a release.
+The program that reads the engine is the collector of [CIC Live Monitor](https://github.com/josemalm32/cic-live-monitor), and the app runs on the [CIC Plugin Framework](https://github.com/josemalm32/cic-plugin-framework). Both are by josemalm32 under the same license. Neither is checked into this repository: `make usb` downloads them. The fonts use the SIL Open Font License. [NOTICE.md](NOTICE.md) has the required notices, and `make usb` copies it to the stick with the license texts.

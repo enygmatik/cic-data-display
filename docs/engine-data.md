@@ -1,0 +1,37 @@
+# Engine data
+
+How the app gets its readings. Our side has only run against a test double, not in a car.
+
+## What runs where
+
+- A worker in the CFW module starts the engine reader, `n57-collect`, while the app is on screen. It stops on an interruption, and one minute after the BMW menu appears. The reader handles identification, engine profile selection, read scheduling and diagnostic transport. No dashboard code opens a vehicle connection.
+- The module starts with the Engine page. Once the reader reports what the car supports, each PAGE request contains the inputs of the visible page and of enabled alerts, limited to supported signals. A changed request goes out on the next worker iteration, with a one-second heartbeat. No fault, recording or export commands are sent.
+- [Telemetry](../src/telemetry.c) accepts samples for raw IDs 0–31 and validates them against [signal definitions](../src/signals.def). Estimated kW uses RPM × torque in Nm × 2π / 60000. The two are read several requests apart, so RPM is interpolated to the time of the torque reading.
+- Session peaks track valid samples received. Unrequested sensors may have gaps. Reset or a different controller identity clears them. Interruptions keep them. After a reset only readings acquired later count. Alert settings stay in memory. Alerts evaluate current values even while viewing peaks.
+- Boost in bar is the difference between manifold and atmospheric pressure in hPa divided by 1000. Missing either input removes boost. A reading stays for 6 s for fast values, 15 s for temperatures and atmospheric pressure, and 45 s for DPF values, because one round of requests can take seconds on a slow controller. A lost connection is reported at once.
+- Battery voltage, gearbox temperature and the CIC unit preference have no source yet. The app shows Celsius.
+- A full screen takes about a second to send, and a busy renderer keeps the CIC's diagnosis service from answering. The renderer therefore sends only changed areas and rests as long as it worked.
+
+## Engine coverage
+
+The reader contains 85 E and F series engine profiles and picks one from the controller's identity. Our [offline table](vehicle-data.md#engine-coverage) is smaller and only used to inspect recordings. It does not restrict the app. Secondary-bank selection is not implemented.
+
+All four M57 and M57N2 profiles are included. They have no pedal, regeneration status or distance since regeneration. Their conversions have not been compared with a real engine. That M57N2 controllers answer through the CIC of an E60 is also unconfirmed.
+
+## Build
+
+`make usb` compiles the app and the reader from pinned sources and packs CFW 0.9.2. The addresses and digests are in `.cic-dev/live_build.py`. Compare changes before moving a pin. Nothing downloaded is checked into this project, and `usb/` must not go through CI.
+
+### Public and private builds of the reader
+
+The [Live Monitor build guide](https://github.com/josemalm32/cic-live-monitor/blob/main/docs/building.md) describes a public package and a private one. We use the equivalent of the public one, with the same production flags.
+
+- **Private package:** it adds `dde.profile`, the complete identity of one car's D73N57B0 controller (N57), and fault code texts made from BMW's own data file. It must not be distributed. We do not need it: the app shows no fault codes, and the reader has the live values of 85 engines built in.
+- **`dde.profile` in general:** the reader uses it only for the exact controller it was made from. The public Live Monitor package also carries one from its author's car. We leave it out.
+- **Other `.profile` files:** the 85 in the upstream package are identical to the built-in ones, so we do not copy them.
+
+On 2026-12-23 the unmodified reader ran on a computer against a simulated diagnosis service that answered as the M57N2 controllers `4C53/0012`, `4C53/0050` and `4C52/0060`. It chose D62M57B0, D62M57A0 and D60M57A0, sent only `1A 80` and `2C 10` requests and returned all 23 readings. A value the controller refuses is switched off after two tries. Three readings in a row outside their plausible range make the reader reconnect.
+
+## Credits
+
+The engine reader `n57-collect` is the collector of [CIC Live Monitor](https://github.com/josemalm32/cic-live-monitor) 0.5.7 by josemalm32, compiled unchanged under the PolyForm Noncommercial License 1.0.0. The signal numbering, reading lifetimes and drawing load rules in our own code are inspired by the same project. Version 0.5.5 has read an E90 N57. See [NOTICE.md](../NOTICE.md).

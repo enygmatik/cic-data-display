@@ -7,51 +7,58 @@ int display_temperature(int celsius, enum TemperatureUnit unit) {
     return (scaled + (scaled < 0 ? -2 : 2)) / 5;
 }
 
-struct Sample {
-    const char *text;
-    int celsius;
-    int is_temperature;
+const struct Signal signals[SENSOR_COUNT] = {
+#define S(symbol, ...) [symbol] = {__VA_ARGS__},
+#include "signals.def"
+#undef S
 };
 
-static const struct Sample main_dashboard[] = {
-    {"Exhaust: ", 328, 1},
-    {"Intake: ", 42, 1},
-    {"Boost: 0.84 bar", 0, 0},
-    {"Engine: 2450 RPM", 0, 0},
-    {"Battery: 13.8 V", 0, 0},
-    {"Gearbox: ", 78, 1},
-    {"Coolant: ", 92, 1},
-    {"Oil: ", 99, 1}
-};
-
-static int append(char *row, int pos, const char *text) {
+int append_text(char *row, int pos, const char *text) {
     while (*text && pos < CICFW_ROW_MAX - 1) row[pos++] = *text++;
     row[pos] = 0;
     return pos;
 }
 
-static void append_temperature(char *row, int pos, int degrees, enum TemperatureUnit unit) {
-    char digits[12];
+/* Fixed point keeps the SH4 display independent of locale and floating point. */
+static int append_value(char *row, int pos, int number, int decimals) {
+    char digits[14];
     int i = sizeof digits - 1;
-    unsigned value = degrees < 0 ? 0u - (unsigned)degrees : (unsigned)degrees;
+    unsigned value = number < 0 ? 0u - (unsigned)number : (unsigned)number;
     digits[i] = 0;
+    for (int place = 0; place < decimals; ++place) {
+        digits[--i] = '0' + value % 10;
+        value /= 10;
+    }
+    if (decimals) digits[--i] = '.';
     do {
         digits[--i] = '0' + value % 10;
         value /= 10;
     } while (value);
-    if (degrees < 0) digits[--i] = '-';
-    pos = append(row, pos, digits + i);
-    append(row, pos, unit == FAHRENHEIT ? " °F" : " °C");
+    if (number < 0) digits[--i] = '-';
+    return append_text(row, pos, digits + i);
 }
 
-int demo_rows(char rows[][CICFW_ROW_MAX], int max, enum TemperatureUnit unit) {
-    int i;
-    if (!rows) return 0;
-    for (i = 0; i < max && i < (int)(sizeof main_dashboard / sizeof *main_dashboard); ++i) {
-        const struct Sample *sample = &main_dashboard[i];
-        int pos = append(rows[i], 0, sample->text);
-        if (sample->is_temperature)
-            append_temperature(rows[i], pos, display_temperature(sample->celsius, unit), unit);
+static int is_temperature(int i) { return signals[i].unit[0] == '\xc2' && signals[i].unit[2] == 'C'; }
+
+int append_reading(char *row, int pos, int i, struct Reading r, enum TemperatureUnit unit) {
+    const struct Signal *s = &signals[i];
+    const char *suffix = s->unit;
+    if (!r.valid) return append_text(row, pos, "--");
+    if (unit == FAHRENHEIT && is_temperature(i)) {
+        r.value = display_temperature(r.value, unit);
+        suffix = "°F";
     }
-    return i;
+    pos = append_value(row, pos, r.value, s->decimals);
+    return *suffix ? append_text(row, append_text(row, pos, " "), suffix) : pos;
+}
+
+void format_sensor(char *row, int i, struct Reading r, enum TemperatureUnit unit) {
+    append_reading(row, append_text(row, append_text(row, 0, signals[i].name), ": "), i, r, unit);
+}
+
+unsigned sensor_inputs(int i) {
+    if (i == BOOST_CENTIBAR) return (1u << 3) | (1u << 4);
+    if (i == POWER_KW) return 1u | (1u << 5);
+    unsigned id = signals[i].id;
+    return id < 32 ? 1u << id : 0;
 }

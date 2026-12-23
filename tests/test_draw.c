@@ -1,0 +1,127 @@
+/* Renders every approved screen. */
+#undef NDEBUG
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "draw.h"
+#include "values.h"
+
+static struct Ui ui;
+static unsigned char *pixels;
+
+static const unsigned char *at(int x, int y) { return pixels + (y * 1280 + x) * 4; }
+static int near(int x, int y, unsigned rgb) {
+    const unsigned char *p = at(x, y);
+    return abs(p[2] - (int)(rgb >> 16)) + abs(p[1] - (int)(rgb >> 8 & 255)) + abs(p[0] - (int)(rgb & 255)) < 40;
+}
+static void shot(void) {
+    memset(pixels, 0xa5, 1280 * 480 * 4 + 64);
+    draw_ui(&ui, "21:23", pixels, 1280, 480);
+    for (int i = 0; i < 64; ++i) assert(pixels[1280 * 480 * 4 + i] == 0xa5);
+    for (int i = 0; i < 1280 * 480; ++i) assert(pixels[i * 4 + 3] == 255);
+}
+/* Sending only the changed areas must give the same screen as sending all of it. */
+static long update(unsigned char *shown) {
+    struct Area areas[MAX_AREAS];
+    long sent = 0;
+    shot();
+    int n = changed_areas(shown, pixels, 1280, 480, areas);
+    assert(n >= 0 && n <= MAX_AREAS);
+    for (int i = 0; i < n; ++i) {
+        const struct Area *a = &areas[i];
+        assert(a->x >= 0 && a->y >= 0 && a->width > 0 && a->height > 0 && a->x + a->width <= 1280 && a->y + a->height <= 480);
+        for (int y = a->y; y < a->y + a->height; ++y)
+            memcpy(shown + (y * 1280 + a->x) * 4, at(a->x, y), (size_t)a->width * 4);
+        sent += (long)a->width * a->height;
+    }
+    assert(!memcmp(shown, pixels, 1280 * 480 * 4));
+    return sent;
+}
+static void coolant(int v) {
+    struct DashboardFrame f = ui.now;
+    f.sensors[COOLANT_C] = (struct Reading){v, 1, 1};
+    ui_sample(&ui, &f);
+}
+static void start(int screen) {
+    struct DashboardFrame f;
+    memset(&ui, 0, sizeof ui);
+    memset(&f, 0, sizeof f);
+    test_frame(&f);
+    ui.recorded = 1;
+    ui_select(&ui, 0);
+    ui_sample(&ui, &f);
+    ui.limits[COOLANT_C] = (struct Limit){80, 100, 1, 1, 1};
+    ui.peaks.sensors[EXHAUST_C].value = 612;
+    ui.peaks.sensors[ENGINE_RPM].value = 4120;
+    if (screen == UI_DASH) return;
+    ui_key(&ui, UI_BACK, 0, 0);
+    if (screen == UI_MENU) return;
+    ui_select(&ui, screen == UI_PEAKS ? 1 : 2);
+    if (screen == UI_PEAKS) return;
+    ui_key(&ui, UI_TURN, COOLANT_C, 0);
+    if (screen == UI_EDITOR) ui_key(&ui, UI_PUSH, 0, 0);
+}
+
+int main(void) {
+    assert((pixels = malloc(1280 * 480 * 4 + 64)));
+    start(UI_DASH); shot();
+    assert(near(182, 305, 0xf04a3a) && near(458, 305, 0x5c1a22));     /* lit and unlit dial */
+    assert(near(300, 412, 0x262e4b));
+    ui.now.sensors[BOOST_CENTIBAR].valid = 0; shot();
+    assert(near(182, 305, 0x5c1a22));                   /* no reading, no lit dial */
+    coolant(72); shot(); assert(near(250, 415, 0x2a74d8));
+    coolant(101); assert(ui.popup == UI_ALERT); shot(); assert(near(810, 80, 0xc4281a) && near(700, 168, 0xff7a2f));
+    ui_key(&ui, UI_PUSH, 0, 0); shot(); assert(near(250, 415, 0xc4281a));
+    start(UI_DASH); ui.page = 1; shot(); ui.page = 2; shot();
+    start(UI_PEAKS); coolant(101); ui.popup = 0; ui.acknowledged[COOLANT_C] = 1; shot();
+    for (int x = 220; x < 480; ++x) assert(!near(x, 398, 0xc4281a));         /* history is never colored */
+    ui.page = 2; shot();
+    start(UI_PEAKS); ui_key(&ui, UI_PUSH, 0, 0); shot(); ui_key(&ui, UI_PUSH, 0, 0); shot();
+    start(UI_ALERTS); shot(); ui_key(&ui, UI_TURN, 32, 0); shot();
+    start(UI_EDITOR); shot(); ui_key(&ui, UI_PUSH, 0, 0); shot();
+    ui_key(&ui, UI_PUSH, 0, 0); ui.draft.has_max = 0; ui.focus = UI_MAX_ON; shot();
+    ui.popup = UI_INVALID; shot();
+    start(UI_MENU); coolant(101); { char r[5][CICFW_ROW_MAX]; ui_rows(&ui, r, 5); } ui_select(&ui, 0); shot();
+    start(UI_MENU); ui_select(&ui, 3); shot(); ui.service = ui.reading = 1; shot(); assert(near(700, 63, 0xff7a2f));
+    ui_key(&ui, UI_BACK, 0, 0); ui_select(&ui, 0); shot(); assert(near(700, 166, 0xff7a2f));
+    /* Every sensor missing, at its extremes, in both units and in every page layout. */
+    for (int mode = 0; mode < 4; ++mode) {
+        start(UI_DASH);
+        ui.now.unit = ui.peaks.unit = mode & 1 ? FAHRENHEIT : CELSIUS;
+        for (int i = 0; i < SENSOR_COUNT; ++i) {
+            int k = signals[i].decimals == 2 ? 100 : signals[i].decimals ? 10 : 1;
+            ui.now.sensors[i] = (struct Reading){(mode & 2 ? signals[i].max : signals[i].min) * k, mode != 1, 0};
+            ui.peaks.sensors[i] = ui.now.sensors[i];
+        }
+        for (ui.page = 0; ui.page < 3; ++ui.page) shot();
+    }
+    start(UI_DASH); ui.recorded = 0; ui.page = 2;
+    for (int n = 0; n <= 32; ++n) { ui.capabilities = n == 32 ? 0xffffffffu : (1u << n) - 1; shot(); }
+    /* The box stays between its neighbours, whatever the reason. */
+    for (int link = LINK_OK; link <= LINK_STOPPED; ++link) for (ui.page = 0; ui.page < 3; ++ui.page) {
+        ui.link = link; shot();
+        assert(near(640, 428, 0x07090d) == (link != LINK_OK));
+        assert(!near(478, 440, 0x07090d) && !near(802, 440, 0x07090d));
+    }
+    ui.link = LINK_OK; ui.capabilities = 0; ui.screen = UI_ALERTS; shot();
+    unsigned char *shown = calloc(1280 * 480, 4);
+    assert(shown);
+    start(UI_DASH);
+    assert(update(shown) == 1280 * 480 && update(shown) == 0);
+    for (ui.page = 0; ui.page < 3; ++ui.page) {
+        update(shown);
+        for (int i = 0; i < SENSOR_COUNT; ++i) ui.now.sensors[i].value += 3;
+        assert(update(shown) < 1280 * 480 / 6);     /* every reading moved */
+    }
+    start(UI_PEAKS); update(shown); start(UI_EDITOR); update(shown);
+    free(shown);
+    unsigned char *small = malloc(800 * 480 * 4);
+    assert(small);
+    draw_ui(&ui, NULL, small, 800, 480);
+    draw_ui(&ui, NULL, small, 0, 480);
+    free(small);
+    free(pixels);
+    puts("All screens rendered inside their buffers");
+    return 0;
+}
