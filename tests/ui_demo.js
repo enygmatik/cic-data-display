@@ -27,7 +27,7 @@ at('Main menu'); push(); at(DASH); up(1); at('Dash: Diagnostics, 3 of 3'); down(
 back(); at('BMW menu'); push(); at('Main menu');
 
 // A warning over a screen, as a menu row, and once per crossing
-push(); press('temp', '101'); at('Alert'); push(); at(DASH);
+push(); press('temp', '101'); at('Alert'); shows('Coolant'); shows('Now 101 °C. Your limit is 100 °C.'); key('ArrowDown'); push(); at(DASH);
 press('temp', '101'); at(DASH); press('temp', '92'); press('temp', '101'); at('Alert'); press('temp', '92'); at(DASH);
 push(); press('temp', '101'); at('Main menu'); shows('! Coolant 101 °C, limit 100 °C');
 up(5); push(); at('Alert'); push(); at('Main menu'); press('temp', '92');
@@ -38,7 +38,7 @@ down(3); push(); down(1); push(); at('Alert'); shows('Exhaust'); push(); at('Ale
 // Without engine data there are no values and no warnings, and Dash says why
 press('go', 'dash'); press('temp', '101'); at('Alert'); press('link', '3'); at(DASH);
 shows('No answer. Ignition on?'); shows('--'); hides('101');
-assert(!parts.screen.innerHTML.includes('class="marker"')); press('link', '0'); assert(parts.screen.innerHTML.includes('class="marker"')); at('Alert'); push(); shows('101');
+assert(!parts.screen.innerHTML.includes('class="marker"')); press('link', '0'); at('Alert'); push(); shows('101'); assert(parts.screen.innerHTML.includes('class="marker"'));
 
 // Reading stops a minute after the menu, and starts again with it
 press('go', 'menu'); press('temp', '101'); press('do', 'minute');
@@ -63,7 +63,8 @@ assert(catalog.length > 30);
 assert.deepEqual(Array.from(context.sensors, s => [s.name, s.page, s.unit, s.decimals, s.min, s.max].join('|')), catalog.map(c => c.join('|')));
 
 // Same texts as the app. These few belong to states the demo does not have.
-const absent = ['No supported sensors', 'Display failed. See the CFW log', 'This screen needs a newer CFW'];
+// 'Current:' and 'Maximum:' are the app's old warning, until the redesigned one is built there.
+const absent = ['Current:', 'Maximum:', 'No supported sensors', 'Display failed. See the CFW log', 'This screen needs a newer CFW'];
 const label = read('src/app.c').match(/static void status\([\s\S]*?\n}/)[0];
 const texts = [read('src/ui.c'), read('src/draw.c'), label].join('\n').replace(/^#.*$/gm, '').match(/"(?:[^"\\\n]|\\.)*"/g)
   .map(t => t.slice(1, -1)).filter(t => /^[A-Z][a-z]/.test(t));

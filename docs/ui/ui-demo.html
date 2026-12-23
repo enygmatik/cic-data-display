@@ -9,6 +9,7 @@ header{display:flex;justify-content:space-between;gap:16px;margin-bottom:10px}
 #screen .dash text{font-family:"Helvetica Neue",Arial,sans-serif;font-weight:500}
 .slide{animation:slide .22s ease-out}@keyframes slide{from{transform:translateX(70%)}}@media(prefers-reduced-motion:reduce){.slide{animation:none}}
 #screen [data-row]{cursor:pointer}
+#screen .red *{stroke:#ff3b24}#screen .red [fill]:not([fill="none"]){fill:#ff3b24}
 nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
 nav b{font-weight:500;min-width:76px;color:#9aa3ad}
 button{font:inherit;color:#fff;background:#20252b;border:1px solid #4a525b;border-radius:4px;padding:7px 12px;cursor:pointer}
@@ -77,7 +78,7 @@ const DEFS=`<defs>${M.defs}
 <radialGradient id="knob" cy=".25"><stop stop-color="#5d6570"/><stop offset=".5" stop-color="#1b1f26"/><stop offset="1" stop-color="#050608"/></radialGradient>
 <linearGradient id="sep"><stop stop-color="#8b99aa" stop-opacity=".1"/><stop offset=".3" stop-color="#8b99aa" stop-opacity=".45"/><stop offset="1" stop-color="#8b99aa" stop-opacity=".2"/></linearGradient>
 <linearGradient id="row" x2="0" y2="1"><stop stop-color="#4b5768"/><stop offset="1" stop-color="#222935"/></linearGradient>
-<clipPath id="leftpane"><path d="M0 0H362Q440 240 378 480H0Z"/></clipPath><clipPath id="rightpane"><path d="M362 0Q440 240 378 480H1280V0Z"/></clipPath></defs>`;
+<clipPath id="warnleft"><path d="M0 0H42Q114 240 42 480H0Z"/></clipPath><clipPath id="leftpane"><path d="M0 0H362Q440 240 378 480H0Z"/></clipPath><clipPath id="rightpane"><path d="M362 0Q440 240 378 480H1280V0Z"/></clipPath></defs>`;
 const ARC='M362 -4Q440 240 378 484',O='#ff7a2f';
 const clock=()=>'<rect x="753" y="9" width="450" height="38" rx="3" fill="#0d1219" stroke="#5c6c7e" stroke-width="2"/>'+T(795,39,'21:23',31,'#e6f0fa');
 const knob=()=>'<circle cx="405" cy="268" r="70" fill="#10151c"/><circle cx="405" cy="268" r="66" fill="none" stroke="url(#arc)" stroke-width="5" opacity=".7"/><circle cx="400" cy="268" r="60" fill="url(#rim)"/><circle cx="400" cy="268" r="50" fill="url(#knob)"/><path d="M371 262v12l-12-6zM429 262v12l12-6z" fill="#cdd6df"/>';
@@ -97,7 +98,7 @@ function body(list,active,editing){const start=Math.max(0,Math.min(active-VISIBL
 /* The CIC panel: whatever it was opened from stays dimmed at the left. */
 function panel(left,title,list,active,o={}){const slide=o.slide?'class="slide"':'';
  return`<g clip-path="url(#leftpane)">${left}</g><g ${slide}><path d="M362 0Q440 240 378 480H1280V0Z" fill="url(#panel)"/><path d="M362 0Q380 56 383 56H1280V0Z" fill="url(#head)"/><rect x="383" y="56" width="897" height="2" fill="#62748a"/>
- ${o.warn?`<path d="M432 42L449 13L466 42Z" fill="#c4281a" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><path d="M449 22v10M449 35v3" stroke="#fff" stroke-width="3.5"/>`:''}${T(o.warn?482:462,39,title,33,'#e6f0fa')}${clock()}
+ ${T(462,39,title,33,'#e6f0fa')}${clock()}
  <path d="${ARC}" fill="none" stroke="url(#arc)" stroke-width="9"/>${body(list,active,o.editing)}${knob()}</g>`}
 const dim=x=>x+'<rect width="450" height="480" fill="#05070b" fill-opacity=".58"/>';
 function parentList(head,items,active){const st=Math.max(0,Math.min(active-3,items.length-7));
@@ -140,15 +141,29 @@ function base(){const l=rows();
  if(mode==='settings')return panel(parentList('CIC Data',MENU,3),'Settings',l,focus);
  if(mode==='alerts')return panel(parentList('CIC Data',MENU,2),'Alerts',l,focus);
  return panel(parentList('Alerts',S.map(s=>s.name),S.indexOf(sensor)),sensor.name,l,focus,{editing:!!edit})}
-/* Dialogs reuse the panel over the live screen. */
-const alertBox=(s=warned())=>({kind:'alert',sensor:s,title:s.name,focus:2,close(){acked[s.name]=true;if(mode==='menu'&&!warned())focus=Math.max(0,focus-1)},
- get list(){return[{t:'Current:',box:fmt(s,val(s)),fill:'#c4281a',info:1},{t:'Maximum:',box:fmt(s,limits[s.name].max),info:1},{t:'OK',a:'ok'}]}});
+/* A warning fills the screen, laid out like a BMW Check Control message. The reading stays live. */
+const RED='#ff3b24';
+function warning(p){const s=p.sensor,now=val(s),book=(x,y,way)=>`<g transform="translate(${x} ${y}) scale(${way} 1)" fill="none" stroke="#66717d" stroke-width="2.5"><path d="M0 -10Q-9 -16 -19 -12V10Q-9 6 0 12Q9 6 19 10V-12Q9 -16 0 -10V12"/><path d="M5 -1H13M10 -5L14 -1L10 3"/></g>`;
+ let rings='';for(let i=0;i<13;i++)rings+=`<ellipse cx="-70" cy="560" rx="${40+i*13}" ry="${130+i*30}"/>`;
+ return`<g role="alertdialog" aria-label="${esc(p.title)}"><rect width="1280" height="480" fill="#11131c"/>
+ <g clip-path="url(#warnleft)"><rect width="100" height="480" fill="#161b22"/><g fill="none" stroke="#8fa3b5" stroke-opacity=".3" stroke-width="3">${rings}</g></g>
+ <path d="M42 -4Q114 240 42 484" fill="none" stroke="url(#arc)" stroke-width="9"/>
+ <rect x="217" width="2" height="480" fill="#3d4753"/>${book(184,38,-1)}${book(184,442,1)}<g transform="translate(0 -38)">
+ <path d="M96 232L128 170Q134 156 146 156H154" fill="none" stroke="${O}" stroke-width="3"/>
+ <circle cx="78" cy="278" r="62" fill="#0d1116"/><circle cx="78" cy="278" r="57" fill="url(#rim)"/><circle cx="78" cy="278" r="46" fill="url(#knob)"/><circle cx="96" cy="232" r="5" fill="${O}"/>
+ <g data-row="0"><rect x="154" y="133" width="63" height="46" rx="3" fill="#12161c" stroke="${O}" stroke-width="4"/>${T(185.5,167,'OK',30,'#fff','text-anchor="middle" font-weight="700"')}</g>
+ <g class="red">${icon(s,244,76,1.5)}</g>${T(350,118,s.name,38,'#f1f5f9')}
+ ${T(244,232,'Now '+fmt(s,now)+'. Your limit is '+fmt(s,limits[s.name].max)+'.',38,'#f1f5f9')}
+ ${T(244,280,'You set this limit in CIC Data Display.',38,'#f1f5f9')}${T(244,328,'It is not a BMW warning.',38,'#f1f5f9')}</g></g>`}
+/* Other dialogs reuse the panel over the live screen. */
+const alertBox=(s=warned())=>({kind:'alert',sensor:s,title:s.name+' above limit!',focus:0,close(){acked[s.name]=true;if(mode==='menu'&&!warned())focus=Math.max(0,focus-1)},
+ list:[{t:'OK',a:'ok'}]});
 const resetBox=()=>({kind:'reset',title:'Session peaks',focus:1,list:[{t:'Reset all session peaks?',info:1},{t:'Cancel'},{t:'Reset',a:'reset'}],close(a){if(a==='reset'){S.forEach(s=>peaks[s.name]=val(s));note='Peaks reset.'}}});
 const optionBox=()=>({kind:'options',title:'Options',focus:0,list:[{t:'Reset peaks',a:'ask'}],close(a){if(a==='ask')popup=resetBox()}});
 const serviceBox=a=>({kind:'service',title:'Service mode',focus:2,list:[{t:'Service mode is on',info:1},{t:'Turn it off?',info:1},{t:'Keep on'},{t:'Turn off',a:'off'}],close(x){if(x==='off'){setService(false);page=0;go(['dash','peaks','alerts'][a])}}});
 const errorBox=()=>({kind:'error',title:sensor.name,focus:1,list:[{t:'Minimum must be below maximum',info:1},{t:'OK'}],close(){}});
 function describe(){
- if(popup)return{alert:['Alert','Slides in by itself over the current screen. Push or Back confirms it and returns to exactly where you were.'],reset:['Reset peaks','Cancel is selected first. Back also cancels.'],options:['Peaks options','Push to continue, Back to close.'],service:['Service mode','Keep on is selected first. Back also keeps it on. Turn off opens the chosen screen.'],error:['Invalid limits','Push or Back returns to your unsaved values.']}[popup.kind];
+ if(popup)return{alert:['Alert','Prototype, not in the app yet. Opens by itself over any of our screens. Push or Back confirms it and returns to exactly where you were.'],reset:['Reset peaks','Cancel is selected first. Back also cancels.'],options:['Peaks options','Push to continue, Back to close.'],service:['Service mode','Keep on is selected first. Back also keeps it on. Turn off opens the chosen screen.'],error:['Invalid limits','Push or Back returns to your unsaved values.']}[popup.kind];
  if(edit)return['Entering a value','Turn to change the value, Push to accept, Back to restore the old value.'];
  return{exit:['BMW menu','You left the app. Push on CIC Data Display to open it again.'],menu:['Main menu','Push opens a section, Back leaves the app. A high value shows as a row here, because an app cannot open a dialog over a BMW list by itself.'],
  dash:['Dash: '+PAGES[page]+', '+(page+1)+' of 3','Turn changes page, Push opens the menu.'],peaks:['Session peaks: '+PAGES[page]+', '+(page+1)+' of 3','Highest values since the CIC started. Turn changes page. Push or tilt right opens Options. Back returns to the menu.'],
@@ -168,7 +183,7 @@ function restart(){const s=saved,f=full,l=link,t=temp;clearTimeout(timer);reset(
  mode='exit';focus=1;note='Peaks and limits are gone, as on the CIC.'}
 function announce(){if(!popup&&!native()&&warned())popup=alertBox()}
 function render(){const b=base(),fresh=popup&&popup!==shown;shown=popup;
- el('screen').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 480">'+DEFS+(popup?(fresh?b:'')+panel(dim(b),popup.title,popup.list,popup.focus,{slide:fresh&&!location.hash,warn:popup.kind==='alert'}):b)+'</svg>';
+ el('screen').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 480">'+DEFS+(popup?.kind==='alert'?warning(popup):popup?(fresh?b:'')+panel(dim(b),popup.title,popup.list,popup.focus,{slide:fresh&&!location.hash}):b)+'</svg>';
  const d=describe();el('heading').textContent=d[0];el('surface').textContent=!popup&&native()?'BMW list, drawn by the CIC':'Drawn by us in CIC style';el('note').textContent=(note?note+' ':'')+d[1];
  el('status').textContent='Engine reader: '+reader()+'.'+(label()?' BMW status label: '+label()+'.':'');el('disk').textContent=full?'Make the disk writable':'Make the disk read-only'}
 const go=(m,f=0)=>{if(m!=='exit')change(()=>{idle=false});mode=m;edit=null;focus=f+(m==='menu'&&warned()?1:0)};
