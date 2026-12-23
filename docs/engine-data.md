@@ -9,7 +9,7 @@ How the app gets its readings. Our side has only run against a test double, not 
 - [Telemetry](../src/telemetry.c) accepts samples for raw IDs 0–31 and validates them against [signal definitions](../src/signals.def). Estimated kW uses RPM × torque in Nm × 2π / 60000. The two are read several requests apart, so RPM is interpolated to the time of the torque reading.
 - Session peaks track valid samples received. Unrequested sensors may have gaps. Reset or a different controller identity clears them. Interruptions keep them. After a reset only readings acquired later count. Alert settings stay in memory. Alerts evaluate current values even while viewing peaks.
 - Boost in bar is the difference between manifold and atmospheric pressure in hPa divided by 1000. Missing either input removes boost. A reading stays for 6 s for fast values, 15 s for temperatures and atmospheric pressure, and 45 s for DPF values, because one round of requests can take seconds on a slow controller. A lost connection is reported at once.
-- Battery voltage, gearbox temperature and the CIC unit preference have no source yet. The app shows Celsius.
+- The CIC unit preference has no source yet. The app shows Celsius. Battery voltage and gearbox temperature have no source either, so the app has no sensor for them.
 - A full screen takes about a second to send, and a busy renderer keeps the CIC's diagnosis service from answering. The renderer therefore sends only changed areas and rests as long as it worked.
 
 ## Engine coverage

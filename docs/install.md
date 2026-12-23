@@ -84,7 +84,7 @@ The installer writes `CFWINSTALL.TXT` on the stick. It is normal that it lists `
 
 Use only one app that reads the engine at a time. Close other engine monitors, BMW Diagnostics and any OBD tool first. To use an OBD scanner, turn on **Settings → Service mode** in the app and wait for *Engine reading is stopped* before connecting it. This only stops our reader, not other apps. It stays on until you turn it off. While driving, let a passenger operate it.
 
-**Battery** and **Gearbox** always show `--`: no source for them exists yet. Other readings stay empty when your engine does not provide them. Temperatures are in °C.
+A place whose sensor your engine does not provide is an empty box. Push on it to choose another sensor. Temperatures are in °C.
 
 The app only reads. It does not code, clear faults or change settings in the car.
 

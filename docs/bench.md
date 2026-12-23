@@ -15,6 +15,8 @@ No part of the graphical app has run on a head unit. These points come from read
 | Push on a place, and Back | The list of sensors opens on the sensor shown there, and closes again. Note the `screen:` times for opening and for closing. Above half a second for opening, a smaller list would be worth building. |
 | Turn quickly in the list of sensors, across several groups | One row per click. Within eight rows only the two rows change. Every eighth row the list is replaced: note whether that is felt as a pause. |
 | Put Oil on the Performance page, and Rail pressure on the Engine page | Both show live values that keep changing, without `--` in between. The engine reader is told whether the Engine page or another page is shown, and may read the two at different rates. |
+| An engine that lacks a sensor of a page as delivered, such as exhaust temperature on a petrol engine | Its place is an empty box, without an icon or `--`. Push on it: the list opens on **Empty**, and a chosen sensor shows there. Before the engine is recognized, the place shows its icon with `--`. |
+| Each of the three pages at arm's length | Seven places on Engine and six on the other two. Every value is read together with its icon, and no reading touches the page hint or the status box. |
 | Put RPM on the dial and rev the engine | The dial follows on its 0 to 8 scale |
 | Change a place, switch the ignition off within a second, and start again | The change is there |
 | Reverse camera over an open list of sensors | The list returns as it was, on the same row |

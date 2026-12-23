@@ -29,10 +29,11 @@ The host tool renders the last instant of the session and the maxima across vali
 | Manifold and ambient pressures | 3 and 4 | hPa or mbar |
 | Torque and estimated power | 5, 33 | Nm and kW. Power can also be calculated from RPM and torque within 200 ms from one source. |
 | Performance | 6–8, 10–11, 19 | hPa, bar, bar, g/s, mg/ciclo, % |
-| DPF | 13–18, 34–35 | C, hPa, g, g, unitless 0/1, km, hPa, hPa |
+| DPF | 13–18 | C, hPa, g, g, unitless 0/1, km |
 | Cylinder corrections | 20–25 | mg/ciclo or mg/cyc |
 | Ignition, lambda, throttle, wastegate, fuel supply | 26–31 | deg, unitless, unitless, %, %, bar |
-| Battery voltage and gearbox temperature | No verified mapping | Unavailable |
+| Battery voltage and gearbox temperature | No verified mapping | Not in the app |
+| Filtered and raw DPF pressure difference | 34–35 | Ignored: the app accepts signals 0–31 only |
 
 Absolute manifold pressure and target pressure are not relative boost. Pressure is rounded to 0.01 bar. Temperatures are rounded to whole Celsius degrees before unit conversion. An empty reading or nonpositive quality invalidates its signal. At the end of a recording, RPM, manifold pressure and boost expire after two seconds. Temperature and atmospheric readings expire after five seconds. The app keeps readings longer. Confirm unit strings, quality codes and timestamps with a real export before relying on it.
 
@@ -47,7 +48,7 @@ The offline catalog includes 59 KWP and 19 UDS identities of selected primary en
 | N43, N46, N51, N52, shared N53/N54 MSD80, selected N63 and S63 | RPM, coolant, oil and intake |
 | S65 with MSS60 | RPM, oil and intake |
 
-Availability depends on individual recordings. Relative boost uses signal 32 when available. Otherwise it subtracts fresh atmospheric pressure from fresh manifold pressure with a matching, nonempty source tag. The catalog treats pressure coverage as a candidate only when a turbo profile has manifold and atmospheric pressure signals. Shared N53/N54 controllers use the smaller common set. Manifold pressure alone never fills the boost gauge. Gearbox temperature and battery voltage need independent sources and remain unavailable for all profiles.
+Availability depends on individual recordings. Relative boost uses signal 32 when available. Otherwise it subtracts fresh atmospheric pressure from fresh manifold pressure with a matching, nonempty source tag. The catalog treats pressure coverage as a candidate only when a turbo profile has manifold and atmospheric pressure signals. Shared N53/N54 controllers use the smaller common set. Manifold pressure alone never fills the boost gauge. Gearbox temperature and battery voltage need independent sources, and the app has no sensor for them.
 
 ### Selecting a controller
 
