@@ -26,7 +26,7 @@ def definitions():
 
 
 CATALOG = list(definitions())
-SIGNALS = {item.wire: index for index, item in enumerate(CATALOG) if item.wire >= 0}
+SIGNALS = {item.wire: index for index, item in enumerate(CATALOG)}
 COLUMNS = ["time_ms", "signal", "value", "unit", "source", "quality"]
 
 

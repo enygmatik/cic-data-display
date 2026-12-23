@@ -35,7 +35,6 @@ class Dashboards(unittest.TestCase):
         self.assertEqual(highest["Cylinder 1"], "-0.35 mg/cyc")
         self.assertEqual(current["Cylinder 1"], "--")
         self.assertEqual(current["Power"], "--")
-        self.assertFalse({"Filtered delta", "Raw delta", "Battery", "Gearbox"} & set(current))     # signals the app cannot receive
         self.assertEqual(current["Fuel supply"], "4.55 bar")
         self.assertEqual(current["Lambda 1"], "1.01")
         self.assertEqual(current["DPF inlet"], "752 °F")

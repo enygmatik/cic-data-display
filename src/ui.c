@@ -28,8 +28,9 @@ const struct Dial *ui_dial(int sensor) {
 
 enum { EMPTY = 255 };
 
-/* The sensor a place holds as delivered, or -1 for a place the page does not have. */
-static int original(int page, int slot) {
+static int is_dial(int page, int slot) { return !page && slot == DIAL_PLACE; }
+
+static int delivered(int page, int slot) {
     static const signed char own[MAX_DASHBOARDS][MAX_PLACES] = {
         {EXHAUST_C, BOOST_CENTIBAR, COOLANT_C, INTAKE_C, ENGINE_RPM, OIL_C, TORQUE_NM},
         {TORQUE_NM, POWER_KW, PEDAL, AIRFLOW, MANIFOLD, RAIL_BAR, -1},
@@ -39,18 +40,17 @@ static int original(int page, int slot) {
 }
 
 static int placed(const struct Ui *ui, int page, int slot, int *shows) {
-    int own = original(page, slot);
+    int own = delivered(page, slot);
     if (own < 0) return 0;
     int code = ui->places[page][slot];
     *shows = code == EMPTY ? UI_EMPTY : code ? code - 1 : own;
-    /* Once the engine is known, a sensor it lacks leaves its place empty. The dial is never empty. */
-    if (*shows != UI_EMPTY && (page || slot != DIAL_PLACE) && ui->capabilities && !ui_supported(ui, *shows)) *shows = UI_EMPTY;
+    if (*shows != UI_EMPTY && !is_dial(page, slot) && ui->capabilities && !ui_supported(ui, *shows)) *shows = UI_EMPTY;
     return 1;
 }
 
 static void put(struct Ui *ui, int page, int slot, int choice) {
-    int own = original(page, slot);
-    if (own < 0 || (!page && slot == DIAL_PLACE && (choice < 0 || !ui_dial(choice)))) return;
+    int own = delivered(page, slot);
+    if (own < 0 || (is_dial(page, slot) && (choice < 0 || !ui_dial(choice)))) return;
     ui->places[page][slot] = (unsigned char)(choice == UI_EMPTY ? EMPTY : choice == own ? 0 : choice + 1);
 }
 
@@ -61,8 +61,8 @@ int ui_places(const struct Ui *ui, int page, int shows[MAX_PLACES]) {
 }
 
 int ui_picker(const struct Ui *ui, int rows[UI_PICKER_ROWS], int *cursor, int *shows) {
-    int n = 0, first = -1, dial = !ui->page && ui->slot == DIAL_PLACE;
-    if (!placed(ui, ui->page, ui->slot, shows)) return 0;
+    int n = 0, first = -1, dial = is_dial(ui->page, ui->focus);
+    if (!placed(ui, ui->page, ui->focus, shows)) return 0;
     for (int page = 0; page < MAX_DASHBOARDS; ++page) {
         int headed = dial;
         for (int i = 0; i < SENSOR_COUNT; ++i) {
@@ -167,8 +167,7 @@ static void show(struct Ui *ui, int screen, int focus) {
     ui->editing = 0;
 }
 
-/* The sensors can change while the picker is open. Without any, it closes. */
-static void settle(struct Ui *ui) {
+static void close_picker_without_sensors(struct Ui *ui) {
     int rows[UI_PICKER_ROWS], cursor, shows;
     if (ui->popup == UI_PICKER && !ui_picker(ui, rows, &cursor, &shows)) ui->popup = UI_NONE;
 }
@@ -205,7 +204,7 @@ int ui_sample(struct Ui *ui, const struct DashboardFrame *f) {
         }
         if (!ui->limits[i].has_max || r.value <= ui->limits[i].max) ui->acknowledged[i] = 0;
     }
-    settle(ui);
+    close_picker_without_sensors(ui);
     announce(ui);
     return popup != ui->popup || (changed && popup != UI_PICKER);
 }
@@ -272,8 +271,7 @@ void ui_answer(struct Ui *ui, int off) {
 
 static void open_picker(struct Ui *ui) {
     int rows[UI_PICKER_ROWS], shows[MAX_PLACES], cursor;
-    if (ui->focus >= ui_places(ui, ui->page, shows)) return;
-    ui->slot = ui->focus;
+    ui_places(ui, ui->page, shows);
     ui->choice = shows[ui->focus];
     if (!ui_picker(ui, rows, &cursor, shows)) return;
     ui->held = ui->now;
@@ -286,7 +284,7 @@ static void pick(struct Ui *ui, int steps, int push, int back) {
         do cursor = (cursor + way + n) % n; while (rows[cursor] <= UI_HEADING);
     ui->choice = rows[cursor];
     if (push && ui->choice == UI_RESET) as_delivered(ui, ui->page);
-    else if (push) put(ui, ui->page, ui->slot, ui->choice);
+    else if (push) put(ui, ui->page, ui->focus, ui->choice);
     if (push || back) ui->popup = UI_NONE;
 }
 
@@ -307,7 +305,7 @@ void ui_key(struct Ui *ui, enum UiKey key, int steps, uint32_t now) {
     if (key != UI_TURN) steps = 0;
     if (steps > 32) steps = 32;
     if (steps < -32) steps = -32;
-    settle(ui);
+    close_picker_without_sensors(ui);
     if (ui->popup == UI_PICKER) {
         pick(ui, steps, push, back);
     } else if (ui->popup) {

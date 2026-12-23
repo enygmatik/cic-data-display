@@ -14,8 +14,7 @@ enum UiPopup { UI_NONE, UI_ALERT, UI_OPTIONS, UI_INVALID, UI_SERVICE, UI_PICKER 
 enum UiKey { UI_TURN, UI_PUSH, UI_BACK, UI_RIGHT, UI_LEFT };
 enum UiField { UI_MAX_AT, UI_MAX_ON, UI_MIN_AT, UI_MIN_ON, UI_NOTIFY, UI_SAVE, UI_CANCEL, UI_FIELDS };
 
-/* A dashboard page is a row of places: seven on the first page, six on the others.
- * The second place of the first page is the dial. */
+/* A dashboard page is a row of places. The second place of the first page is the dial. */
 enum { MAX_PLACES = 7, DIAL_PLACE = 1 };
 /* What a place shows or a picker row offers, besides a sensor. A heading is UI_HEADING minus its page. */
 enum { UI_EMPTY = -1, UI_RESET = -2, UI_HEADING = -3 };
@@ -35,7 +34,7 @@ struct Ui {
     int editing, before;
     int popup, alert_sensor;
     unsigned char places[MAX_DASHBOARDS][MAX_PLACES];   /* 0: the page's own sensor. See ui.c */
-    int slot, choice;   /* the picker: the place it fills, and the row it is on */
+    int choice;         /* the picker: the row it is on */
     struct DashboardFrame held;     /* the readings drawn behind the picker */
     int menu_alert;     /* sensor + 1 behind the first row of a BMW list, or 0 */
     int listed;         /* sensors in the Alerts list as last given to CFW, from focus on */

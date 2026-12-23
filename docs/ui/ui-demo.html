@@ -37,7 +37,6 @@ const S=M.data;const by=n=>S.find(s=>s.name===n);
 const VISIBLE=8,ROWH=52,TOP=62;
 let mode,page,focus,first,temp,peaks,limits,sensor,draft,edit,popup,acked,note,shown;
 let places,savedPlaces;
-/* The places of each page as delivered: seven on the first, six on the others. */
 const OWN=[['Exhaust','Boost','Coolant','Intake','Engine','Oil','Torque'],['Torque','Power','Pedal','Airflow','Manifold','Rail'],['DPF inlet','DPF delta','Soot','Ash','Regeneration','Since regen']];
 const dialScale=(end,numbers,unit)=>({end,numbers,unit});
 const DIALS={Boost:dialScale(2,['0','0.5','1','1.5','2'],'bar'),Engine:dialScale(8000,['0','2','4','6','8'],'RPM x1000'),Torque:dialScale(800,['0','200','400','600','800'],'Nm'),
@@ -119,8 +118,7 @@ function parentList(head,items,active){const st=Math.max(0,Math.min(active-3,ite
  <path d="M0 0H30Q105 240 50 480H0Z" fill="#1b222b"/><path d="M30 -4Q105 240 50 484" fill="none" stroke="url(#darc)" stroke-width="7"/><circle cx="66" cy="268" r="38" fill="#141a22" stroke="#5a6d80" stroke-width="6"/><path d="M50 275a17 17 0 0 1 34 0M67 275l9-13" fill="none" stroke="#a9bccd" stroke-width="4"/>`}
 function root(list){let rings='';for(let i=0;i<19;i++)rings+=`<ellipse cx="150" cy="520" rx="${70+i*25}" ry="${60+i*22}" fill="none" stroke="#dcebf8" stroke-opacity=".28" stroke-width="3"/>`;
  return panel('<rect width="450" height="480" fill="url(#skin)"/>'+rings,{exit:'Vehicle information',menu:'CIC Data Display',alerts:'Alerts',settings:'Settings'}[mode],list,focus)}
-function icon(s,x,y,k=1){return`<g transform="translate(${x} ${y}) scale(${k})">${s.icon}</g>`}
-/* A reading is one group: the icon, then the value and its unit. x is its left edge, y its middle. */
+function icon(s,x,y,k){return`<g transform="translate(${x} ${y}) scale(${k})">${s.icon}</g>`}
 const GROUP=316,HALF=38,wide=t=>[...t].reduce((w,c)=>w+(c==='.'?.278:c==='-'?.333:c>='0'&&c<='9'?.556:.75),0)*42;
 function cell(s,x,y,peak){const c=peak?"":color(s),ink=c?'#fff':'#dbe7ff',t=fmt(s,peak?peaks[s.name]:val(s)).split(' ');
  return`<g role="img" aria-label="${s.name}: ${t.join(' ')}">${c?`<rect x="${x}" y="${y-HALF}" width="${GROUP}" height="${2*HALF}" fill="${c}"/>`:''}${icon(s,x+14,y-33.6,1.4)}
@@ -155,7 +153,6 @@ function helper(peak){const mark=peak?'<path d="M25 429H51M38 460V437M28 446L38 
 /* Why there are no readings. Only on Dash. */
 const linkText=()=>service||stopping||idle?'':LINKS[link];
 const linkBox=()=>{const t=linkText(),w=t.length*12.4+36;return t&&`<rect x="${640-w/2}" y="424" width="${w}" height="42" fill="#07090d" stroke="#4a5563" stroke-width="1.5"/>`+T(640,454,t,25,O,'text-anchor="middle"')};
-/* Two columns. A dashboard page keeps the strip with the hint and the status box free. */
 function grid(peak){const list=pagePlaces().filter(s=>s||!peak);if(!list.length)return'';const rs=Math.ceil(list.length/2),h=(peak?480:416)/rs;let o='';
  for(let i=1;i<rs+!peak;i++)for(const x of[8,648])o+=`<rect x="${x}" y="${Math.round(i*h)}" width="624" height="2" fill="url(#divider)"/>`;
  list.forEach((s,i)=>{const alone=i===list.length-1&&i%2===0;

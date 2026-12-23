@@ -314,30 +314,28 @@ static const char *reading(char *row, int i, struct Reading r, enum TemperatureU
     return space + 1;
 }
 
-/* A reading is one group: the icon, then the value and its unit. x is its left edge, y its middle.
- * The widest reading, -20.00 mg/cyc, fills the group at these sizes. */
 enum { GROUP = 316, GROUP_HALF = 38 };
 
-static void cell(const struct Ui *ui, int i, float x, float y, int peak) {
+static void cell(const struct Ui *ui, int i, float left, float middle, int peak) {
     char row[CICFW_ROW_MAX];
     const struct DashboardFrame *f = peak ? &ui->peaks : &ui->now;
     int level = peak ? 0 : ui_level(ui, i);
     const char *unit = reading(row, i, f->sensors[i], f->unit);
     unsigned ink = level ? WHITE : TEXT;
-    if (level) rect(x, y - GROUP_HALF, GROUP, 2 * GROUP_HALF, solid(level > 0 ? RED : BLUE, 1));
-    icon(i, x + 14, y - 33.6f, 1.4f, level ? WHITE : 0xdfe9ff);
-    text(DASH_FONT, x + 102, y + 15, row, 42, 0, ink);
-    text(DASH_FONT, x + 112 + text_width(DASH_FONT, row, 42), y + 15, unit, 24, 0, ink);
+    if (level) rect(left, middle - GROUP_HALF, GROUP, 2 * GROUP_HALF, solid(level > 0 ? RED : BLUE, 1));
+    icon(i, left + 14, middle - 33.6f, 1.4f, level ? WHITE : 0xdfe9ff);
+    text(DASH_FONT, left + 102, middle + 15, row, 42, 0, ink);
+    text(DASH_FONT, left + 112 + text_width(DASH_FONT, row, 42), middle + 15, unit, 24, 0, ink);
 }
 
 /* An open panel is opaque from the end of the dimmed part to the right edge. */
 static int under_panel(const struct Ui *ui, float left) { return ui->popup && left >= 450; }
 
-static void spot(const struct Ui *ui, int shows, float x, float y, int peak, int framed) {
-    if (under_panel(ui, x)) return;
-    if (shows == UI_EMPTY) frame(x, y - GROUP_HALF, GROUP, 2 * GROUP_HALF, 1.5f, 0x4a5563);
-    else cell(ui, shows, x, y, peak);
-    if (framed) frame(x, y - GROUP_HALF, GROUP, 2 * GROUP_HALF, 4, ORANGE);
+static void spot(const struct Ui *ui, int shows, float left, float middle, int peak, int framed) {
+    if (under_panel(ui, left)) return;
+    if (shows == UI_EMPTY) frame(left, middle - GROUP_HALF, GROUP, 2 * GROUP_HALF, 1.5f, 0x4a5563);
+    else cell(ui, shows, left, middle, peak);
+    if (framed) frame(left, middle - GROUP_HALF, GROUP, 2 * GROUP_HALF, 4, ORANGE);
 }
 
 static void helper(const struct Ui *ui, int peak) {
@@ -383,7 +381,6 @@ static void link_box(const struct Ui *ui) {
 
 enum { LEFT_COLUMN = 162, RIGHT_COLUMN = 802, ABOVE_HINT = 416 };
 
-/* Two columns. A dashboard page keeps the strip with the hint and the status box free. */
 static void grid(const struct Ui *ui, int peak) {
     int list[MAX_PLACES], n = ui_places(ui, ui->page, list);
     if (peak) {
