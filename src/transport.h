@@ -8,5 +8,8 @@ struct ScreenMessage {
     int32_t visible;
     struct Ui ui;
 };
+/* One datagram. 2048 bytes is the most a local socket takes by default on BSD-derived systems,
+ * in case asking for more room is refused. */
+_Static_assert(sizeof(struct ScreenMessage) <= 2048, "the snapshot no longer fits one default datagram");
 enum { REPLY_READY = 1, REPLY_FAILED };
 #endif

@@ -378,12 +378,13 @@ static float left_of(int count, float w) { return .5f * WIDTH / (float)count - w
 static float column_x(int column, int count, float w) { return (float)column * WIDTH / (float)count + left_of(count, w); }
 
 static void grid(const struct Ui *ui, int peak) {
-    int list[MAX_PLACES], n = ui_places(ui, ui->page, list);
+    int list[MAX_PLACES], n = ui_places(ui, ui->page, list), places = n;
     if (peak) {         /* nothing was recorded for an emptied place */
         int kept = 0;
         for (int i = 0; i < n; ++i) if (list[i] != UI_EMPTY) list[kept++] = list[i];
         n = kept;
     }
+    if (places && !n) return;   /* a page the driver emptied stays blank */
     int columns = n > 12 ? 4 : n > 8 ? 3 : 2, rows = (n + columns - 1) / columns, big = columns == 2;
     float w = big ? 320 : columns == 4 ? 256 : 300;
     if (!n) {

@@ -154,6 +154,11 @@ static void places(void) {
     key(UI_BACK); ui_select(&ui, 1); key(UI_RIGHT); shot();
     assert(divided(139) && !divided(120));              /* three rows, not four */
     for (int y = 0; y < 410; ++y) for (int x = 0; x < 1280; x += 3) assert(!orange(x, y));  /* and no frame */
+    /* A page the driver emptied is not an engine without sensors: it stays blank. */
+    for (int i = 0; i < MAX_PLACES; ++i) ui.places[1][i] = 255;
+    shot();
+    for (int y = 200; y < 300; ++y) for (int x = 300; x < 980; ++x) bright += near(x, y, 0xdbe7ff);
+    assert(!bright);
     /* A status message gets the bottom strip to itself, so the last place and its frame stay whole. */
     start(UI_DASH); ui.recorded = 0; ui.capabilities = 0xffffffffu; ui.link = LINK_LOST; key(UI_RIGHT); turn(-1); shot();
     assert(ui.focus == 9 && near(640, 428, 0x07090d) && orange(640, 333) && orange(640, 395) && orange(482, 364) && orange(798, 364));

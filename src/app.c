@@ -105,8 +105,9 @@ int open_channel(const char *data, const char *prefix, const char *name, char *f
     memset(&address, 0, sizeof address);
     address.sun_family = AF_UNIX;
     snprintf(address.sun_path, sizeof address.sun_path, "%s/%s", folder, name);
-    int fd = socket(AF_UNIX, SOCK_DGRAM, 0);
+    int fd = socket(AF_UNIX, SOCK_DGRAM, 0), room = 4 * (int)sizeof(struct ScreenMessage);
     if (fd < 0) return -1;
+    setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &room, sizeof room);  /* the default may be one message or less */
     if (fcntl(fd, F_SETFD, FD_CLOEXEC) < 0 || fcntl(fd, F_SETFL, O_NONBLOCK) < 0 ||
         bind(fd, (struct sockaddr *)&address, sizeof address)) {
         close(fd);
@@ -240,7 +241,14 @@ static int save_places(struct App *app, const char *text, int length) {
     int fd = open(fresh, O_WRONLY | O_CREAT | O_TRUNC, 0600);
     if (fd < 0) return 0;
     int ok = write(fd, text, (size_t)length) == length && !fsync(fd);
-    return !close(fd) && ok && !rename(fresh, path);
+    if (close(fd) || !ok || rename(fresh, path)) return 0;
+    /* The new name is in the folder. Ask for that to be written too; not every file system can. */
+    int folder = open(app->data, O_RDONLY);
+    if (folder >= 0) {
+        fsync(folder);
+        close(folder);
+    }
+    return 1;
 }
 
 /* Runs on the renderer thread: the source thread stays with the engine for as long as a dashboard is
