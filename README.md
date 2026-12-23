@@ -22,18 +22,22 @@ open out/preview.html
 
 ### Screens
 
-The app opens on its BMW menu with **Dashboards** first, so one push shows the dashboard. There, turn the controller to change pages and push it for the menu.
+The app opens on its BMW menu with **Dashboards** first, so one push shows the dashboard. There, tilt the controller left or right to change pages, and press Back for the menu.
 
-- **Dashboards** has three pages. *Engine* has the only dial, boost pressure from 0 to 2 bar, with exhaust, intake, battery, gearbox, RPM, coolant and oil around it. *Performance* shows torque, estimated power and pressures. *Diagnostics* shows the particulate filter, cylinder corrections, ignition, lambda and fuel supply. Only what the engine provides is shown.
+- **Dashboards** has three pages. *Engine* has the only dial, boost pressure from 0 to 2 bar, with exhaust, intake, battery, gearbox, RPM, coolant and oil around it. *Performance* shows torque, estimated power and pressures. *Diagnostics* shows the particulate filter, cylinder corrections, ignition, lambda and fuel supply. On these two pages only what the engine provides is shown.
+- Every reading sits in a place that you can fill yourself. Turn the controller to move the orange frame to a place and push. A list opens with the sensors this engine provides, under *Engine*, *Performance* and *Diagnostics*, with a tick beside the one shown now. Turn to a sensor and push to show it there, or press Back to leave the place as it is. **Empty** leaves a faint box that you can fill again later, and **Reset this page** puts the page back as delivered. The same sensor can be in several places. While the list is open, the dashboard behind it holds still, and a warning waits until you close the list.
+- The dial takes boost, RPM, torque, power, pedal or rail pressure, and its scale follows the sensor. It cannot be emptied.
+- The arrangement is saved as soon as you change it, in the file `dashboards` of the app's data folder, and survives restarts and updates. If it cannot be saved, the menu says *Dashboards could not be saved*.
+- No engine in this app has a signal for battery voltage or gearbox temperature, so those two places show `--` in the car until you put another sensor there.
 - While there is no engine data, a small box at the bottom of **Dashboards** says why: *Finding the engine...*, *No answer. Ignition on?*, *Diagnosis not available*, *Lost. Reconnecting...*, *Engine not supported* or *Stopped. Reopen app*.
-- **Session peaks** shows the highest value of each reading on the same three pages. Push or tilt right for **Options → Reset peaks**, which resets them at once.
+- **Session peaks** shows the highest value of each reading on the same three pages, arranged as you arranged **Dashboards**, without emptied places. Tilt to change pages, and push for **Options → Reset peaks**, which resets them at once. A reading that is on no page and has no limit is not read, so it collects no peak.
 - **Alerts** lists the sensors with their limits. Push one to set a maximum and a minimum by turning the controller. Saving or leaving the setup ends on the main menu. A reading above its maximum turns red and one below its minimum turns blue. With **Alert above maximum** on, a warning also fills the screen, over any drawn screen of the app, with the live reading and your limit. Push or Back confirms it and returns to where you were. On the menu, **Alerts** and **Settings** it is the first row instead: push it to see the warning. It returns only after the reading has dropped to the maximum or lower and risen again.
 
 - **Settings → Service mode** stops the engine reader completely, so an OBD scanner can work without this app in the way. It stays on after a restart. While it is on, **Dashboards**, **Session peaks** and **Alerts** only ask whether to turn it off. After **Turn off** you are on the menu again and choose the screen once more.
 
 Each time the menu opens, the app reads the engine for up to a minute, so a warning can appear there. Reading then stops until you open a screen or the menu again.
 
-All limits start off. They are your own choices, not vehicle recommendations. Peaks and limits last until the head unit restarts.
+All limits start off. They are your own choices, not vehicle recommendations. Peaks and limits last until the head unit restarts. The arrangement of the dashboards is kept.
 
 The menu, **Alerts** and **Settings** are BMW lists, and the service mode question is a BMW popup. These come from CFW 0.9.1 or newer; an older CFW shows *This screen needs a newer CFW*. A separate program draws the other screens in the CIC style, following the [UI demo](docs/ui/ui-demo.html). `out/preview.html` and `out/preview-f.html` show every screen, drawn by the same C code as the head unit, in Celsius and Fahrenheit. Their numbers are fixed test values from `tests/`, which are not part of the app. Text uses [PT Sans](licenses/PTSans-OFL.txt) and [Arimo](licenses/Arimo-OFL.txt), stored as outlines in `src/assets.h` by `.cic-dev/assets.py`.
 
@@ -45,7 +49,7 @@ The app currently shows Celsius. Behavior on the head unit is unverified. See th
 
 | Source | Role |
 | --- | --- |
-| `src/ui.c` | Navigation, peaks, limits and alerts, without I/O |
+| `src/ui.c` | Navigation, dashboard places, peaks, limits and alerts, without I/O |
 | `src/app.c` | CFW module adapter and worker threads |
 | `src/live.c`, `src/telemetry.c` | Starts the engine reader and checks its readings |
 | `src/renderer.c`, `src/draw.c` | Separate drawing program |

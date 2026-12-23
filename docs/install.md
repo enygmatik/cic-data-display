@@ -78,7 +78,7 @@ The installer writes `CFWINSTALL.TXT` on the stick. It is normal that it lists `
    No box and still `--`: that reading does not exist on your engine.
 
 4. Compare RPM and coolant with the instrument cluster. Blip the throttle and watch boost and RPM.
-5. Turn for the other pages. Push for the menu, then try **Session peaks** and **Alerts**.
+5. Tilt the controller right or left for the other pages. Turn to move the orange frame, and push to choose another sensor for that place. Press Back for the menu, then try **Session peaks** and **Alerts**.
 6. Select reverse gear with the brake held. The camera or parking view must cover the app at once.
 7. Continue with the checks in `docs/bench.md` of the project.
 

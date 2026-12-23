@@ -6,12 +6,19 @@ No part of the graphical app has run on a head unit. These points come from read
 | --- | --- |
 | Open the app from Vehicle Information, leave it with Back and repeat several times | The menu with Dashboards first, every time. No screen opens by itself. |
 | Choose Dashboards right after opening | The Engine dashboard. CIC Live Monitor once saw a black screen here in a car. Note whether another push brings the picture. |
-| Push, then each menu row, then Back | The BMW list keeps its focus. Back from the list leaves the app. |
+| Back on a dashboard, then each menu row, then Back | The BMW list keeps its focus. Back from the list leaves the app. |
 | Leave the menu with Back and open the app again | The menu, with peaks and limits kept |
 | Press MENU on a dashboard, then open the app again | Same as above |
 | Reverse camera, PDC and a phone call over each screen | The overlay disappears at once and returns to the same place |
-| Turn quickly and hold | No lost or doubled steps. The drawing speed on SH4 is unknown. The CFW log has a `screen:` line with drawing and sending times every five seconds. |
-| Tilt right on Session peaks | Options opens |
+| Tilt right and tilt left on a dashboard and on Session peaks | The next and the previous page, going round. **Tilt left has never been handled by this app.** If it does not arrive, note it: tilt right alone still reaches every page. |
+| Turn quickly on a dashboard and hold | The orange frame moves one place per click, with no lost or doubled steps, and the rest of the screen does not flicker. The drawing speed on SH4 is unknown. The CFW log has a `screen:` line with drawing and sending times every five seconds: note them. |
+| Push on a place, and Back | The list of sensors opens on the sensor shown there, and closes again. Note the `screen:` times for opening and for closing. Above half a second for opening, a smaller list would be worth building. |
+| Turn quickly in the list of sensors, across several groups | One row per click. Within eight rows only the two rows change. Every eighth row the list is replaced: note whether that is felt as a pause. |
+| Put Oil on the Performance page, and Rail pressure on the Engine page | Both show live values that keep changing, without `--` in between. The engine reader is told whether the Engine page or another page is shown, and may read the two at different rates. |
+| Put RPM on the dial and rev the engine | The dial follows on its 0 to 8 scale |
+| Change a place, switch the ignition off within a second, and start again | The change is there |
+| Reverse camera over an open list of sensors | The list returns as it was, on the same row |
+| Push on Session peaks | Options opens. Turning does nothing there. |
 | Clock in the panel header | Matches the head unit. It uses the system time zone and shows `--:--` before the clock is set. |
 | Kill the `renderer` process | The BMW screen returns and the BMW status label reports a display failure. Dashboards starts it again. |
 | Restart the interface with a dashboard open | No leftover overlay |
