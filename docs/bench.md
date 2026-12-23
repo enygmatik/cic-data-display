@@ -17,7 +17,7 @@ No part of the graphical app has run on a head unit. These points come from read
 | Restart the interface with a dashboard open | No leftover overlay |
 | Execute permission of `renderer` after USB installation | Kept by the app manager |
 | Fonts and colors at arm's length, by day and night | Legible |
-| A real warning on the menu, on a dashboard and during setup | A menu row or the panel. The setup draft survives. |
+| A real warning on the menu, on a dashboard and during setup | A menu row, or the full-screen warning with a live reading. It is legible at arm's length and opens without a visible delay. The setup draft survives. |
 | Coolant, rail pressure and cylinder corrections compared with INPA or ISTA, one tool at a time | Same values, units and signs |
 | Reader processes (`n57-collect`) | One while reading. None after an interruption, or one minute after the menu appears. Opening the menu again starts it. |
 | Turn on Service mode, then look for `n57-collect` | Gone within a few seconds, and *Engine reading is stopped* appears |

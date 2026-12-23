@@ -138,13 +138,13 @@ int main(void) {
     FILE *hot = fopen("out/hot", "w"); assert(hot); fclose(hot);
     eventually(list_has("! Coolant 105"));      /* on the BMW menu, through refresh() */
     assert(refreshes > 0 && list_has("limit 92"));
-    choose_row(0); assert(full); eventually(showing() && pixel(810, 80, 0xc4281a));
+    choose_row(0); assert(full); eventually(showing() && pixel(154, 118, 0xff7a2f));
     press_key(CICFW_KEY_PUSH, 1); assert(!full && !list_has("Coolant"));
     unlink("out/hot"); for (int i = 0; i < 60; ++i) tick();
     hot = fopen("out/hot", "w"); assert(hot); fclose(hot);
-    choose_row(1); eventually(showing() && pixel(810, 80, 0xc4281a));   /* over Session peaks */
+    choose_row(1); eventually(showing() && pixel(154, 118, 0xff7a2f));   /* over Session peaks */
     unlink("out/hot");
-    eventually(!pixel(810, 80, 0xc4281a));      /* closes by itself, screen stays */
+    eventually(!pixel(154, 118, 0xff7a2f));      /* closes by itself, screen stays */
     assert(full);
     /* The dashboard says why it is empty, until the engine is identified. */
     press_key(CICFW_KEY_BACK, 1); choose_row(0); eventually(showing() && !pixel(640, 428, 0x07090d));

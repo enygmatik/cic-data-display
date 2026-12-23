@@ -63,6 +63,42 @@ static void start(int screen) {
     if (screen == UI_EDITOR) ui_key(&ui, UI_PUSH, 0, 0);
 }
 
+/* The warning replaces the screen: no dial behind it, the controller with OK, a red icon. */
+static void warning_shown(void) {
+    int red = 0;
+    assert(near(182, 305, 0x11131c) && near(900, 440, 0x11131c));
+    assert(near(218, 240, 0x3d4753) && near(154, 118, 0xff7a2f));
+    for (int y = 38; y < 110; ++y) for (int x = 244; x < 330; ++x) red += near(x, y, 0xff3b24);
+    assert(red > 100);
+}
+static void warning_stays_live(void) {
+    unsigned char *before = malloc(1280 * 480 * 4);
+    int text = 0;
+    assert(before);
+    memcpy(before, pixels, 1280 * 480 * 4);
+    coolant(103); assert(ui.popup == UI_ALERT); shot();
+    for (int y = 0; y < 480; ++y) {
+        assert(!memcmp(before + y * 1280 * 4, at(0, y), 240 * 4));        /* the controller does not move */
+        if (memcmp(before + (y * 1280 + 240) * 4, at(240, y), 1040 * 4)) { assert(y > 150 && y < 210); ++text; }
+    }
+    assert(text > 10);
+    free(before);
+}
+/* The longest texts stay on the screen, in both units. */
+static void warning_fits(void) {
+    for (int unit = 0; unit < 2; ++unit) for (int i = 0; i < SENSOR_COUNT; ++i) {
+        int most = signals[i].max * (signals[i].decimals == 2 ? 100 : signals[i].decimals ? 10 : 1);
+        start(UI_DASH);
+        ui.now.unit = (enum TemperatureUnit)unit;
+        ui.limits[i] = (struct Limit){0, most, 0, 1, 1};
+        ui.now.sensors[i] = (struct Reading){most, 1, 1};
+        ui.popup = UI_ALERT;
+        ui.alert_sensor = i;
+        shot();
+        for (int y = 0; y < 480; ++y) for (int x = 1250; x < 1280; ++x) assert(near(x, y, 0x11131c));
+    }
+}
+
 int main(void) {
     assert((pixels = malloc(1280 * 480 * 4 + 64)));
     start(UI_DASH); shot();
@@ -71,7 +107,10 @@ int main(void) {
     ui.now.sensors[BOOST_CENTIBAR].valid = 0; shot();
     assert(near(182, 305, 0x5c1a22));                   /* no reading, no lit dial */
     coolant(72); shot(); assert(near(250, 415, 0x2a74d8));
-    coolant(101); assert(ui.popup == UI_ALERT); shot(); assert(near(810, 80, 0xc4281a) && near(700, 168, 0xff7a2f));
+    coolant(101); assert(ui.popup == UI_ALERT); shot(); warning_shown();
+    warning_stays_live();
+    warning_fits();
+    start(UI_DASH); coolant(101);
     ui_key(&ui, UI_PUSH, 0, 0); shot(); assert(near(250, 415, 0xc4281a));
     start(UI_DASH); ui.page = 1; shot(); ui.page = 2; shot();
     start(UI_PEAKS); coolant(101); ui.popup = 0; ui.acknowledged[COOLANT_C] = 1; shot();
