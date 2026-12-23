@@ -1,0 +1,229 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CIC Data Display: native components</title>
+<style>
+body{margin:0 auto;padding:16px;max-width:1280px;background:#0b0e12;color:#d5d9de;font:15px/1.45 "Helvetica Neue",Arial,sans-serif}
+h1{font-size:22px;font-weight:500;color:#fff;margin:0 0 6px}
+h2{font-size:18px;font-weight:500;color:#fff;margin:28px 0 10px}
+h3{font-size:16px;font-weight:500;color:#fff;margin:10px 0 6px}
+h3 span{color:#9aa3ad}
+p{margin:6px 0;max-width:820px}
+a{color:#8fc0f0}
+code{font:13px ui-monospace,Menlo,monospace;color:#e6edf5}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+nav b{font-weight:500;min-width:76px;color:#9aa3ad}
+button{font:inherit;color:#fff;background:#20252b;border:1px solid #4a525b;border-radius:4px;padding:7px 12px;cursor:pointer}
+button:hover{background:#2d343c}button:focus-visible{outline:2px solid #ff7a2f}
+button[aria-pressed=true]{background:#3a4654;border-color:#9fb4c8}
+#count{margin:12px 0 0;color:#9aa3ad}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;margin-top:12px}
+article{background:#12161c;border:1px solid #2a313a;border-radius:6px;padding:12px;min-width:0}
+svg.shot{display:block;width:100%;background:#000;outline:1px solid #333}
+svg.shot text{font-family:"PT Sans","Noto Sans","Segoe UI",sans-serif}
+.tag{display:inline-block;font-size:13px;border-radius:3px;padding:1px 7px;margin:0 6px 4px 0;border:1px solid}
+.app{color:#8fdc9d;border-color:#3d7a49}.lab{color:#f0c674;border-color:#84682a}.firmware{color:#b4bcc5;border-color:#56606b}
+.here{color:#8fc0f0;border-color:#3f6689}
+.guess{color:#9aa3ad}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:8px 0 0}
+dt{color:#9aa3ad}dd{margin:0;min-width:0}
+#menu{margin-top:8px}#menu svg{max-width:480px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;margin-top:12px}
+th,td{text-align:left;padding:6px 16px 6px 0;border-bottom:1px solid #2a313a;vertical-align:top}
+th{font-weight:500;color:#9aa3ad}
+td .tag{margin-bottom:0}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="pane" x2="0" y2="1"><stop stop-color="#191e27"/><stop offset="1" stop-color="#3b4553"/></linearGradient>
+<linearGradient id="head" x2="0" y2="1"><stop stop-color="#35465c"/><stop offset="1" stop-color="#151c27"/></linearGradient>
+<linearGradient id="row"><stop stop-color="#5b6b7d" stop-opacity=".55"/><stop offset="1" stop-color="#5b6b7d" stop-opacity=".1"/></linearGradient>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#4b3f8f"/><stop offset=".7" stop-color="#e0718f"/><stop offset="1" stop-color="#f3b27a"/></linearGradient>
+</defs></svg>
+<h1>Native CIC components</h1>
+<p>The screens and controls that BMW's own CIC software is built from, as the CFW framework lists them. Each entry says what BMW uses the part for and whether an app can use it today. This page is a reference. The app itself uses only the entries marked <span class="tag here">Used by this app</span></p>
+<p>The previews are drawings made for this page, not pictures from a CIC. Each one says whether it was redrawn from the framework's one screenshot or is a sketch of the expected look.</p>
+<p id="source"></p>
+<nav><b>Support</b><button data-status="all">All</button><button data-status="app">Usable today</button><button data-status="lab">Emulator lab only</button><button data-status="firmware">Firmware only</button></nav>
+<nav><b>Kind</b><button data-kind="all">All</button><button data-kind="screen">Screens</button><button data-kind="control">Controls</button><button data-kind="menu">Menu entries</button></nav>
+<p id="count" aria-live="polite"></p>
+<div id="cards"></div>
+<section id="menusection"><h2>Menu entries</h2><div id="menu"></div></section>
+<script>
+/* The catalog is a copy of the framework's list at one commit. tests/native_components.js holds the list it must match. */
+const F='https://github.com/josemalm32/cic-plugin-framework/blob/61c1e81ffef6df8dca4a44d6f7ec6060e554eca1/';
+const PAGE='docs/develop/bmw-page.md',ENTRIES='docs/develop/menu-entries.md',GRAPHICS='docs/develop/graphics-input.md',SHOT='docs/images/native-player.png';
+const TEXT='Each text up to 95 characters.';
+const use=(how,calls,since,limits,doc=PAGE)=>({how,calls,since,limits,doc});
+const PAGE_USE='hmi_page: one shared BMW page whose parts are fixed. The app only changes their texts.';
+const C=[
+{type:'hmiState',variant:'base',kind:'screen',cls:'CHmiContainer',number:5001,status:'app',here:true,draw:'screen',from:'sketch',
+ purpose:'The normal BMW screen: a title and a column of parts in the application pane.',
+ use:use("The app's own menu (rows and select), or hmi_screen for a full-width list with a title.",['rows','select','hmi_screen'],'The menu: every CFW version. hmi_screen: CFW 0.9.1.','One list and one optional label above it. Up to 32 rows of 63 characters.')},
+{type:'popupHmiState',variant:'base',kind:'screen',cls:'CHmiContainer',number:5001,status:'app',here:true,draw:'popup',from:'sketch',
+ purpose:'A popup window over the screen beneath, for a question or a notice.',
+ use:use('hmi_popup: a Yes/No question over the app menu, the page or the list screen.',['hmi_popup'],'CFW 0.9.1','One text and one or two buttons. It opens only in answer to a press, and never over a full-screen drawing. '+TEXT)},
+{type:'terminalUI',variant:'base',kind:'screen',cls:'CHmiContainer',number:5023,status:'app',here:true,draw:'terminal',from:'sketch',
+ purpose:'A surface that fills the screen and is drawn by a program, not built from BMW parts.',
+ use:use('enter_fullscreen, then a renderer program draws every pixel.',['enter_fullscreen','leave_fullscreen'],'Every CFW version','The app draws everything itself, including text. BMW popups do not open over it.',GRAPHICS)},
+{type:'toolbarHmiState',variant:'base',kind:'screen',cls:'CHmiContainer',number:5020,status:'app',draw:'player',from:'shot',
+ purpose:'A screen with a column of tool icons at its left edge, as in BMW\'s music player.',
+ use:use(PAGE_USE,['hmi_page'],'CFW 0.8.5','Fixed order and number of parts: a label, a separator, a button, a radio option, a list and three tool icons. '+TEXT)},
+{type:'label',variant:'base',kind:'control',cls:'CHmiButton',number:2005,status:'app',here:true,draw:'label',from:'shot',
+ purpose:'A line of text that cannot be selected.',
+ use:use('The status line of the app menu (set_message), and the labels of hmi_page, hmi_screen and hmi_popup.',['set_message','hmi_page','hmi_screen','hmi_popup'],'The status line: every CFW version. The others: CFW 0.8.5 and 0.9.1.','One label per screen. '+TEXT)},
+{type:'label',variant:'Richtext',kind:'control',cls:'CHmiButton',number:2028,status:'firmware',draw:'labelRich',from:'sketch',guess:true,
+ purpose:'Text with formatting inside the line, such as bold or colored words.',note:'A rule in the firmware. No app screen has shown it.'},
+{type:'label',variant:'Html',kind:'control',cls:'CHmiButton',number:2031,status:'firmware',draw:'labelHtml',from:'sketch',guess:true,
+ purpose:'A block of text written as HTML, as BMW Online pages use.',note:'A rule in the firmware. No app screen has shown it.'},
+{type:'label',variant:'Info',kind:'control',cls:'CHmiButton',number:2019,status:'firmware',draw:'labelInfo',from:'sketch',guess:true,
+ purpose:'A line of explanatory text.',note:'A rule in the firmware. No app screen has shown it.'},
+{type:'image',variant:'base',kind:'control',cls:'CHmiButton',number:2027,status:'lab',draw:'image',from:'shot',
+ purpose:'A picture in the body of a screen, such as an album cover.',note:'Shown in the emulator with a 160 by 160 PNG cover. The framework does not offer it to apps, and its limits are unknown.'},
+{type:'separator',variant:'base',kind:'control',cls:'CHmiButton',number:2011,status:'app',draw:'separator',from:'sketch',
+ purpose:'A line that separates groups of parts.',
+ use:use(PAGE_USE+' The separator sits between its label and its button.',['hmi_page'],'CFW 0.8.5','One separator at a fixed place. The app cannot move or hide it.')},
+{type:'chart',variant:'base',kind:'control',cls:'CHmiList',number:3069,status:'firmware',draw:'chart',from:'sketch',
+ purpose:'A chart with two axes.',note:'A rule in the firmware. Its data and axes have not been tried.'},
+{type:'list',variant:'base',kind:'control',cls:'CHmiList',number:3047,status:'app',here:true,draw:'list',from:'shot',
+ purpose:'The plain BMW list: rows of text, one of them selected with the controller.',
+ use:use("The app's menu (rows and select). hmi_page and hmi_screen show the same rows.",['rows','select','hmi_page','hmi_screen'],'Every CFW version','Up to 32 rows of 63 characters, in one column.')},
+{type:'list',variant:'Richtext',kind:'control',cls:'CHmiList',number:3070,status:'firmware',draw:'listRich',from:'sketch',guess:true,
+ purpose:'A list whose rows hold formatted text.',note:'A rule in the firmware. No app screen has shown it.'},
+{type:'list',variant:'HeaderAndDetail',kind:'control',cls:'CHmiList',number:3068,status:'firmware',draw:'listDetail',from:'sketch',guess:true,
+ purpose:'A list of entries that each have a heading and detail lines, as in messages or contacts.',note:'A rule in the firmware. No app screen has shown it.'},
+{type:'list',variant:'Calendar',kind:'control',cls:'CHmiList',number:3068,status:'firmware',draw:'listCalendar',from:'sketch',guess:true,
+ purpose:'The list of appointments in BMW\'s calendar.',note:'A rule in the firmware. No app screen has shown it.'},
+{type:'button',variant:'base',kind:'control',cls:'CHmiButton',number:2005,status:'app',here:true,draw:'button',from:'sketch',
+ purpose:'A line of text that can be selected and pressed.',
+ use:use('The button of hmi_page, the three entries of the Options menu (hmi_options) and the Yes and No of hmi_popup.',['hmi_page','hmi_options','hmi_popup'],'CFW 0.8.5 and 0.9.1','One button on the page, three in Options, two in the popup. '+TEXT)},
+{type:'button',variant:'Info',kind:'control',cls:'CHmiButton',number:2019,status:'firmware',draw:'buttonInfo',from:'sketch',guess:true,
+ purpose:'A button that opens more information.',note:'A rule in the firmware. No app screen has shown it.'},
+{type:'button',variant:'Richtext',kind:'control',cls:'CHmiButton',number:2028,status:'firmware',draw:'buttonRich',from:'sketch',guess:true,
+ purpose:'A button whose text has formatting.',note:'A rule in the firmware. No app screen has shown it.'},
+{type:'button',variant:'spellWord',kind:'control',cls:'CHmiButton',number:2010,status:'firmware',draw:'spell',from:'sketch',guess:true,
+ purpose:'A word offered while a text is being entered, which completes the entry when pressed.',note:'A rule in the firmware. It is chosen by a button\'s action type.'},
+{type:'gauge',variant:'base',kind:'control',cls:'CHmiGauge',number:4033,status:'firmware',draw:'gauge',from:'sketch',guess:true,
+ purpose:'A setting changed by turning the controller, shown as a bar.',note:'A rule in the firmware. No app screen has shown it.'},
+{type:'gauge',variant:'Balance',kind:'control',cls:'CHmiGauge',number:4033,status:'firmware',draw:'gaugeBalance',from:'sketch',guess:true,
+ purpose:'A setting around a middle position, such as the sound balance.',note:'A rule in the firmware. No app screen has shown it.'},
+{type:'gauge',variant:'Progress',kind:'control',cls:'CHmiGauge',number:4034,status:'lab',draw:'gaugeProgress',from:'shot',
+ purpose:'A progress bar from 0 to 100, such as the position in a track.',note:'Shown in the emulator with a simulated track. Updating it over time has not been proven, and the framework does not offer it to apps.'},
+{type:'gauge',variant:'Time',kind:'control',cls:'CHmiGauge',number:4046,status:'firmware',draw:'gaugeTime',from:'sketch',guess:true,
+ purpose:'A time of day that is set by turning the controller.',note:'A rule in the firmware. No app screen has shown it.'},
+{type:'gauge',variant:'Date',kind:'control',cls:'CHmiGauge',number:4046,status:'firmware',draw:'gaugeDate',from:'sketch',
+ purpose:'A date that is set by turning the controller. BMW\'s own office app uses it.',note:'A rule in the firmware, used by BMW\'s office app. No CFW app screen has shown it.'},
+{type:'gauge',variant:'BigNumber',kind:'control',cls:'CHmiGauge',number:4046,status:'firmware',draw:'gaugeNumber',from:'sketch',guess:true,
+ purpose:'One number shown large.',note:'A rule in the firmware. No app screen has shown it.'},
+{type:'checkbox',variant:'base',kind:'control',cls:'CHmiButton',number:2008,status:'app',draw:'checkbox',from:'sketch',
+ purpose:'An option that is on or off.',
+ use:use('hmi_options: the Options menu of the list screen, opened with the OPTION key.',['hmi_options'],'CFW 0.9.1','One checkbox, and only in the Options menu. It does not change by itself: the app flips it and sends the menu again.')},
+{type:'radiobutton',variant:'base',kind:'control',cls:'CHmiButton',number:2009,status:'app',draw:'radio',from:'sketch',
+ purpose:'One choice out of several. BMW\'s office app uses it.',
+ use:use(PAGE_USE,['hmi_page'],'CFW 0.8.5','One radio option. It does not change by itself: the app sets it and sends the page again.')},
+{type:'input',variant:'base',kind:'control',cls:'CHmiContainer',number:5005,status:'firmware',draw:'input',from:'sketch',
+ purpose:'Text entry with the controller, with a result and suggestions.',note:'A rule in the firmware. Its models and events are not known yet.'},
+{type:'inputresultlist',variant:'base',kind:'control',cls:'CHmiContainer',number:5001,status:'firmware',draw:'inputResults',from:'sketch',guess:true,
+ purpose:'The list of matches shown while a text is being entered.',note:'A helper rule of the text entry. It has not been used by itself.'},
+{type:'toolbarButton',variant:'base',kind:'control',cls:'CHmiButton',number:2018,status:'app',draw:'toolButton',from:'shot',
+ purpose:'An icon in the tool column of a toolbar screen, with a help text.',
+ use:use(PAGE_USE+' Its three tool icons are these buttons.',['hmi_page'],'CFW 0.8.5','Three icons, which the app cannot choose. It sets only their help texts.')},
+{type:'toolbarGauge',variant:'base',kind:'control',cls:'CHmiGauge',number:4043,status:'firmware',draw:'toolGauge',from:'sketch',
+ purpose:'An indicator in the tool column.',note:'A name found in the firmware. It is not known which screens accept it.'},
+{type:'toolbarGauge',variant:'slidableContent',kind:'control',cls:'CHmiGauge',number:4044,status:'firmware',draw:'toolGaugeSlide',from:'sketch',guess:true,
+ purpose:'An indicator in the tool column that slides out when selected.',note:'A name found in the firmware. It is not known which screens accept it.'},
+{type:'locationInput',variant:'base',kind:'control',cls:'CHmiContainer',number:5001,status:'firmware',draw:'location',from:'sketch',
+ purpose:'Entry of a place, as in navigation.',note:'A rule in the firmware. Its models and events are not known yet.'},
+...[['Default',21006,56980,56965],['Settings',21006,56980,56965],['ServiceMenu',21530,56980,56965],['DebugApplication',21519,56980,56965],
+ ['Multimedia',27003,56974,56951],['Navigation',16004,56976,56957],['Radio',15004,56977,56960],['Phone',19005,57341,57324],
+ ['OnlineServices',24011,57337,57322],['TerminalUI',24014,57337,57322],['VehicleInformation',23004,57326,57318],['Addressbook',18011,57325,57317]]
+ .map(([variant,number,active,inactive])=>{const hidden=['Default','ServiceMenu','DebugApplication','TerminalUI'].includes(variant);
+  return{type:'pluginApp',variant,kind:'menu',number,active,inactive,status:hidden?'firmware':'app',here:variant==='VehicleInformation',
+   purpose:variant==='Default'?'The entry rule used when an app names no menu.':`An entry in BMW's ${variant} menu.`,
+   ...(hidden?{}:{use:use(`menu=${variant} in plugin.ini`,[],'CFW 0.8.6','One entry per app, up to sixteen apps. The title holds 31 characters.',ENTRIES)})}})];
+const STATUS={app:'Usable today',lab:'Emulator lab only',firmware:'Firmware only'};
+const name=r=>r.variant==='base'?r.type:`${r.type} ${r.variant}`;
+
+/* Drawing. Every preview is 480 by 204. The part an entry is about is bright, and what surrounds it is dimmed. */
+const O='#ff7a2f',GREY='#aeb9c6';
+const t=(x,y,s,size=16,fill='#fff',more='')=>`<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" ${more}>${s}</text>`;
+const dim=s=>`<g opacity=".3">${s}</g>`;
+const focus=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="url(#row)"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="none" stroke="${O}" stroke-width="2.5"/>`;
+const rule=(x,y,w,c='#8b99aa',o=.4)=>`<rect x="${x}" y="${y}" width="${w}" height="1.5" fill="${c}" opacity="${o}"/>`;
+const rows=(list,active,y0,x=16,w=448)=>list.map((s,i)=>{const y=y0+i*28;return(i===active?focus(x,y+1,w,25):'')+rule(x,y+27,w)+t(x+12,y+19,s)}).join('');
+const field=(x,y,w,s)=>`<rect x="${x}" y="${y}" width="${w}" height="28" fill="#0d1219" stroke="#5c6c7e" stroke-width="1.5"/>`+t(x+10,y+20,s);
+const box=(x,y,on)=>`<rect x="${x}" y="${y}" width="16" height="16" fill="#10151c" stroke="#fff" stroke-width="2"/>`+(on?`<path d="M${x+3} ${y+8}l4 5 8-13" fill="none" stroke="#fff" stroke-width="3"/>`:'');
+const dot=(x,y,on)=>`<circle cx="${x+8}" cy="${y+8}" r="8" fill="#10151c" stroke="#fff" stroke-width="2"/>`+(on?`<circle cx="${x+8}" cy="${y+8}" r="4" fill="#fff"/>`:'');
+const GLYPH=[(x,y)=>`M${x-8} ${y-8}v16h3v-16zM${x+8} ${y-8}v16l-11-8z`,(x,y)=>`M${x-6} ${y-8}h4v16h-4zM${x+2} ${y-8}h4v16h-4z`,(x,y)=>`M${x+5} ${y-8}v16h3v-16zM${x-8} ${y-8}v16l11-8z`];
+const tool=(i,inner,active)=>{const y=40+i*36;return`<rect x="14" y="${y}" width="40" height="32" fill="#11161d" stroke="${active?O:'#3c4855'}" stroke-width="${active?2.5:1.5}"/>${inner(34,y+16)}`};
+const tools=(active=1)=>GLYPH.map((g,i)=>tool(i,(x,y)=>`<path d="${g(x,y)}" fill="#fff"/>`,i===active)).join('')+'<rect x="62" y="32" width="1.5" height="150" fill="#56626f"/>';
+const cover='<rect x="78" y="44" width="92" height="92" fill="url(#sky)"/><circle cx="130" cy="92" r="15" fill="#ffd27a"/><path d="M78 136V104l26-14 22 18 44-16v44z" fill="#1c2c55"/>';
+const bar=(x,y,w,part,c='#b9a07a')=>`<rect x="${x}" y="${y}" width="${w}" height="10" fill="#0d1219" stroke="#56626f"/><rect x="${x+2}" y="${y+2}" width="${(w-4)*part}" height="6" fill="${c}"/>`;
+/* The music player of the framework's screenshot. One of its parts can be picked out. */
+function player(only){const part={tools:tools(),image:cover,labels:t(196,60,'Horizonte',17)+t(196,86,'Vega Norte',17)+t(196,112,'Costa azul',17),gauge:bar(196,126,220,.32),button:t(78,166,'Play',17)};
+ return{title:'Player',body:Object.keys(part).map(k=>!only||k===only?part[k]:dim(part[k])).join('')}}
+const LIBRARY=['Albums','Artists','Playlists','Search'];
+const under=(title,bright,y=72)=>({title,body:dim(rows(LIBRARY.slice(0,1),-1,38)+rows(LIBRARY.slice(2),-1,y+34))+bright});
+const D={
+screen:()=>({title:'Library',body:t(28,54,'12 albums',14,GREY)+rows(LIBRARY,1,62)}),
+popup:()=>({title:'Library',body:dim(rows(LIBRARY,0,38))+'<rect x="90" y="42" width="300" height="130" rx="3" fill="#1a212b" stroke="#8b99aa" stroke-width="1.5"/>'+t(106,66,'Delete all',16,'#e6f0fa')+rule(106,76,268)+t(106,102,'Remove all 12 albums?',15)+focus(106,124,268,22)+t(118,141,'No',15)+t(118,164,'Yes',15)}),
+terminal:()=>({bare:true,body:'<rect width="480" height="184" fill="#05080d"/>'+[120,240,360].map((x,i)=>`<circle cx="${x}" cy="88" r="44" fill="none" stroke="#2c3a4a" stroke-width="7"/><path d="M${x-44} 88a44 44 0 0 1 ${[62,76,30][i]} -${[31,22,41][i]}" fill="none" stroke="#8fc0f0" stroke-width="7"/>${t(x,96,['92','0.84','2450'][i],20,'#fff','text-anchor="middle"')}`).join('')+t(240,168,'Drawn by the app, pixel by pixel',13,GREY,'text-anchor="middle"')}),
+player:()=>player(),
+label:()=>player('labels'),
+image:()=>player('image'),
+gaugeProgress:()=>player('gauge'),
+toolButton:()=>{const p=player('tools');return{title:p.title,body:p.body+'<rect x="60" y="80" width="64" height="24" rx="2" fill="#0d1219" stroke="#8b99aa"/>'+t(92,97,'Pause',14,'#fff','text-anchor="middle"')}},
+labelRich:()=>under('Player',`<text x="28" y="90" font-size="17" fill="#fff"><tspan font-weight="700">Vega Norte</tspan> <tspan fill="#ffb37a">live</tspan> <tspan font-style="italic" fill="${GREY}">remastered</tspan></text>`),
+labelHtml:()=>({title:'Online',body:t(28,58,'Traffic news',17,'#fff','font-weight="700"')+t(28,84,'Roadworks on the ring road until Friday.',14)+t(28,106,'Expect delays of about ten minutes.',14)+t(28,134,'More details',14,'#8fc0f0','text-decoration="underline"')}),
+labelInfo:()=>under('Settings',`<circle cx="36" cy="84" r="9" fill="none" stroke="${GREY}" stroke-width="1.5"/>`+t(36,89,'i',13,GREY,'text-anchor="middle" font-weight="700"')+t(54,89,'Changes apply after a restart.',15,GREY)),
+separator:()=>({title:'Player',body:dim(t(28,60,'Horizonte')+rows(['Play','Repeat'],-1,82))+rule(16,74,448,'#dbe7f2',1)}),
+chart:()=>({title:'Consumption',body:'<path d="M60 44V158H452" fill="none" stroke="#c4d6e6" stroke-width="1.5"/>'+[72,100,129].map(y=>rule(60,y,392,'#8b99aa',.25)).join('')+'<polyline points="60,140 109,126 158,132 207,96 256,104 305,70 354,84 403,58 452,64" fill="none" stroke="#8fc0f0" stroke-width="2.5"/>'+t(52,49,'20',11,GREY,'text-anchor="end"')+t(52,162,'0',11,GREY,'text-anchor="end"')+t(60,174,'0',11,GREY)+t(452,174,'60',11,GREY,'text-anchor="end"')}),
+list:()=>({title:'CD/Multimedia',body:rows(['CD','AUX front','Player','Cover','Studio'],2,38)+'<path d="M434 108l5 7 9-15" fill="none" stroke="#fff" stroke-width="2.5"/>'}),
+listRich:()=>({title:'Library',body:['Horizonte','Vega Norte','Costa azul','Meseta'].map((s,i)=>{const y=38+i*28;return(i===1?focus(16,y+1,448,25):'')+rule(16,y+27,448)+`<text x="28" y="${y+19}" font-size="16" fill="#fff"><tspan font-weight="700">${s}</tspan> <tspan fill="${GREY}" font-size="13">${['4:12','3:40','5:02','2:58'][i]} · 2019</tspan></text>`}).join('')}),
+listDetail:()=>({title:'Messages',body:[['Service partner','Your appointment is confirmed.'],['BMW Assist','Next inspection in 2 000 km.']].map(([h,d],i)=>{const y=38+i*56;return(i?'':focus(16,y+1,448,53))+rule(16,y+55,448)+t(28,y+21,h,16,'#fff','font-weight="700"')+t(28,y+44,d,14,GREY)}).join('')}),
+listCalendar:()=>({title:'Calendar',body:t(28,56,'Wednesday 23 December',14,GREY)+rule(16,64,448)+[['09:00','Service appointment'],['13:30','Lunch'],['17:00','Airport']].map(([h,s],i)=>{const y=66+i*28;return(i===1?focus(16,y+1,448,25):'')+rule(16,y+27,448)+t(28,y+19,h,16,GREY)+t(96,y+19,s)}).join('')}),
+button:()=>under('Player',focus(16,73,448,25)+t(28,91,'Play')),
+buttonInfo:()=>under('Settings',focus(16,73,448,25)+`<circle cx="38" cy="86" r="9" fill="none" stroke="#fff" stroke-width="1.5"/>`+t(38,91,'i',13,'#fff','text-anchor="middle" font-weight="700"')+t(58,91,'About this function')),
+buttonRich:()=>under('Player',focus(16,73,448,25)+`<text x="28" y="91" font-size="16" fill="#fff"><tspan font-weight="700">Play</tspan> <tspan fill="${GREY}">Vega Norte</tspan></text>`),
+spell:()=>({title:'Search',body:dim(field(16,40,448,'VEG_')+t(240,172,'A B C D E F G H I J K L M',15,'#fff','text-anchor="middle"'))+focus(16,82,448,25)+t(28,100,'VEGA NORTE')+dim(rows(['VEGAS'],-1,109))}),
+gauge:()=>({title:'Sound',body:dim(rows(['Treble'],-1,38))+focus(16,67,448,25)+t(28,85,'Bass')+bar(200,75,220,.6,'#dbe7f2')+t(440,85,'+2',14,'#fff','text-anchor="middle"')+dim(rows(['Volume settings'],-1,94))}),
+gaugeBalance:()=>({title:'Sound',body:dim(rows(['Bass'],-1,38))+focus(16,67,448,25)+t(28,85,'Balance')+'<rect x="200" y="75" width="220" height="10" fill="#0d1219" stroke="#56626f"/><rect x="309" y="72" width="2" height="16" fill="#8b99aa"/><rect x="330" y="73" width="8" height="14" fill="#dbe7f2"/>'+t(190,85,'L',13,GREY,'text-anchor="end"')+t(430,85,'R',13,GREY)+dim(rows(['Fader'],-1,94))}),
+gaugeTime:()=>({title:'Time',body:focus(168,72,62,54)+t(199,114,'12',44,'#fff','text-anchor="middle"')+t(240,110,':',44,'#fff','text-anchor="middle"')+t(281,114,'45',44,'#fff','text-anchor="middle"')+t(240,158,'Turn to change, push to confirm',13,GREY,'text-anchor="middle"')}),
+gaugeDate:()=>({title:'Date',body:focus(110,72,62,54)+t(141,114,'23',44,'#fff','text-anchor="middle"')+t(182,114,'.',44,'#fff','text-anchor="middle"')+t(222,114,'12',44,'#fff','text-anchor="middle"')+t(262,114,'.',44,'#fff','text-anchor="middle"')+t(328,114,'2026',44,'#fff','text-anchor="middle"')+t(240,158,'Turn to change, push to confirm',13,GREY,'text-anchor="middle"')}),
+gaugeNumber:()=>({title:'Outside temperature',body:t(250,128,'21.5',72,'#fff','text-anchor="middle"')+t(336,128,'°C',24,GREY)}),
+checkbox:()=>({title:'Options',body:dim(rows(['Sort','Delete all'],-1,38))+focus(16,95,448,25)+box(28,100,true)+t(56,113,'Show details')}),
+radio:()=>({title:'Player',body:dim(t(28,58,'Horizonte')+rule(16,70,448)+t(28,94,'Play'))+focus(16,105,448,25)+dot(28,110,true)+t(56,123,'Repeat')}),
+input:()=>({title:'Search',body:field(16,40,448,'VEG_')+t(240,104,'A B C D E F G H I J K L M',17,'#fff','text-anchor="middle"')+t(240,134,'N O P Q R S T U V W X Y Z',17,'#fff','text-anchor="middle"')+focus(156,86,22,24)+t(240,166,'OK',15,GREY,'text-anchor="middle"')}),
+inputResults:()=>({title:'Search',body:dim(field(16,40,448,'VEG_'))+rows(['VEGA NORTE','VEGAS','VEGETAL'],0,76)}),
+toolGauge:()=>({title:'Player',body:dim(tool(0,(x,y)=>`<path d="${GLYPH[0](x,y)}" fill="#fff"/>`)+tool(2,(x,y)=>`<path d="${GLYPH[2](x,y)}" fill="#fff"/>`)+'<rect x="62" y="32" width="1.5" height="150" fill="#56626f"/>'+t(78,60,'Horizonte',17))+tool(1,(x,y)=>`<rect x="${x-13}" y="${y-4}" width="26" height="8" fill="#0d1219" stroke="#8b99aa"/><rect x="${x-12}" y="${y-3}" width="15" height="6" fill="#dbe7f2"/>`,true)}),
+toolGaugeSlide:()=>({title:'Player',body:dim(tool(0,(x,y)=>`<path d="${GLYPH[0](x,y)}" fill="#fff"/>`)+tool(2,(x,y)=>`<path d="${GLYPH[2](x,y)}" fill="#fff"/>`)+'<rect x="62" y="32" width="1.5" height="150" fill="#56626f"/>')+`<rect x="14" y="76" width="250" height="32" fill="#11161d" stroke="${O}" stroke-width="2.5"/><path d="M28 92l8-6v12zM250 92l-8-6v12z" fill="#fff"/>`+bar(48,87,182,.55,'#dbe7f2')}),
+location:()=>({title:'Enter address',body:[['Country','Spain'],['Town','Madrid'],['Street','']].map(([k,v],i)=>{const y=38+i*28;return(i===2?focus(16,y+1,448,25):'')+rule(16,y+27,448)+t(28,y+19,k,16,GREY)+t(150,y+19,v)}).join('')}),
+menu:()=>({title:'Vehicle information',body:rows(['Onboard info','Vehicle status','CIC Data Display','Settings'],2,38)}),
+};
+function shot(draw,from,what){const d=D[draw](),mark=from==='shot'?"Redrawn from the framework's screenshot":'Sketch, not drawn from a picture';
+ return`<svg class="shot" viewBox="0 0 480 204" role="img" aria-label="Preview of ${what}. ${mark}."><rect width="480" height="184" fill="url(#pane)"/>`+
+  (d.bare?'':'<rect width="480" height="30" fill="url(#head)"/><rect y="30" width="480" height="1.5" fill="#62748a"/>'+t(16,21,d.title,15,'#e6f0fa'))+d.body+
+  '<rect y="184" width="480" height="20" fill="#06080b"/>'+t(472,198,mark,11,from==='shot'?'#9fd0a8':'#e7c27a','text-anchor="end"')+'</svg>'}
+
+const tags=r=>`<span class="tag ${r.status}">${STATUS[r.status]}</span>`+(r.here?'<span class="tag here">Used by this app</span>':'');
+const link=(file,text)=>`<a href="${F+file}">${text}</a>`;
+const row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
+function card(r){const u=r.use;
+ return`<article data-entry="${r.type}/${r.variant}">${shot(r.draw,r.from,name(r))}<h3>${r.type}${r.variant==='base'?'':` <span>${r.variant}</span>`}</h3>${tags(r)}
+ <p>${r.purpose}${r.guess?' <span class="guess">The framework does not say this. It is inferred from the name.</span>':''}</p>
+ <dl>${row('BMW class',`<code>${r.cls}</code>`)}${row('Layout number',r.number)}${u?row('How',u.how)+row('Since',u.since)+row('Limits',u.limits)+row('More',link(u.doc,'Framework document')):row('Status',r.note)}${r.from==='shot'?row('Seen in',link(SHOT,"The framework's screenshot")):''}</dl></article>`}
+function menuTable(list){
+ return`<p>An app picks the BMW menu it appears under with <code>menu=</code> in its <code>plugin.ini</code>, from CFW 0.8.6. The entry shows the icon BMW uses for that menu. The icons are firmware pictures and are not copied here: the numbers below find them with the framework's ${link('docs/research/cic-resources.md','icon gallery tool')}. See also the ${link(ENTRIES,'framework document')}.</p>
+ ${shot('menu','sketch','an app entry in a BMW menu')}
+ <div class="scroll"><table><tr><th>Type</th><th>Purpose</th><th>BMW list</th><th>Icon, active and inactive</th><th>Support</th></tr>${list.map(r=>
+ `<tr data-entry="${r.type}/${r.variant}"><td><code>${r.variant}</code></td><td>${r.purpose}</td><td>${r.number}</td><td>${r.active} / ${r.inactive}</td><td>${tags(r)}</td></tr>`).join('')}</table></div>`}
+
+let status='all',kind='all';
+function render(){const list=C.filter(r=>(status==='all'||r.status===status)&&(kind==='all'||r.kind===kind)),menu=list.filter(r=>r.kind==='menu');
+ el('cards').innerHTML=list.filter(r=>r.kind!=='menu').map(card).join('');
+ el('menu').innerHTML=menu.length?menuTable(menu):'';el('menusection').hidden=!menu.length;
+ el('count').textContent=`${list.length} of ${C.length}`;
+ document.querySelectorAll?.('[data-status],[data-kind]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.status??b.dataset.kind)===(b.dataset.status?status:kind)))}
+const el=id=>document.getElementById(id);
+el('source').innerHTML=`Source: the framework's ${link('docs/research/cic-components.md','list of native components')} at commit <code>61c1e81</code>, CFW 0.9.5. This repository ships CFW 0.9.2, which has every call named here. The page is a copy of that list and does not follow later changes.`;
+document.onclick=e=>{let b;if(b=e.target.closest('[data-status]'))status=b.dataset.status;else if(b=e.target.closest('[data-kind]'))kind=b.dataset.kind;else return;render()};
+render();
+</script></html>

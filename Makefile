@@ -53,8 +53,10 @@ preview: out/frame out/screens
 	$(PYTHON) $(DEV)/preview.py
 
 # The browser demo must behave like the app and use its texts. Needs Node.js.
+# The native components page must list every component of the framework.
 demo:
 	node tests/ui_demo.js
+	node tests/native_components.js
 
 identify:
 	$(PYTHON) $(DEV)/engines.py $(ECU_ARGS)
