@@ -131,8 +131,24 @@ static int moved(int left, int top, int right, int bottom) {
 }
 
 static int ink(int x, int y) { return colored(x + 4, y + 4, x + 312, y + 72, 0xdbe7ff); }
-static int value_beside_icon(int x, int y) {
-    return colored(x + 14, y + 4, x + 82, y + 72, 0xdbe7ff) > 100 && colored(x + 100, y + 20, x + 130, y + 60, 0xdbe7ff) > 100;
+static void ends(int x, int y, int *first, int *last) {
+    *first = *last = -1;
+    for (int i = x; i < x + 316; ++i) {
+        if (!colored(i, y + 4, i + 1, y + 72, 0xdbe7ff)) continue;
+        if (*first < 0) *first = i;
+        *last = i;
+    }
+}
+/* The readings of a column start on one line, and the widest of them is centered. */
+static int column_aligned(int x, const int *tops, int n) {
+    int widest = 0, start = 0, first, last;
+    for (int i = 0; i < n; ++i) {
+        ends(x, tops[i], &first, &last);
+        if (first <= x || abs(first - x - (start ? start : first - x)) > 12) return 0;
+        if (!start) start = first - x;
+        if (last - first > widest) widest = last - first;
+    }
+    return widest > 100 && abs(2 * start + widest - 315) <= 24;
 }
 
 static int line_right_at(int y) { return near(780, y, 0x6877a1); }
@@ -166,7 +182,8 @@ static void dials(void) {
 static void places(void) {
     static const int seven[][2] = {{162, 6}, {162, 398}, {802, 6}, {802, 137}, {802, 267}, {802, 398}};
     start(UI_DASH); shot();
-    for (int i = 0; i < 6; ++i) assert(ink(seven[i][0], seven[i][1]) > 300 && value_beside_icon(seven[i][0], seven[i][1]));
+    for (int i = 0; i < 6; ++i) assert(ink(seven[i][0], seven[i][1]) > 300);
+    assert(column_aligned(162, (const int[]){6, 398}, 2) && column_aligned(802, (const int[]){6, 137, 267, 398}, 4));
     assert(line_right_at(109) && line_right_at(240) && line_right_at(371) && !line_right_at(142));
     assert(!colored(1120, 0, 1280, 480, 0xdbe7ff));
     no_frame_above_the_hint();
@@ -182,8 +199,9 @@ static void places(void) {
     assert(row_line_at(139) && row_line_at(277) && row_line_at(416) && !row_line_at(120) && !row_line_at(160));
     for (int i = 0; i < 6; ++i) {
         int x = i % 2 ? 802 : 162, y = 31 + i / 2 * 139;
-        assert(ink(x, y) > 300 && value_beside_icon(x, y));
+        assert(ink(x, y) > 300);
     }
+    assert(column_aligned(162, (const int[]){31, 170, 309}, 3) && column_aligned(802, (const int[]){31, 170, 309}, 3));
     assert(!colored(160, 420, 1280, 480, 0xdbe7ff));
     assert(!colored(480, 0, 800, 416, 0xdbe7ff));
     no_frame_above_the_hint();
@@ -227,7 +245,7 @@ int main(void) {
     start(UI_DASH); coolant(101);
     ui_key(&ui, UI_PUSH, 0, 0); shot(); assert(near(250, 415, 0xc4281a));
     assert(near(166, 402, 0xc4281a) && near(474, 470, 0xc4281a) && !near(156, 436, 0xc4281a) && !near(484, 436, 0xc4281a) && !near(320, 394, 0xc4281a));
-    assert(colored(176, 402, 244, 470, 0xffffff) > 100 && !colored(176, 402, 244, 470, 0xdfe9ff));
+    assert(colored(166, 402, 474, 470, 0xffffff) > 100 && !colored(166, 402, 474, 470, 0xdfe9ff));
     start(UI_DASH); ui.page = 1; shot(); ui.page = 2; shot();
     start(UI_PEAKS); coolant(101); ui.popup = 0; ui.acknowledged[COOLANT_C] = 1; shot();
     for (int x = 220; x < 480; ++x) assert(!near(x, 398, 0xc4281a));

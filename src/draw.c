@@ -12,10 +12,19 @@ static void divider(float x, float y) {
 
 static int under_panel(const struct Ui *ui, float left) { return ui->popup && left >= 450; }
 
-static void cell(const struct Ui *ui, int i, float left, float middle, int peak) {
+/* The readings of a column start on one vertical line, so the eye goes straight down the icons.
+ * The widest reading is centered in the column and the others start where it starts. */
+static void column(const struct Ui *ui, const int *sensors, const float *middles, int n, float left, int peak) {
     const struct DashboardFrame *f = peak ? &ui->peaks : &ui->now;
+    float widest = 0;
     if (under_panel(ui, left)) return;
-    indicator(i, f->sensors[i], f->unit, peak ? 0 : ui_level(ui, i), left, middle);
+    for (int i = 0; i < n; ++i) {
+        float w = indicator_width(sensors[i], f->sensors[sensors[i]], f->unit);
+        if (w > widest) widest = w;
+    }
+    float inset = widest < INDICATOR_WIDTH ? floorf((INDICATOR_WIDTH - widest) / 2 + .5f) : 0;
+    for (int i = 0; i < n; ++i)
+        indicator(sensors[i], f->sensors[sensors[i]], f->unit, peak ? 0 : ui_level(ui, sensors[i]), left, middles[i], inset);
 }
 
 static void helper(const struct Ui *ui, int peak) {
@@ -60,10 +69,15 @@ static void grid(const struct Ui *ui, int peak) {
         divider(8, (float)(int)((float)i * h + .5f));
         divider(648, (float)(int)((float)i * h + .5f));
     }
-    for (int i = 0; i < n; ++i) {
-        float x = i == n - 1 && !(i % 2) ? (WIDTH - INDICATOR_WIDTH) / 2 : i % 2 ? RIGHT_COLUMN : LEFT_COLUMN;
-        cell(ui, list[i], x, ((float)(i / 2) + .5f) * h, peak);
+    int sensors[2][MAX_PLACES], count[2] = {0, 0}, alone = n % 2;
+    float middles[2][MAX_PLACES];
+    for (int i = 0; i < n - alone; ++i) {
+        sensors[i % 2][count[i % 2]] = list[i];
+        middles[i % 2][count[i % 2]++] = ((float)(i / 2) + .5f) * h;
     }
+    column(ui, sensors[0], middles[0], count[0], LEFT_COLUMN, peak);
+    column(ui, sensors[1], middles[1], count[1], RIGHT_COLUMN, peak);
+    if (alone) column(ui, &list[n - 1], &(float){((float)(n / 2) + .5f) * h}, 1, (WIDTH - INDICATOR_WIDTH) / 2, peak);
 }
 
 static void dashboard(const struct Ui *ui, int peak) {
@@ -89,13 +103,14 @@ static void dashboard(const struct Ui *ui, int peak) {
         ui_places(ui, 0, shows);
         divider(8, 86);
         divider(8, 392);
+        float right[4];
         sensor_dial(ui, shows[0], 320, 57 + 127 * DIAL_ZOOM, 1);
-        cell(ui, shows[1], LEFT_COLUMN, 44, 0);
-        cell(ui, shows[2], LEFT_COLUMN, 436, 0);
+        column(ui, &shows[1], (const float[]){44, 436}, 2, LEFT_COLUMN, 0);
         for (int i = 0; i < 4; ++i) {
             if (i) divider(648, (float)(int)(44.5f + ((float)i - .5f) * step));
-            cell(ui, shows[3 + i], RIGHT_COLUMN, (float)(int)(44.5f + (float)i * step), 0);
+            right[i] = (float)(int)(44.5f + (float)i * step);
         }
+        column(ui, &shows[3], right, 4, RIGHT_COLUMN, 0);
     }
     helper(ui, peak);
     if (!peak) link_box(ui);

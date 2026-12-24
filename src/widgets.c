@@ -77,19 +77,29 @@ void dial(const struct Dial *d) {
     text(DASH_FONT, d->x, top + 42 * s, row, 44 * s, 1, d->level ? WHITE : TEXT);
 }
 
-void indicator(int sensor, struct Reading r, enum TemperatureUnit unit, int level, float left, float middle) {
-    char row[CICFW_ROW_MAX], *space;
-    const char *suffix = "";
-    unsigned ink = level ? WHITE : TEXT;
+static const char *value_and_unit(char *row, int sensor, struct Reading r, enum TemperatureUnit unit) {
+    char *space;
     append_reading(row, 0, sensor, r, unit);
-    if ((space = strchr(row, ' '))) {
-        *space = 0;
-        suffix = space + 1;
-    }
+    if (!(space = strchr(row, ' '))) return "";
+    *space = 0;
+    return space + 1;
+}
+
+float indicator_width(int sensor, struct Reading r, enum TemperatureUnit unit) {
+    char row[CICFW_ROW_MAX];
+    const char *suffix = value_and_unit(row, sensor, r, unit);
+    return INDICATOR_ICON + text_width(DASH_FONT, row, 42) + (*suffix ? INDICATOR_UNIT_GAP + text_width(DASH_FONT, suffix, 24) : 0);
+}
+
+void indicator(int sensor, struct Reading r, enum TemperatureUnit unit, int level, float left, float middle, float inset) {
+    char row[CICFW_ROW_MAX];
+    const char *suffix = value_and_unit(row, sensor, r, unit);
+    unsigned ink = level ? WHITE : TEXT;
+    float x = left + inset;
     if (level) rect(left, middle - INDICATOR_HALF, INDICATOR_WIDTH, 2 * INDICATOR_HALF, limit_color(level));
-    icon(sensor, left + 14, middle - 30, 1.25f, level ? WHITE : 0xdfe9ff);
-    text(DASH_FONT, left + 94, middle + 15, row, 42, 0, ink);
-    text(DASH_FONT, left + 104 + text_width(DASH_FONT, row, 42), middle + 15, suffix, 24, 0, ink);
+    icon(sensor, x, middle - 30, 1.25f, level ? WHITE : 0xdfe9ff);
+    text(DASH_FONT, x + INDICATOR_ICON, middle + 15, row, 42, 0, ink);
+    text(DASH_FONT, x + INDICATOR_ICON + text_width(DASH_FONT, row, 42) + INDICATOR_UNIT_GAP, middle + 15, suffix, 24, 0, ink);
 }
 
 void knob(float x, float y, float rim, float face) {

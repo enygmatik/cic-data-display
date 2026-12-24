@@ -165,37 +165,57 @@ static int right_end(int x, int y, int w, int h) {
     for (int i = x + w - 1; i >= x; --i) if (inked(i, y, 1, h, 1)) return i;
     return -1;
 }
+static int left_end(int x, int y, int w, int h) {
+    for (int i = x; i < x + w; ++i) if (inked(i, y, 1, h, 1)) return i;
+    return -1;
+}
+static float inset;
 static void show(int sensor, int value, int valid, int level, float left, float middle) {
     clear();
-    indicator(sensor, (struct Reading){value, valid, 0}, CELSIUS, level, left, middle);
+    struct Reading r = {value, valid, 0};
+    inset = floorf((INDICATOR_WIDTH - indicator_width(sensor, r, CELSIUS)) / 2 + .5f);
+    indicator(sensor, r, CELSIUS, level, left, middle, inset);
+}
+static int span(void) { return right_end(200, 62, 316, 76) - left_end(200, 62, 316, 76); }
+static int centered(void) {
+    int before = left_end(200, 62, 316, 76) - 200, after = 515 - right_end(200, 62, 316, 76);
+    return before > 14 && abs(before - after) <= 8;
 }
 
 static void indicators(void) {
     show(COOLANT_C, 92, 1, 0, 200, 100);
-    assert(inked(200, 62, 94, 76, 1) > 300 && inked(294, 62, 222, 76, 1) > 300);
-    assert(!inked(200, 62, INDICATOR_WIDTH, 2 * INDICATOR_HALF, 0));
+    assert(centered() && !inked(200, 62, INDICATOR_WIDTH, 2 * INDICATOR_HALF, 0));
     assert(!colored(210, 66, 2, RED) && !colored(210, 66, 2, BLUE));
-    int with_unit = right_end(294, 62, 222, 76);
+    int with_unit = span();
+    int at = 200 + (int)inset;
+    assert(inked(at, 62, INDICATOR_ICON, 76, 1) > 300 && inked(at + INDICATOR_ICON, 62, 516 - at - INDICATOR_ICON, 76, 1) > 300);
     show(COOLANT_C, 104, 1, 0, 200, 100);
-    assert(right_end(294, 62, 222, 76) > with_unit);
+    assert(span() > with_unit && centered());
+    at = 200 + (int)inset + INDICATOR_ICON;
     keep();
-    text(DASH_FONT, 294, 115, "104", 42, 0, TEXT);
-    assert(agrees(294 + 40, 100, 40, 24));
+    text(DASH_FONT, (float)at, 115, "104", 42, 0, TEXT);
+    assert(agrees(at + 40, 100, 40, 24));
     show(COOLANT_C, 104, 1, 0, 200, 100);
     keep();
-    text(DASH_FONT, 294, 115, "888", 42, 0, TEXT);
-    assert(!agrees(294 + 40, 100, 40, 24));
+    text(DASH_FONT, (float)at, 115, "888", 42, 0, TEXT);
+    assert(!agrees(at + 40, 100, 40, 24));
     show(COOLANT_C, 92, 0, 0, 200, 100);
-    int dashes = right_end(294, 62, 222, 76);
-    assert(dashes > 294 && dashes < with_unit && inked(200, 62, 94, 76, 1) > 300);
+    int dashes = span();
+    assert(dashes > INDICATOR_ICON && dashes < with_unit && centered());
     show(COOLANT_C, 92, 1, 1, 200, 100);
     assert(near(203, 65, RED) && near(512, 135, RED) && !inked(200, 62, INDICATOR_WIDTH, 2 * INDICATOR_HALF, 0));
     show(COOLANT_C, 92, 1, -1, 200, 100);
     assert(near(203, 65, BLUE) && near(512, 135, BLUE));
     show(REGEN, 1, 1, 0, 200, 100);
-    int on = right_end(294, 62, 222, 76);
+    int on = span();
+    assert(centered());
     show(REGEN, 0, 1, 0, 200, 100);
-    assert(on > dashes && right_end(294, 62, 222, 76) > on);
+    assert(on > dashes && span() > on && centered());
+    show(INJECTION, 1999, 1, 0, 200, 100);
+    assert(centered() && !inked(200, 62, INDICATOR_WIDTH, 2 * INDICATOR_HALF, 0));
+    clear();
+    indicator(COOLANT_C, (struct Reading){92, 1, 0}, CELSIUS, 0, 200, 100, 14);
+    assert(left_end(200, 62, 316, 76) < 225 && !centered());
     static unsigned char first[76][316 * 4];
     show(EXHAUST_C, 328, 1, 0, 200, 100);
     for (int j = 0; j < 76; ++j) memcpy(first[j], pixels + ((62 + j) * 1280 + 200) * 4, sizeof first[j]);
