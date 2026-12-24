@@ -28,12 +28,14 @@ The app opens on its BMW menu with **Dashboards** first, so one push shows the d
 
   | Page | Diesel | Petrol turbo | Petrol, naturally aspirated |
   | --- | --- | --- | --- |
-  | Engine | Boost on the dial, exhaust, coolant, oil, intake, rail pressure, lambda 1 | Boost on the dial, coolant, oil, intake, lambda 1, ignition, airflow | Ignition on the dial, oil, coolant, intake, lambda 1, airflow |
-  | Air and fuel | Manifold pressure, target manifold pressure, target rail pressure, airflow, injection | Manifold pressure, lambda 2, target manifold pressure, wastegate, fuel supply, rail pressure | Manifold pressure, lambda 2, fuel supply |
+  | Engine | Boost on the dial, exhaust, intake, lambda 1, rail pressure, coolant, oil | Boost on the dial, exhaust, intake, lambda 1, ignition, coolant, oil | Ignition on the dial, airflow, manifold pressure, lambda 1, fuel supply, coolant, oil |
+  | Air and fuel | Manifold pressure, target manifold pressure, target rail pressure, airflow, injection | Manifold pressure, lambda 2, target manifold pressure, wastegate, fuel supply, rail pressure, airflow | Lambda 2 |
   | Filter | Particulate filter inlet temperature and pressure difference, soot, ash, regeneration, distance since the last one | | |
 
-- A page shows only what your engine provides, so it can have fewer readings than the table. No diesel controller reports lambda today, so a diesel shows six readings on *Engine*. A petrol engine that lacks one of its *Engine* readings shows manifold pressure there instead. A page with nothing to show is left out, and the page hint counts the pages you have, such as `1/2`.
-- The dial shows boost from 0 to 2 bar, or ignition timing from -20° to 60° on an engine without a turbocharger. An engine that does not provide the reading for its dial shows coolant from 40 to 120 °C there.
+- *Engine* always has the same seven places. The top row has exhaust and intake temperature (airflow and manifold pressure without a turbocharger, where intake temperature is not shown), the bottom row has coolant and oil temperature, and lambda 1 is in the middle on the right. A reading that your engine does not provide keeps its place and shows `--`. No diesel controller reports lambda today, so a diesel shows `--` there.
+- The other pages show only what your engine provides, up to six readings, so they can have fewer than the table. A page with nothing to show is left out, and the page hint counts the pages you have, such as `1/2`.
+- *Alerts* offers only the readings your engine provides.
+- The dial shows boost from 0 to 2 bar, or ignition timing from -20° to 60° on an engine without a turbocharger. An engine that does not provide the reading for its dial shows `--` under it.
 - The app tells the engine type from the controller that answers. A petrol controller counts as turbocharged when it is an MSD80, MSD85, MSD87 or MEVD17, the N55 of Alpina, or the controller of an S55, N63TU or S63TU. N53 and N54 share the MSD80, so an N53 gets the turbo pages, with `--` for boost readings it does not have. Until the engine is recognized, the pages are those of a diesel, with `--`.
 - Turning and pushing the controller do nothing on a dashboard. RPM, torque, power, pedal, throttle, ambient pressure and the cylinder corrections are on no page.
 - While there is no engine data, a small box at the bottom of **Dashboards** says why: *Finding the engine...*, *No answer. Ignition on?*, *Diagnosis not available*, *Lost. Reconnecting...*, *Engine not supported* or *Stopped. Reopen app*.

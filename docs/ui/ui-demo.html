@@ -38,24 +38,24 @@ const S=M.data;const by=n=>S.find(s=>s.name===n);
 const VISIBLE=8,ROWH=52,TOP=62;
 let mode,page,focus,temp,peaks,limits,sensor,draft,edit,popup,acked,note,shown;
 const GROUPS={
- diesel:[['Engine',7,['Boost','Exhaust','Coolant','Oil','Intake','Rail','Lambda 1']],['Air and fuel',6,['Manifold','Target MAP','Target rail','Airflow','Injection']],['Filter',6,['DPF inlet','DPF delta','Soot','Ash','Regeneration','Since regen']]],
- turbo:[['Engine',7,['Boost','Coolant','Oil','Intake','Lambda 1','Ignition','Airflow','Manifold']],['Air and fuel',6,['Manifold','Lambda 2','Target MAP','Wastegate','Fuel supply','Rail']]],
- aspirated:[['Engine',6,['Ignition','Oil','Coolant','Intake','Lambda 1','Airflow','Manifold']],['Air and fuel',6,['Manifold','Lambda 2','Fuel supply']]]};
+ diesel:[['Engine',7,['Boost','Exhaust','Coolant','Intake','Lambda 1','Rail','Oil']],['Air and fuel',6,['Manifold','Target MAP','Target rail','Airflow','Injection']],['Filter',6,['DPF inlet','DPF delta','Soot','Ash','Regeneration','Since regen']]],
+ turbo:[['Engine',7,['Boost','Exhaust','Coolant','Intake','Lambda 1','Ignition','Oil']],['Air and fuel',6,['Manifold','Lambda 2','Target MAP','Wastegate','Fuel supply','Rail','Airflow']]],
+ aspirated:[['Engine',7,['Ignition','Airflow','Coolant','Manifold','Lambda 1','Fuel supply','Oil']],['Air and fuel',6,['Lambda 2']]]};
 const CAR_HAS={diesel:n=>!['Ignition','Lambda 1','Lambda 2','Throttle','Wastegate','Fuel supply'].includes(n),
  turbo:n=>['Boost','Engine','Coolant','Oil','Manifold','Ambient','Torque','Power','Intake','Airflow','Pedal','Ignition','Lambda 1','Throttle'].includes(n),
  aspirated:n=>['Engine','Coolant','Oil','Manifold','Torque','Power','Intake','Pedal','Ignition','Lambda 1','Lambda 2','Throttle'].includes(n)};
 let engine='diesel';
 const dialScale=(from,end,numbers,unit)=>({from,end,numbers,unit});
-const DIALS={Boost:dialScale(0,2,['0','0.5','1','1.5','2'],'bar'),Ignition:dialScale(-20,60,['-20','0','20','40','60'],'°'),Coolant:dialScale(40,120,['40','60','80','100','120'],'°C')};
-function layout(){const has=CAR_HAS[engine],used=new Set,pages=[];let dial=null;
+const DIALS={Boost:dialScale(0,2,['0','0.5','1','1.5','2'],'bar'),Ignition:dialScale(-20,60,['-20','0','20','40','60'],'°')};
+const has=s=>CAR_HAS[engine](s.name);
+function layout(){const used=new Set,pages=[];
  for(const[title,limit,names]of GROUPS[engine]){const first=!pages.length,list=[];
-  if(first){const d=has(names[0])?names[0]:'Coolant';if(has(d)){dial=by(d);used.add(d);list.push(dial)}}
-  for(const n of names.slice(first?1:0))if(list.length<limit&&has(n)&&!used.has(n)){used.add(n);list.push(by(n))}
-  if(list.length||first)pages.push({title,list})}
- return{pages,dial}}
-const visible=()=>layout().pages.flatMap(p=>p.list);
+  for(const n of names)if(list.length<limit&&(first||CAR_HAS[engine](n))&&!used.has(n)){used.add(n);list.push(by(n))}
+  if(list.length)pages.push({title,list})}
+ return{pages}}
+const visible=()=>layout().pages.flatMap(p=>p.list).filter(has);
 const reading=()=>!service&&!stopping&&!idle&&!link;
-const val=s=>!reading()?null:s.name==='Coolant'?temp:s.value;
+const val=s=>!reading()||!has(s)?null:s.name==='Coolant'?temp:s.value;
 const fmt=(s,v)=>v===null?'--':(s.name==='Regeneration'?(v?'ON':'OFF'):v.toFixed(s.decimals)+(s.unit?' '+s.unit:''));
 function reset(){service=saved=stopping=idle=full=unsaved=false;link=0;mode='dash';page=focus=0;temp=92;sensor=by('Coolant');popup=edit=null;acked={};note='';
  limits=Object.fromEntries(S.map(s=>[s.name,{min:null,max:null,alert:false}]));limits.Coolant={min:80,max:100,alert:true};
@@ -147,10 +147,9 @@ const LEFT=162,RIGHT=802;
 function dash(){let o='<g class="dash"><rect width="1280" height="480" fill="url(#navy)"/>';
  const line=(x,y,w)=>`<rect x="${x}" y="${y}" width="${w}" height="2" fill="url(#divider)"/>`;
  const list=pagePlaces();
- if(page===0&&layout().dial){const right=list.slice(3),step=right.length>1?392/(right.length-1):0;
-  for(const y of[86,392])o+=line(8,y,624);o+=dial(list[0]);
-  if(list[1])o+=cell(list[1],LEFT,44);if(list[2])o+=cell(list[2],LEFT,436);
-  right.forEach((s,i)=>{if(i)o+=line(648,Math.floor(44.5+(i-.5)*step),624);o+=cell(s,RIGHT,right.length>1?Math.floor(44.5+i*step):240)});
+ if(page===0){const step=392/3;
+  for(const y of[86,392])o+=line(8,y,624);o+=dial(list[0])+cell(list[1],LEFT,44)+cell(list[2],LEFT,436);
+  list.slice(3).forEach((s,i)=>{if(i)o+=line(648,Math.floor(44.5+(i-.5)*step),624);o+=cell(s,RIGHT,Math.floor(44.5+i*step))});
  }else o+=grid(false);
  o+=helper(false)+linkBox();
  return o+'</g>'}
@@ -162,7 +161,7 @@ function helper(peak){const mark=peak?'<path d="M25 429H51M38 460V437M28 446L38 
 /* Why there are no readings. Only on Dash. */
 const linkText=()=>service||stopping||idle?'':LINKS[link];
 const linkBox=()=>{const t=linkText(),w=t.length*12.4+36;return t&&`<rect x="${640-w/2}" y="424" width="${w}" height="42" fill="#07090d" stroke="#4a5563" stroke-width="1.5"/>`+T(640,454,t,25,O,'text-anchor="middle"')};
-function grid(peak){const list=pagePlaces();if(!list.length)return'';const rs=Math.ceil(list.length/2),h=(peak?480:416)/rs;let o='';
+function grid(peak){const list=pagePlaces();const rs=Math.ceil(list.length/2),h=(peak?480:416)/rs;let o='';
  for(let i=1;i<rs+!peak;i++)for(const x of[8,648])o+=`<rect x="${x}" y="${Math.round(i*h)}" width="624" height="2" fill="url(#divider)"/>`;
  list.forEach((s,i)=>{const alone=i===list.length-1&&i%2===0;
   o+=cell(s,alone?(1280-GROUP)/2:i%2?RIGHT:LEFT,(Math.floor(i/2)+.5)*h,peak)});return o}

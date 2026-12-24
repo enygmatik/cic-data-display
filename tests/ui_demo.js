@@ -68,23 +68,25 @@ press('do', 'restart'); push(); status(/running, for up to a minute\.$/);
 // The sensors are fixed for the engine: nothing on a dashboard can be chosen
 const cells = () => parts.screen.innerHTML.match(/aria-label="[^":]+: /g).map(t => t.slice(12, -2)).join(',');
 const listed = () => [...parts.screen.innerHTML.matchAll(/>([^<>:!]+): [^<]*<\/text>/g)].map(m => m[1]).join(',');
-press('go', 'dash'); at(DASH); assert.equal(cells(), 'Boost,Exhaust,Coolant,Oil,Intake,Rail');
-down(2); up(1); push(); at(DASH); assert.equal(cells(), 'Boost,Exhaust,Coolant,Oil,Intake,Rail');
+press('go', 'dash'); at(DASH); assert.equal(cells(), 'Boost,Exhaust,Coolant,Intake,Lambda 1,Rail,Oil');
+down(2); up(1); push(); at(DASH); assert.equal(cells(), 'Boost,Exhaust,Coolant,Intake,Lambda 1,Rail,Oil');
 right(1); at('Dash: Air and fuel, 2 of 3'); assert.equal(cells(), 'Manifold,Target MAP,Target rail,Airflow,Injection');
 right(1); at('Dash: Filter, 3 of 3'); assert.equal(cells(), 'DPF inlet,DPF delta,Soot,Ash,Regeneration,Since regen');
 // Session peaks and Alerts have the same sensors
-back(); down(1); push(); at('Session peaks: Engine, 1 of 3'); assert.equal(cells(), 'Boost,Exhaust,Coolant,Oil,Intake,Rail');
+back(); down(1); push(); at('Session peaks: Engine, 1 of 3'); assert.equal(cells(), 'Boost,Exhaust,Coolant,Intake,Lambda 1,Rail,Oil');
 down(1); up(2); at('Session peaks: Engine, 1 of 3'); right(1); at('Session peaks: Air and fuel, 2 of 3');
 push(); at('Peaks options'); back(); left(2); at('Session peaks: Filter, 3 of 3'); back();
 // A petrol engine with a turbocharger: two pages, and the page that the engine left is not kept
 press('go', 'dash'); right(2); press('engine', 'turbo'); at('Dash: Engine, 1 of 2');
-assert.equal(cells(), 'Boost,Coolant,Oil,Intake,Lambda 1,Ignition,Airflow');
-right(1); at('Dash: Air and fuel, 2 of 2'); assert.equal(cells(), 'Manifold'); right(1); at('Dash: Engine, 1 of 2');
+assert.equal(cells(), 'Boost,Exhaust,Coolant,Intake,Lambda 1,Ignition,Oil');
+// A sensor that the engine lacks keeps its place on the Engine page, without a value, and has no row in Alerts
+assert(parts.screen.innerHTML.includes('aria-label="Exhaust: --"'));
+right(1); at('Dash: Air and fuel, 2 of 2'); assert.equal(cells(), 'Manifold,Airflow'); right(1); at('Dash: Engine, 1 of 2');
 // Without one: ignition on the dial, from -20 to 60 degrees
-press('engine', 'aspirated'); at('Dash: Engine, 1 of 2'); assert.equal(cells(), 'Ignition,Oil,Coolant,Intake,Lambda 1,Manifold');
+press('engine', 'aspirated'); at('Dash: Engine, 1 of 2'); assert.equal(cells(), 'Ignition,Airflow,Coolant,Manifold,Lambda 1,Fuel supply,Oil');
 shows('-20'); shows('60'); hides('1.5'); right(1); assert.equal(cells(), 'Lambda 2');
-back(); down(1); push(); at('Session peaks: Engine, 1 of 2'); assert.equal(cells(), 'Ignition,Oil,Coolant,Intake,Lambda 1,Manifold');
-press('go', 'alerts'); up(40); assert.equal(listed(), 'Ignition,Oil,Coolant,Intake,Lambda 1,Manifold,Lambda 2');
+back(); down(1); push(); at('Session peaks: Engine, 1 of 2'); assert.equal(cells(), 'Ignition,Airflow,Coolant,Manifold,Lambda 1,Fuel supply,Oil');
+press('go', 'alerts'); up(40); assert.equal(listed(), 'Ignition,Coolant,Manifold,Lambda 1,Oil,Lambda 2');
 // A limit on a sensor that the next engine does not show is gone, and nothing warns for it
 press('engine', 'diesel'); press('go', 'alerts'); up(40); down(1); push(); at('Alert setup'); push(); up(1); push(); up(5); push();
 down(3); push(); down(1); push(); at('Main menu'); shows('! Exhaust 328 °C, limit 305 °C');
@@ -93,7 +95,7 @@ press('engine', 'diesel'); push(); at('Alerts'); up(40); shows('Exhaust: Off');
 // A restart keeps nothing of the dashboards, because there is nothing to keep
 press('engine', 'turbo'); press('do', 'disk'); press('go', 'dash'); down(1); push(); back(); status(/running, for up to a minute\.$/);
 press('do', 'restart'); press('do', 'disk'); push(); push(); at('Dash: Engine, 1 of 2');
-assert.equal(cells(), 'Boost,Coolant,Oil,Intake,Lambda 1,Ignition,Airflow'); press('engine', 'diesel');
+assert.equal(cells(), 'Boost,Exhaust,Coolant,Intake,Lambda 1,Ignition,Oil'); press('engine', 'diesel');
 
 // Same sensors as the app
 const pattern = /^S\((\w+), "([^"]*)", -?\d+, "([^"]*)", (\d), (-?\d+), (-?\d+),/gm;
@@ -110,7 +112,7 @@ assert.deepEqual(JSON.parse(JSON.stringify(context.groups)), groups);
 assert.deepEqual(Object.keys(groups), ['diesel', 'turbo', 'aspirated']);
 const found = [...read('src/ui.c').matchAll(/\{(-?\d+), (-?\d+), \{([^}]*)\}, "([^"]*)"\}/g)];
 const scales = found.map(m => [m[3].replace(/"/g, ''), m[4]].join('|'));
-assert.deepEqual(Object.values(context.dials).map(d => [d.numbers.join(', '), d.unit].join('|')), scales.slice(0, 3));
+assert.deepEqual(Object.values(context.dials).map(d => [d.numbers.join(', '), d.unit].join('|')), scales);
 // The app's scale is in fixed point. The demo's has the same ends, which are the first and last number shown.
 Object.values(context.dials).forEach((d, i) => {
   assert.equal(+found[i][1] * d.end, +found[i][2] * d.from);

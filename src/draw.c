@@ -379,10 +379,6 @@ enum { LEFT_COLUMN = 162, RIGHT_COLUMN = 802, ABOVE_HINT = 416 };
 
 static void grid(const struct Ui *ui, int peak) {
     int list[MAX_PLACES], n = ui_places(ui, ui->page, list);
-    if (!n) {
-        text(DASH_FONT, WIDTH / 2, 252, "No supported sensors", 36, 1, TEXT);
-        return;
-    }
     int rows = (n + 1) / 2;
     float h = (float)(peak ? HEIGHT : ABOVE_HINT) / (float)rows;
     for (int i = 1; i < rows + !peak; ++i) {
@@ -412,15 +408,14 @@ static void spoke(float at, float inner, float outer, float width, unsigned rgb)
 }
 
 static void dial(const struct Ui *ui, int sensor) {
-    const struct Dial *scale = ui_dial(sensor, ui->now.unit);
+    const struct Dial *scale = ui_dial(sensor);
     struct Reading r = ui->now.sensors[sensor];
-    int value = sensor == COOLANT_C ? display_temperature(r.value, ui->now.unit) : r.value;
     char row[CICFW_ROW_MAX];
     int level = ui_level(ui, sensor);
     const float cx = 320, cy = 57 + 127 * 1.68f, zoom = 1.68f, rim = 91 * zoom;
     struct Paint off = {cx, cy, 0, 0, rim, 1, 3, {{.86f, 0x2a0d16}, {.95f, 0x5c1a22}, {1, 0x47141c}}, 0};
     struct Paint lit = {cx, cy, 0, 0, rim, 1, 3, {{.86f, 0xc92a1f}, {.93f, 0xf04a3a}, {1, 0xff7566}}, 0};
-    float at = r.valid ? (float)(value - scale->from) / (float)(scale->full - scale->from) : 0, line[41][2], size = 22;
+    float at = r.valid ? (float)(r.value - scale->from) / (float)(scale->full - scale->from) : 0, line[41][2], size = 22;
     if (at < 0) at = 0;
     if (at > 1) at = 1;
     place(cx, cy, zoom);
@@ -470,18 +465,19 @@ static void dashboard(const struct Ui *ui, int peak) {
         cached_width = view.width;
         cached_height = view.height;
     }
-    if (ui->page || peak || !ui_dialled(ui)) grid(ui, peak);
+    if (ui->page || peak) grid(ui, peak);
     else {
-        int shows[MAX_PLACES], n = ui_places(ui, 0, shows), right = n - 3;
-        float step = right > 1 ? 392.f / (float)(right - 1) : 0;
+        int shows[MAX_PLACES];
+        const float step = 392.f / 3;
+        ui_places(ui, 0, shows);
         divider(8, 86);
         divider(8, 392);
         dial(ui, shows[0]);
-        if (n > 1) cell(ui, shows[1], LEFT_COLUMN, 44, 0);
-        if (n > 2) cell(ui, shows[2], LEFT_COLUMN, 436, 0);
-        for (int i = 0; i < right; ++i) {
+        cell(ui, shows[1], LEFT_COLUMN, 44, 0);
+        cell(ui, shows[2], LEFT_COLUMN, 436, 0);
+        for (int i = 0; i < 4; ++i) {
             if (i) divider(648, (float)(int)(44.5f + ((float)i - .5f) * step));
-            cell(ui, shows[3 + i], RIGHT_COLUMN, right > 1 ? (float)(int)(44.5f + (float)i * step) : 240, 0);
+            cell(ui, shows[3 + i], RIGHT_COLUMN, (float)(int)(44.5f + (float)i * step), 0);
         }
     }
     helper(ui, peak);

@@ -90,7 +90,11 @@ int main(int argc, char **argv) {
     ui_identify(&ui, "DME / MSV70 N52", ~0u);
     pages("Naturally aspirated");
     ui.recorded = 0;
-    ui_identify(&ui, "DME / ME9N62 N62", sensor_inputs(ENGINE_RPM) | sensor_inputs(COOLANT_C) | sensor_inputs(INTAKE_C) | sensor_inputs(AIRFLOW));
+    unsigned few = sensor_inputs(ENGINE_RPM) | sensor_inputs(COOLANT_C) | sensor_inputs(INTAKE_C) | sensor_inputs(AIRFLOW);
+    struct DashboardFrame partial = frame;
+    for (int i = 0; i < SENSOR_COUNT; ++i) partial.sensors[i].valid = sensor_inputs(i) && !(sensor_inputs(i) & ~few);
+    ui_identify(&ui, "DME / ME9N62 N62", few);
+    ui_sample(&ui, &partial);
     pages("An engine with few sensors");
     begin(&frame);
     frame.sensors[EXHAUST_C].value = 612; frame.sensors[ENGINE_RPM].value = 4120;

@@ -1,10 +1,11 @@
 /* The sensors of each engine type, page by page: engine type, page, most places, sensors in order.
- * A page shows the first of its sensors that the engine provides. The first sensor of an Engine
- * page is on the dial. A sensor that an earlier page shows is not shown again. */
-G(DIESEL, "Engine", 7, BOOST_CENTIBAR, EXHAUST_C, COOLANT_C, OIL_C, INTAKE_C, RAIL_BAR, LAMBDA1)
+ * The Engine page always shows its seven, with -- for one the engine lacks: the dial, then top left,
+ * bottom left and the four on the right from the top. Any other page shows the first of its sensors
+ * that the engine provides. A sensor that an earlier page shows is not shown again. */
+G(DIESEL, "Engine", 7, BOOST_CENTIBAR, EXHAUST_C, COOLANT_C, INTAKE_C, LAMBDA1, RAIL_BAR, OIL_C)
 G(DIESEL, "Air and fuel", 6, MANIFOLD, TARGET_MAP, TARGET_RAIL, AIRFLOW, INJECTION)
 G(DIESEL, "Filter", 6, DPF_C, DPF_DROP, SOOT, ASH, REGEN, SINCE_REGEN)
-G(TURBO, "Engine", 7, BOOST_CENTIBAR, COOLANT_C, OIL_C, INTAKE_C, LAMBDA1, ADVANCE, AIRFLOW, MANIFOLD)
-G(TURBO, "Air and fuel", 6, MANIFOLD, LAMBDA2, TARGET_MAP, WASTEGATE, LOW_FUEL, RAIL_BAR)
-G(ASPIRATED, "Engine", 6, ADVANCE, OIL_C, COOLANT_C, INTAKE_C, LAMBDA1, AIRFLOW, MANIFOLD)
-G(ASPIRATED, "Air and fuel", 6, MANIFOLD, LAMBDA2, LOW_FUEL)
+G(TURBO, "Engine", 7, BOOST_CENTIBAR, EXHAUST_C, COOLANT_C, INTAKE_C, LAMBDA1, ADVANCE, OIL_C)
+G(TURBO, "Air and fuel", 6, MANIFOLD, LAMBDA2, TARGET_MAP, WASTEGATE, LOW_FUEL, RAIL_BAR, AIRFLOW)
+G(ASPIRATED, "Engine", 7, ADVANCE, AIRFLOW, COOLANT_C, MANIFOLD, LAMBDA1, LOW_FUEL, OIL_C)
+G(ASPIRATED, "Air and fuel", 6, LAMBDA2)

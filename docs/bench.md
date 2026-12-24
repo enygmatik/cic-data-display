@@ -15,9 +15,9 @@ No part of the graphical app has run on a head unit. These points come from read
 | The first dashboard in the seconds before the engine is recognized | The pages of a diesel with `--`, then the pages of this engine. On a petrol engine, note whether the change is disturbing. |
 | Turn and push on a dashboard | Nothing changes, and nothing flickers. The CFW log has a `screen:` line with drawing and sending times every five seconds: note them. |
 | A petrol engine: tilt right until the first page returns | Two pages, or one, and the hint counts them: `1/2`, `2/2`. With one page the hint has no arrows. |
-| An engine that lacks a sensor of its group, such as airflow on an N52 | The next sensor of the list takes the place: manifold pressure on the Engine page. No empty box and no `--` that stays. |
-| An engine with neither boost nor ignition, such as an N62 | Coolant on the dial, from 40 to 120 |
-| Each page at arm's length | Six or seven readings on Engine and up to six on the others. Every value is read together with its icon, and no reading touches the page hint or the status box. |
+| An engine that lacks a sensor of its Engine page, such as airflow on an N52 or exhaust temperature on a petrol turbo | The place stays where it is and shows `--`. The top and bottom rows stay aligned, and Alerts has no row for that sensor. |
+| An engine without the reading of its dial, such as boost on an N63 | The dial stays, with `--` under it and no pointer |
+| Each page at arm's length | Seven readings on Engine and up to six on the others. Every value is read together with its icon, and no reading touches the page hint or the status box. |
 | The ignition dial while driving | It follows the timing, and a negative value stays between -20 and 0. Note whether the value is steady enough to read. |
 | Open Alerts and compare with the dashboards | The same sensors, page by page, the dial's sensor first. No RPM row. |
 | Push on Session peaks | Options opens. Turning does nothing there. |

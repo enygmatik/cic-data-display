@@ -267,46 +267,48 @@ static void polling(void) {
 static void groups(void) {
     /* Not identified yet: the pages of a diesel, and no limits to set. */
     car();
-    SHOWS(0, BOOST_CENTIBAR, EXHAUST_C, COOLANT_C, OIL_C, INTAKE_C, RAIL_BAR);
-    assert(ui_pages(&ui) == 3 && ui_dialled(&ui));
+    SHOWS(0, BOOST_CENTIBAR, EXHAUST_C, COOLANT_C, INTAKE_C, LAMBDA1, RAIL_BAR, OIL_C);
+    assert(ui_pages(&ui) == 3);
     key(UI_BACK); ui_select(&ui, 2);
     assert(!strcmp(row(0), "No supported sensors") && count == 1); ui_select(&ui, 0); at(UI_ALERTS, 0);
-    /* A diesel. No diesel controller reports lambda. */
+    /* A diesel. No diesel controller reports lambda: its place stays, and Alerts does not offer it. */
     car(); named(N57);
     assert(ui.engine == ENGINE_DIESEL && ui_pages(&ui) == 3);
-    SHOWS(0, BOOST_CENTIBAR, EXHAUST_C, COOLANT_C, OIL_C, INTAKE_C, RAIL_BAR);
+    SHOWS(0, BOOST_CENTIBAR, EXHAUST_C, COOLANT_C, INTAKE_C, LAMBDA1, RAIL_BAR, OIL_C);
     SHOWS(1, MANIFOLD, TARGET_MAP, TARGET_RAIL, AIRFLOW, INJECTION);
     SHOWS(2, DPF_C, DPF_DROP, SOOT, ASH, REGEN, SINCE_REGEN);
     key(UI_BACK); ui_select(&ui, 2);
-    static const char *const rows[] = {"Boost", "Exhaust", "Coolant", "Oil", "Intake", "Rail", "Manifold", "Target MAP", "Target rail",
+    static const char *const rows[] = {"Boost", "Exhaust", "Coolant", "Intake", "Rail", "Oil", "Manifold", "Target MAP", "Target rail",
                                        "Airflow", "Injection", "DPF inlet", "DPF delta", "Soot", "Ash", "Regeneration", "Since regen"};
     for (int i = 0; i < 17; ++i) assert(!strncmp(row(i), rows[i], strlen(rows[i])) && row(i)[strlen(rows[i])] == ':');
     assert(count == 17 && offered(ENGINE_RPM) < 0 && offered(LAMBDA1) < 0);
     car(); named("DDE / D73N57B0 N57", 0x03ffffffu | 1u << 27);
-    SHOWS(0, BOOST_CENTIBAR, EXHAUST_C, COOLANT_C, OIL_C, INTAKE_C, RAIL_BAR, LAMBDA1);
+    assert(offered(LAMBDA1) == 4);
     /* A turbocharged petrol engine: two pages, and tilting goes round them. */
     car(); named(N55);
     assert(ui.engine == ENGINE_TURBO && ui_pages(&ui) == 2);
-    SHOWS(0, BOOST_CENTIBAR, COOLANT_C, OIL_C, INTAKE_C, LAMBDA1, ADVANCE, AIRFLOW);
-    SHOWS(1, MANIFOLD);
+    SHOWS(0, BOOST_CENTIBAR, EXHAUST_C, COOLANT_C, INTAKE_C, LAMBDA1, ADVANCE, OIL_C);
+    SHOWS(1, MANIFOLD, AIRFLOW);
+    assert(offered(EXHAUST_C) < 0 && offered(COOLANT_C) == 1);
     key(UI_RIGHT); assert(ui.page == 1); key(UI_RIGHT); assert(ui.page == 0); key(UI_LEFT); assert(ui.page == 1);
-    /* Without a turbocharger the dial shows ignition. A sensor the engine lacks gives its place to the next. */
+    /* Without a turbocharger the dial shows ignition. The Engine page keeps a place for a sensor the engine lacks. */
     car(); named(N52);
     assert(ui.engine == ENGINE_ASPIRATED && ui_pages(&ui) == 2);
-    SHOWS(0, ADVANCE, OIL_C, COOLANT_C, INTAKE_C, LAMBDA1, MANIFOLD);
+    SHOWS(0, ADVANCE, AIRFLOW, COOLANT_C, MANIFOLD, LAMBDA1, LOW_FUEL, OIL_C);
     SHOWS(1, LAMBDA2);
+    assert(offered(AIRFLOW) < 0);
     car(); named(N62);
-    assert(ui.engine == ENGINE_ASPIRATED && ui_pages(&ui) == 1 && ui_dialled(&ui));
-    SHOWS(0, COOLANT_C, INTAKE_C, AIRFLOW);
+    assert(ui.engine == ENGINE_ASPIRATED && ui_pages(&ui) == 1);
+    SHOWS(0, ADVANCE, AIRFLOW, COOLANT_C, MANIFOLD, LAMBDA1, LOW_FUEL, OIL_C);
+    assert(offered(AIRFLOW) == 0 && offered(COOLANT_C) == 1 && offered(INTAKE_C) < 0 && offered(ADVANCE) < 0);
     key(UI_RIGHT); assert(ui.page == 0); key(UI_LEFT); assert(ui.page == 0);
     car(); named(N63);
-    assert(ui.engine == ENGINE_TURBO && ui_pages(&ui) == 1);
-    SHOWS(0, COOLANT_C, OIL_C, INTAKE_C, LAMBDA1, ADVANCE, AIRFLOW);
-    /* Nothing to show: one page without places, and no dial. */
+    assert(ui.engine == ENGINE_TURBO && offered(BOOST_CENTIBAR) < 0);
+    SHOWS(0, BOOST_CENTIBAR, EXHAUST_C, COOLANT_C, INTAKE_C, LAMBDA1, ADVANCE, OIL_C);
+    /* An engine with none of them: the Engine page alone, and nothing in Alerts. */
     car(); named("DME / MSV70 N52", 1u);
-    assert(ui_pages(&ui) == 1 && !ui_dialled(&ui) && place(0, 0) == -99 && !placed);
-    car(); named("DME / MSV70 N52", BITS(2, 9));
-    assert(!ui_dialled(&ui)); SHOWS(0, OIL_C, INTAKE_C);
+    assert(ui_pages(&ui) == 1 && offered(COOLANT_C) < 0);
+    SHOWS(0, ADVANCE, AIRFLOW, COOLANT_C, MANIFOLD, LAMBDA1, LOW_FUEL, OIL_C);
     /* The controller's name decides. */
     static const struct { const char *identity; unsigned capabilities; int engine; } known[] = {
         {"DME / MSD80 N53/N54", 0, ENGINE_TURBO}, {"DME / MSD80N43 N43", 0, ENGINE_ASPIRATED},

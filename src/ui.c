@@ -11,19 +11,10 @@ static int provided(const struct Ui *ui, int i) {
     return raw && (raw & mask) == raw;
 }
 
-const struct Dial *ui_dial(int sensor, enum TemperatureUnit unit) {
-    static const struct Dial dials[] = {
-        {0, 200, {"0", "0.5", "1", "1.5", "2"}, "bar"},
-        {-200, 600, {"-20", "0", "20", "40", "60"}, "°"},
-        {40, 120, {"40", "60", "80", "100", "120"}, "°C"},
-        {100, 260, {"100", "140", "180", "220", "260"}, "°F"},
-    };
-    switch (sensor) {
-    case BOOST_CENTIBAR: return &dials[0];
-    case ADVANCE: return &dials[1];
-    case COOLANT_C: return &dials[2 + (unit == FAHRENHEIT)];
-    default: return 0;
-    }
+const struct Dial *ui_dial(int sensor) {
+    static const struct Dial boost = {0, 200, {"0", "0.5", "1", "1.5", "2"}, "bar"};
+    static const struct Dial advance = {-200, 600, {"-20", "0", "20", "40", "60"}, "°"};
+    return sensor == BOOST_CENTIBAR ? &boost : sensor == ADVANCE ? &advance : 0;
 }
 
 struct Page {
@@ -39,26 +30,21 @@ static const struct Page pages[] = {
 static int group(const struct Ui *ui) { return ui->engine ? ui->engine : ENGINE_DIESEL; }
 
 struct Layout {
-    int count, dial, n[MAX_DASHBOARDS], shows[MAX_DASHBOARDS][MAX_PLACES];
+    int count, n[MAX_DASHBOARDS], shows[MAX_DASHBOARDS][MAX_PLACES];
 };
 
 static void lay_out(const struct Ui *ui, struct Layout *l) {
     unsigned char placed[SENSOR_COUNT] = {0};
     l->count = 0;
-    l->dial = -1;
     for (unsigned p = 0; p < sizeof pages / sizeof *pages; ++p) {
         const struct Page *page = &pages[p];
         int first = !l->count, *shows = l->shows[l->count], n = 0;
         if (page->engine != group(ui) || l->count == MAX_DASHBOARDS) continue;
-        if (first) {
-            int dial = provided(ui, page->sensors[0]) ? page->sensors[0] : COOLANT_C;
-            if (provided(ui, dial)) placed[l->dial = shows[n++] = dial] = 1;
-        }
-        for (int k = first; k < page->count && n < page->limit; ++k) {
+        for (int k = 0; k < page->count && n < page->limit; ++k) {
             int sensor = page->sensors[k];
-            if (!placed[sensor] && provided(ui, sensor)) placed[shows[n++] = sensor] = 1;
+            if (!placed[sensor] && (first || provided(ui, sensor))) placed[shows[n++] = sensor] = 1;
         }
-        if (n || first) l->n[l->count++] = n;
+        if (n) l->n[l->count++] = n;
     }
 }
 
@@ -66,12 +52,6 @@ int ui_pages(const struct Ui *ui) {
     struct Layout l;
     lay_out(ui, &l);
     return l.count;
-}
-
-int ui_dialled(const struct Ui *ui) {
-    struct Layout l;
-    lay_out(ui, &l);
-    return l.dial >= 0;
 }
 
 int ui_places(const struct Ui *ui, int page, int shows[MAX_PLACES]) {
@@ -88,7 +68,8 @@ int ui_visible(const struct Ui *ui, int out[SENSOR_COUNT]) {
     if (!ui->engine && !ui->recorded) return 0;
     lay_out(ui, &l);
     for (int page = 0; page < l.count; ++page)
-        for (int i = 0; i < l.n[page]; ++i) out[n++] = l.shows[page][i];
+        for (int i = 0; i < l.n[page]; ++i)
+            if (provided(ui, l.shows[page][i])) out[n++] = l.shows[page][i];
     return n;
 }
 
