@@ -11,9 +11,9 @@ struct Edge { float x, y, bottom, slope; int way; };
 static struct {
     unsigned char *bgra;
     int width, height;
-    float zoom, left, top;      /* design space to pixels */
-    float scale, x, y;          /* current shape to design space */
-    int side;                   /* -1 left of the panel curve, 1 right of it */
+    float zoom, left, top;
+    float scale, x, y;
+    int side;
 } view;
 static struct Edge edges[MAX_EDGES];
 static int edge_count;
@@ -73,13 +73,11 @@ static int by_top(const void *a, const void *b) {
     return (x > y) - (x < y);
 }
 
-/* The curved border between a dimmed screen and the panel over it. */
 static float curve_x(float y) {
     float t = y / HEIGHT, u = 1 - t;
     return u * u * 362 + 2 * u * t * 440 + t * t * 378;
 }
 
-/* Nonzero winding with four sub-scanlines and exact horizontal coverage. */
 void fill(struct Paint paint) {
     static int active[MAX_EDGES];
     static struct { float x; int way; } hit[MAX_EDGES];
@@ -148,11 +146,10 @@ void fill(struct Paint paint) {
     }
 }
 
-void polygon(const float (*p)[2], int n, int reverse) {
+void polygon(const float (*p)[2], int n) {
     for (int i = 0; i < n; ++i) {
         const float *a = p[i], *b = p[(i + 1) % n];
-        if (reverse) edge(b[0], b[1], a[0], a[1]);
-        else edge(a[0], a[1], b[0], b[1]);
+        edge(a[0], a[1], b[0], b[1]);
     }
 }
 
@@ -168,18 +165,13 @@ static void disc(float x, float y, float r) {
 }
 
 void stroke(const float (*p)[2], int n, float width, int closed) {
-    float r = width / 2;
     for (int i = 0; i < n; ++i) {
-        disc(p[i][0], p[i][1], r);
+        disc(p[i][0], p[i][1], width / 2);
         if (i + 1 == n && !closed) break;
         const float *a = p[i], *b = p[(i + 1) % n];
-        float dx = b[0] - a[0], dy = b[1] - a[1], len = sqrtf(dx * dx + dy * dy);
-        if (len < .001f) continue;
-        dx *= r / len;
-        dy *= r / len;
-        const float quad[4][2] = {{a[0] + dy, a[1] - dx}, {b[0] + dy, b[1] - dx},
-                                  {b[0] - dy, b[1] + dx}, {a[0] - dy, a[1] + dx}};
-        polygon(quad, 4, 0);
+        float dx = b[0] - a[0], dy = b[1] - a[1];
+        if (sqrtf(dx * dx + dy * dy) < .001f) continue;
+        segment(a[0], a[1], b[0], b[1], width);
     }
 }
 
@@ -188,12 +180,12 @@ void segment(float ax, float ay, float bx, float by, float width) {
     dx *= width / 2 / len;
     dy *= width / 2 / len;
     const float quad[4][2] = {{ax + dy, ay - dx}, {bx + dy, by - dx}, {bx - dy, by + dx}, {ax - dy, ay + dx}};
-    polygon(quad, 4, 0);
+    polygon(quad, 4);
 }
 
 static void box(float x, float y, float w, float h) {
     const float p[4][2] = {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}};
-    polygon(p, 4, 0);
+    polygon(p, 4);
 }
 
 void curve(float (*p)[2], int n, const float c[3][2]) {
@@ -236,6 +228,13 @@ static int glyph(const char **s) {
     return c >= 32 && c < 127 ? c - 32 : 0;
 }
 
+static void outline(int first, int n, float divisor) {
+    for (int j = 0; j < n; ++j) {
+        const short *a = points[first + j], *b = points[first + (j + 1) % n];
+        edge((float)a[0] / divisor, (float)a[1] / divisor, (float)b[0] / divisor, (float)b[1] / divisor);
+    }
+}
+
 float text_width(int font, const char *s, float size) {
     int width = 0;
     while (*s) width += fonts[font][glyph(&s)].width;
@@ -248,13 +247,8 @@ void text(int font, float x, float y, const char *s, float size, int align, unsi
     while (*s) {
         int g = glyph(&s);
         place(ox + x * k, oy + y * k, k * size / 1000);
-        for (int i = 0; i < fonts[font][g].count; ++i) {
-            int n = lines[fonts[font][g].first + i].count, at = lines[fonts[font][g].first + i].first;
-            for (int j = 0; j < n; ++j) {
-                const short *a = points[at + j], *b = points[at + (j + 1) % n];
-                edge(a[0], a[1], b[0], b[1]);
-            }
-        }
+        for (int i = 0; i < fonts[font][g].count; ++i)
+            outline(lines[fonts[font][g].first + i].first, lines[fonts[font][g].first + i].count, 1);
         fill(solid(rgb, 1));
         x += (float)fonts[font][g].width * size / 1000;
     }
@@ -274,11 +268,7 @@ void icon(int sensor, float x, float y, float scale, unsigned rgb) {
     }
     fill(solid(rgb, 1));
     for (int i = 0; i < icons[sensor].solids; ++i) {
-        int first = lines[icons[sensor].solid + i].first, n = lines[icons[sensor].solid + i].count;
-        for (int j = 0; j < n; ++j) {
-            const short *a = points[first + j], *b = points[first + (j + 1) % n];
-            edge((float)a[0] / 20, (float)a[1] / 20, (float)b[0] / 20, (float)b[1] / 20);
-        }
+        outline(lines[icons[sensor].solid + i].first, lines[icons[sensor].solid + i].count, 20);
         fill(solid(rgb, 1));
     }
     if ((sensor >= CORR1 && sensor <= CORR6) || sensor == LAMBDA1 || sensor == LAMBDA2) {
@@ -299,11 +289,14 @@ int canvas_begin(unsigned char *bgra, int width, int height) {
     view.left = ((float)width - WIDTH * view.zoom) / 2;
     view.top = ((float)height - HEIGHT * view.zoom) / 2;
     place(0, 0, 1);
-    for (int i = 0; i < width * height; ++i) {
-        const unsigned char black[4] = {0, 0, 0, 255};
-        memcpy(bgra + i * 4, black, 4);
-    }
     return 1;
+}
+
+void canvas_clear(void) {
+    for (int i = 0; i < view.width * view.height; ++i) {
+        const unsigned char black[4] = {0, 0, 0, 255};
+        memcpy(view.bgra + i * 4, black, 4);
+    }
 }
 
 unsigned char *canvas_pixels(int *width, int *height) {

@@ -13,7 +13,7 @@ This needs Docker with Linux ARM64 support. `make usb` tests and builds the app,
 
 ## Try it locally
 
-Use a C99 compiler, POSIX threads, Unix sockets, Make and Python 3.13. On macOS the Apple command line tools provide the compiler and Make. Override Python with `make PYTHON=/path/to/python3.13 test`.
+Use a C11 compiler (GCC or Clang), POSIX threads, Unix sockets, Make and Python 3.13. On macOS the Apple command line tools provide the compiler and Make. Override Python with `make PYTHON=/path/to/python3.13 test`.
 
 ```sh
 make test preview
@@ -36,7 +36,7 @@ The app opens on its BMW menu with **Dashboards** first, so one push shows the d
 - The other pages show only what your engine provides, up to six readings, so they can have fewer than the table. A page with nothing to show is left out, and the page hint counts the pages you have, such as `1/2`.
 - *Alerts* offers only the readings your engine provides.
 - The dial shows boost from 0 to 3.5 bar, or ignition timing from -20° to 60° on an engine without a turbocharger. An engine that does not provide the reading for its dial shows `--` under it.
-- The app tells the engine type from the controller that answers. A petrol controller counts as turbocharged when it is an MSD80, MSD85, MSD87 or MEVD17, the N55 of Alpina, or the controller of an S55, N63TU or S63TU. N53 and N54 share the MSD80, so an N53 gets the turbo pages, with `--` for boost readings it does not have. Until the engine is recognized, the pages are those of a diesel, with `--`.
+- The app tells the engine type from the controller that answers. A petrol controller counts as turbocharged when it is an MSD80, MSD85, MSD87, MEVD17 or DME_BX8, the N55 of Alpina, or the controller of an S55, N63TU or S63TU. N53 and N54 share the MSD80, so an N53 gets the turbo pages, with `--` for boost readings it does not have. Until the engine is recognized, the pages are those of a diesel, with `--`.
 - Turning and pushing the controller do nothing on a dashboard. RPM, torque, power, pedal, throttle, ambient pressure and the cylinder corrections are on no page.
 - While there is no engine data, a small box at the bottom of **Dashboards** says why: *Finding the engine...*, *No answer. Ignition on?*, *Diagnosis not available*, *Lost. Reconnecting...*, *Engine not supported* or *Stopped. Reopen app*.
 - **Session peaks** shows the highest value of each reading on the same pages. The sensor of the dial is a reading like the others there. Tilt to change pages, and push for **Options → Reset peaks**, which resets them at once.
@@ -52,7 +52,7 @@ The menu, **Alerts** and **Settings** are BMW lists, and the service mode questi
 
 ### UI demo
 
-Open `docs/ui/ui-demo.html` in a browser to try the screens and the app logic without a car: the controller, alerts, missing engine data, Service mode, the one-minute limit and a restart of the CIC. It is a separate copy of the logic, in JavaScript, so change it together with the app. New ideas can be tried there first. Its **Engine** buttons switch between the three engine types. `make demo` checks its behavior, and that its texts, sensors and sensor groups match the C code.
+Open `docs/ui/ui-demo.html` in a browser to try the screens and the app logic without a car: the controller, alerts, missing engine data, Service mode, the one-minute limit and a restart of the CIC. It is a separate copy of the logic, in JavaScript, so change it together with the app. New ideas can be tried there first. Its **Engine** buttons switch between the three engine types. `make demo` checks its behavior, and that its texts, sensors and sensor groups match the C code. It also builds the preview and checks that its pages can be stepped through.
 
 The app currently shows Celsius. Behavior on the head unit is unverified. See the [bench checks](docs/bench.md).
 

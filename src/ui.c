@@ -1,13 +1,11 @@
 #include "ui.h"
 
-static int scale(int i) { return signals[i].decimals == 2 ? 100 : signals[i].decimals ? 10 : 1; }
-
 /* Before the reader names the controller, the pages are those of a diesel: every signal that
  * some diesel controller provides. */
 #define DIESEL_SIGNALS 0x03ffffffu
 
 static int provided(const struct Ui *ui, int i) {
-    unsigned raw = sensor_inputs(i), mask = !ui->engine ? DIESEL_SIGNALS : ui->recorded ? ~0u : ui->capabilities;
+    unsigned raw = sensor_inputs(i), mask = ui->engine ? ui->capabilities : DIESEL_SIGNALS;
     return raw && (raw & mask) == raw;
 }
 
@@ -59,7 +57,7 @@ int ui_places(const struct Ui *ui, int page, int shows[MAX_PLACES]) {
 int ui_visible(const struct Ui *ui, int out[SENSOR_COUNT]) {
     struct Layout l;
     int n = 0;
-    if (!ui->engine && !ui->recorded) return 0;
+    if (!ui->engine) return 0;
     lay_out(ui, &l);
     for (int page = 0; page < l.count; ++page)
         for (int i = 0; i < l.n[page]; ++i)
@@ -98,7 +96,6 @@ int ui_level(const struct Ui *ui, int i) {
     return l->has_min && r->value < l->min ? -1 : 0;
 }
 
-/* Only a current reading above its maximum ever notifies. */
 static int pending(const struct Ui *ui, int i) {
     return ui->limits[i].alert && !ui->acknowledged[i] && ui_level(ui, i) > 0;
 }
@@ -171,7 +168,6 @@ int ui_sample(struct Ui *ui, const struct DashboardFrame *f) {
         if (old->valid != r.valid || (r.valid && old->value != r.value)) changed = 1;
         *old = r;
         if (!r.valid) continue;
-        /* After a reset only newer acquisitions count, never a cached reading. */
         if ((!ui->has_reset || (int32_t)(r.stamp - ui->reset_at) > 0) &&
             (!peak->valid || r.value > peak->value)) {
             *peak = r;
@@ -183,15 +179,12 @@ int ui_sample(struct Ui *ui, const struct DashboardFrame *f) {
     return popup != ui->popup || changed;
 }
 
-/* A round step giving at most 250 detents across the range. */
 int ui_step(int i) {
-    int range = (signals[i].max - signals[i].min) * scale(i), step = 1;
-    for (int turn = 0; step * 250 < range; ++turn) step = turn % 3 == 1 ? step / 2 * 5 : step * 2;
-    return step;
+    return round_step((signals[i].max - signals[i].min) * sensor_scale(i), 250);
 }
 
 static int turned(int i, int value, int steps) {
-    int step = ui_step(i), low = signals[i].min * scale(i), high = signals[i].max * scale(i);
+    int step = ui_step(i), low = signals[i].min * sensor_scale(i), high = signals[i].max * sensor_scale(i);
     value = ((value + (value < 0 ? -step : step) / 2) / step + steps) * step;
     return value < low ? low : value > high ? high : value;
 }
@@ -199,7 +192,7 @@ static int turned(int i, int value, int steps) {
 static int starting(const struct Ui *ui) {
     int i = ui->sensor;
     const struct Reading *r = &ui->now.sensors[i];
-    return turned(i, r->valid ? r->value : (signals[i].min + signals[i].max) * scale(i) / 2, 0);
+    return turned(i, r->valid ? r->value : (signals[i].min + signals[i].max) * sensor_scale(i) / 2, 0);
 }
 
 int ui_enabled(const struct Ui *ui, int field) {
@@ -229,7 +222,6 @@ static void push_editor(struct Ui *ui) {
     }
 }
 
-/* The saved choice can arrive after a screen was opened. The menu's status label explains it. */
 void ui_service(struct Ui *ui, int on) {
     ui->service = on;
     if (!on || !ui_fullscreen(ui)) return;
@@ -247,7 +239,7 @@ static void answer(struct Ui *ui, int push, uint32_t now) {
     int popup = ui->popup;
     ui->popup = UI_NONE;
     if (popup == UI_ALERT) ui->acknowledged[ui->alert_sensor] = 1;
-    if (push && popup == UI_OPTIONS) {      /* Reset peaks, its only entry */
+    if (push && popup == UI_OPTIONS) {
         clear(&ui->peaks);
         ui->reset_at = now;
         ui->has_reset = 1;
@@ -256,7 +248,7 @@ static void answer(struct Ui *ui, int push, uint32_t now) {
 
 void ui_key(struct Ui *ui, enum UiKey key, int steps, uint32_t now) {
     int push = key == UI_PUSH, back = key == UI_BACK;
-    if (!ui_fullscreen(ui)) return;         /* BMW moves through its own lists */
+    if (!ui_fullscreen(ui)) return;
     if (key != UI_TURN) steps = 0;
     if (steps > 32) steps = 32;
     if (steps < -32) steps = -32;
@@ -334,9 +326,8 @@ void ui_select(struct Ui *ui, int row) {
     static const int screens[] = {UI_DASH, UI_PEAKS, UI_ALERTS, UI_SETTINGS};
     int list[SENSOR_COUNT];
     if (ui_fullscreen(ui)) return;
-    ui->popup = UI_NONE;        /* a question that was left without an answer */
+    ui->popup = UI_NONE;
     if (ui->menu_alert && row-- == 0) {
-        /* Ignore a row that went stale between drawing and selection. */
         if (!pending(ui, ui->menu_alert - 1)) return;
         show(ui, UI_MENU, 0);
         ui->alert_sensor = ui->menu_alert - 1;

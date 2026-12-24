@@ -1,4 +1,3 @@
-/* Symbol, label, wire ID, unit, decimals, minimum, maximum, lifetime ms */
 S(EXHAUST_C, "Exhaust", 12, "°C", 0, -50, 1100, 5000)
 S(INTAKE_C, "Intake", 9, "°C", 0, -50, 150, 5000)
 S(BOOST_CENTIBAR, "Boost", 32, "bar", 2, -1, 4, 2000)

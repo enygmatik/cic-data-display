@@ -1,4 +1,3 @@
-/* Separate process that owns the CFW graphics overlay. Never loaded into HmiMain. */
 #include "draw.h"
 #include "transport.h"
 #include <cicfw/gfx.h>
@@ -63,7 +62,6 @@ static int hide(void) {
     return overlay ? view.gfx->close(overlay) : 0;
 }
 
-/* Reported every five seconds while the screen changes, for the CFW log. */
 static struct { unsigned frames, draw, send, slowest; unsigned long pixels; uint32_t since; } speed;
 
 static uint32_t now_ms(void) {

@@ -6,16 +6,22 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".cic-dev"))
 import preview
-from snapshot import snapshot
+from snapshot import CATALOG, SIGNALS, encode, snapshot
 from engines import lookup, PROFILES
 
 HEADER = "time_ms,signal,value,unit,source,quality\n"
 
 
-def render(log, *args, profile=None):
-    data = snapshot(StringIO(HEADER + log), profile)
-    output = subprocess.check_output([preview.OUT / "frame", *args], text=True, input=data)
+MAIN = ("Exhaust", "Intake", "Boost", "Engine", "Coolant", "Oil")
+
+
+def formatted(data, *flags):
+    output = subprocess.check_output([preview.OUT / "frame", *flags], text=True, input=data)
     return dict(line.split(": ", 1) for line in output.splitlines())
+
+
+def render(log, *flags, profile=None):
+    return formatted(snapshot(StringIO(HEADER + log), profile), *flags)
 
 
 class SnapshotTests(unittest.TestCase):
@@ -28,7 +34,8 @@ class SnapshotTests(unittest.TestCase):
 0,32,845,hPa,derived,1
 20,0,1900,rpm,ecu,1
 """
-        self.assertEqual(render(log), {
+        values = render(log)
+        self.assertEqual({name: values[name] for name in MAIN}, {
             "Engine": "1900 RPM", "Boost": "0.85 bar", "Coolant": "80 °C",
             "Exhaust": "450 °C", "Intake": "-12 °C", "Oil": "101 °C",
         })
@@ -41,7 +48,7 @@ class SnapshotTests(unittest.TestCase):
 2500,3,1700,hPa,ecu,1
 2500,6,1800,hPa,ecu,1
 """)
-        self.assertEqual(set(values.values()), {"--"})
+        self.assertEqual({values[name] for name in MAIN}, {"--"})
 
     def test_zero_and_small_boost_are_valid(self):
         for pressure, expected in [(0, "0.00"), (10, "0.01"), (-120, "-0.12"), (1500, "1.50")]:
@@ -63,10 +70,40 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(data["Coolant"], "83 °C")
 
     def test_reject_wrong_units_and_broken_sessions(self):
-        for log in ("", "0,1,32,F,s,1", "0,32,5,bar,s,1", "0,0,nan,rpm,s,1",
+        for log in ("", "0,1,32,F,s,1", "0,32,5,bar,s,1", "0,0,nan,rpm,s,1", "0,31,3,hPa,s,1",
                     "2,1,82,C,s,1\n1,1,80,C,s,1", "0,1,40"):
             with self.subTest(log=log), self.assertRaises(ValueError):
                 render(log)
+
+    def test_all_signals_are_formatted(self):
+        self.assertEqual(set(SIGNALS), set(range(34)))
+        self.assertEqual(list(formatted("")), [s.name for s in CATALOG])
+
+    def test_history_and_expiry(self):
+        peaks = {}
+        data = snapshot(StringIO(HEADER + """0,0,2000,rpm,s,1
+0,5,300,Nm,s,1
+0,13,400,C,s,1
+0,20,-0.35,mg/ciclo,s,1
+0,34,21.4,hPa,s,1
+0,35,19.2,hPa,s,1
+2100,0,1200,rpm,s,1
+2100,31,4.55,bar,s,1
+2100,27,1.01,,s,1
+"""), peaks=peaks)
+        current = formatted(data, "--fahrenheit")
+        highest = formatted(encode(peaks))
+        self.assertEqual(highest["Power"], "62.8 kW")
+        self.assertEqual(highest["Cylinder 1"], "-0.35 mg/cyc")
+        self.assertEqual(current["Cylinder 1"], "--")
+        self.assertEqual(current["Power"], "--")
+        self.assertEqual(current["Fuel supply"], "4.55 bar")
+        self.assertEqual(current["Lambda 1"], "1.01")
+        self.assertEqual(current["DPF inlet"], "752 °F")
+
+    def test_unpaired_power(self):
+        for torque in ("201,5,300,Nm,s,1", "0,5,300,Nm,b,1"):
+            self.assertEqual(render("0,0,2000,rpm,s,1\n" + torque)["Power"], "--")
 
 
 class EngineTests(unittest.TestCase):

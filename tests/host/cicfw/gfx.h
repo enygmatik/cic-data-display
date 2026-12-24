@@ -1,4 +1,3 @@
-/* Minimal host test double of the CFW graphics provider ABI. */
 #ifndef HOST_TEST
 #error "Use the official CFW SDK for SH4"
 #endif

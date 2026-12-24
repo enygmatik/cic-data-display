@@ -1,4 +1,3 @@
-/* Fixed readings for the tests and the screen check. Never part of the app. */
 #ifndef TEST_VALUES_H
 #define TEST_VALUES_H
 #include "readings.h"
@@ -41,5 +40,9 @@ static inline void test_frame(struct DashboardFrame *frame) {
         [LOW_FUEL] = 524,
     };
     for (int i = 0; i < SENSOR_COUNT; ++i) frame->sensors[i] = (struct Reading){values[i], 1, 0};
+}
+
+static inline void format_sensor(char *row, int i, struct Reading r, enum TemperatureUnit unit) {
+    append_reading(row, append_text(row, append_text(row, 0, signals[i].name), ": "), i, r, unit);
 }
 #endif

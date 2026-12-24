@@ -1,7 +1,3 @@
-/* The sensors of each engine type, page by page: engine type, page, most places, sensors in order.
- * The Engine page always shows its seven, with -- for one the engine lacks: the dial, then top left,
- * bottom left and the four on the right from the top. Any other page shows the first of its sensors
- * that the engine provides. A sensor that an earlier page shows is not shown again. */
 G(DIESEL, "Engine", 7, BOOST_CENTIBAR, EXHAUST_C, COOLANT_C, INTAKE_C, LAMBDA1, RAIL_BAR, OIL_C)
 G(DIESEL, "Air and fuel", 6, MANIFOLD, TARGET_MAP, TARGET_RAIL, AIRFLOW, INJECTION)
 G(DIESEL, "Filter", 6, DPF_C, DPF_DROP, SOOT, ASH, REGEN, SINCE_REGEN)

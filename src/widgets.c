@@ -5,13 +5,10 @@
 static struct Paint limit_color(int level) { return solid(level > 0 ? RED : BLUE, 1); }
 
 int dial_step(int min, int max) {
-    long long range = (long long)max - min, step = 1;
-    if (range <= 0) return 0;
-    for (int turn = 0; step * 4 < range; ++turn) step = turn % 3 == 1 ? step / 2 * 5 : step * 2;
-    return (int)step;
+    long long range = (long long)max - min;
+    return range <= 0 ? 0 : round_step(range, 4);
 }
 
-/* The arc starts at the lower left, runs over the top and ends at the lower right. */
 static float angle(float along) { return (150 + 240 * along) * PI / 180; }
 
 static void sector(float from, float to) {
@@ -21,7 +18,7 @@ static void sector(float from, float to) {
         p[i][0] = 91 * cosf(a); p[i][1] = 91 * sinf(a);
         p[7 - i][0] = 79 * cosf(a); p[7 - i][1] = 79 * sinf(a);
     }
-    polygon((const float (*)[2])p, 8, 0);
+    polygon((const float (*)[2])p, 8);
 }
 
 static void spoke(float along, float inner, float outer, float width, unsigned rgb) {
@@ -30,7 +27,6 @@ static void spoke(float along, float inner, float outer, float width, unsigned r
     fill(solid(rgb, 1));
 }
 
-/* The smallest whole number not below a / b, for b above zero. */
 static long long ceil_div(long long a, long long b) { return a / b + (a % b > 0); }
 
 void dial(const struct Dial *d) {
@@ -57,7 +53,6 @@ void dial(const struct Dial *d) {
         if (along > from) sector(from, to < along ? to : along);
     }
     fill(lit);
-    /* Tick k stands at k half steps. Every second one has its number, without trailing zeros. */
     for (long long k = step ? ceil_div(2 * (long long)d->min, step) : 1; step && k * step <= 2 * (long long)d->max; ++k) {
         float at = (float)(k * step - 2 * (long long)d->min) / (float)(2 * range), a = angle(at);
         int number = (int)(k * step / 2), decimals = d->format.decimals;
@@ -74,7 +69,6 @@ void dial(const struct Dial *d) {
     while (text_width(DASH_FONT, d->format.unit, size) > 72) --size;
     text(DASH_FONT, 0, -5, d->name, 17, 1, 0x9fb0d0);
     text(DASH_FONT, 0, 17, d->format.unit, size, 1, TEXT);
-    /* The value stands under the arc, in a box that starts on a whole line of the design space. */
     float s = d->size, top = floorf(d->y + 51.64f * s + .5f);
     place(0, 0, 1);
     if (d->has_value) append_number(row, 0, d->value, d->format.decimals);
@@ -92,7 +86,6 @@ void indicator(int sensor, struct Reading r, enum TemperatureUnit unit, int leve
     char row[CICFW_ROW_MAX], *space;
     const char *suffix = "";
     unsigned ink = level ? WHITE : TEXT;
-    /* "101 °C" becomes the number and its unit. */
     append_shown(row, 0, sensor, r, unit);
     if ((space = strchr(row, ' '))) {
         *space = 0;
@@ -119,8 +112,8 @@ void boxed(float x, float y, float w, float h, unsigned rgb, float line, unsigne
 void arrows(float left, float right, float y, float depth, float half, unsigned rgb) {
     const float a[3][2] = {{left, y}, {left + depth, y - half}, {left + depth, y + half}};
     const float b[3][2] = {{right, y}, {right - depth, y + half}, {right - depth, y - half}};
-    polygon(a, 3, 0);
-    polygon(b, 3, 0);
+    polygon(a, 3);
+    polygon(b, 3);
     fill(solid(rgb, 1));
 }
 

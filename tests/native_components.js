@@ -1,4 +1,3 @@
-// Checks docs/ui/cic-native-components.html against the framework's component list, with a minimal page.
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const root = path.join(__dirname, '..'), read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const html = read('docs/ui/cic-native-components.html'), script = html.split('<script>')[1].split('</script>')[0];
@@ -30,7 +29,6 @@ assert.equal(catalog.length, 45, 'the catalog has an entry the framework does no
 assert.equal(catalog.filter(r => r.kind === 'menu').length, 12);
 assert.equal(catalog.filter(r => r.kind === 'screen' || r.kind === 'control').length, 33);
 
-// Every entry says what it is for and how far it is supported
 const calls = new Set(read('tests/host/cicfw/module.h').match(/\w+/g));
 for (const r of catalog) {
   assert(r.purpose, `no purpose: ${key(r)}`);
@@ -48,7 +46,6 @@ assert.equal(catalog.filter(r => r.kind === 'menu' && r.status === 'app').length
 assert.deepEqual(catalog.filter(r => r.here).map(key).sort(),
   ['button/base', 'hmiState/base', 'label/base', 'list/base', 'pluginApp/VehicleInformation', 'popupHmiState/base', 'terminalUI/base']);
 
-// The page as rendered
 const cards = () => parts.cards.innerHTML.split('<article').slice(1);
 const tableRows = () => parts.menu.innerHTML.split('<tr data-entry').slice(1);
 const press = (name, value) => {
@@ -63,7 +60,6 @@ shown(45, 33, 12);
 assert(parts.source.innerHTML.includes('61c1e81') && parts.source.innerHTML.includes('docs/research/cic-components.md'));
 assert(parts.source.innerHTML.includes('0.9.5') && parts.source.innerHTML.includes('0.9.2'));
 
-// Previews: each one says what it was drawn from
 const REDRAWN = 'Redrawn from the framework', SKETCH = 'Sketch, not drawn from a picture';
 const card = k => cards().find(c => c.includes(`data-entry="${k}"`)) ?? assert.fail(`no card: ${k}`);
 for (const r of catalog.filter(r => r.kind !== 'menu')) {
@@ -78,7 +74,6 @@ assert(parts.menu.innerHTML.includes('<svg') && parts.menu.innerHTML.includes(SK
 assert.equal(cards().filter(c => c.includes('Used by this app')).length, 6);
 assert.equal(tableRows().filter(c => c.includes('Used by this app')).length, 1);
 
-// Filters hide cards and table rows alike
 const labelled = (list, text) => list.every(c => c.includes(text));
 press('status', 'firmware');
 assert(labelled(cards(), 'Firmware only') && labelled(tableRows(), 'Firmware only'));
@@ -90,7 +85,6 @@ press('status', 'all'); press('kind', 'screen'); shown(4, 4, 0);
 press('kind', 'menu'); shown(12, 0, 12);
 press('kind', 'all'); shown(45, 33, 12);
 
-// One file, readable from disk with the network off, and no picture copied in
 for (const banned of ['<img', '<link', 'src=', 'url(http', '@import', 'data:image', 'fetch('])
   assert(!html.includes(banned), `the page must not contain ${banned}`);
 for (const address of html.match(/https?:\/\/[^'"`\s]*/g))

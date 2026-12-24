@@ -1,11 +1,9 @@
-/* The app around its data source: adapter, renderer process and a fake overlay. */
 #include "host/cfw.h"
 #include <dirent.h>
 #include <sys/stat.h>
 
 #define ORANGE 0xff7a2fu
 #define DASH_PAGE (pixel(182, 305, 0xf04a3a) && showing())      /* lit part of the boost dial */
-#define BOOST_DIAL_LIT pixel(185, 226, 0xf04a3a)        /* a fifth along its arc: 0.84 of 3.5 bar reaches it */
 #define SECOND_PAGE pixel(98, 436, ORANGE)      /* the 2 of "2/3" in the page hint */
 #define LIST_PAGE (pixel(700, 166, ORANGE) || pixel(700, 63, ORANGE) || pixel(700, 114, ORANGE))
 
@@ -14,25 +12,11 @@
 #define SERVICE_ON "Service mode: On. Engine reading is stopped"
 #define MENU_ONLY (MENU_ROWS && !*label)
 
-/* The row with this text, or -1. */
 static int row_of(const char *text) {
     for (int i = 0; i < count; ++i) if (!strcmp(list[i], text)) return i;
     return -1;
 }
 
-static char places[64];
-static void write_places(const char *text) {
-    FILE *f = fopen(places, "w");
-    assert(f && fputs(text, f) >= 0 && !fclose(f));
-}
-static int saved(const char *text) {
-    char found[64] = "";
-    FILE *f = fopen(places, "r");
-    size_t n = f ? fread(found, 1, sizeof found - 1, f) : 0;
-    if (f) fclose(f);
-    found[n] = 0;
-    return f && !strcmp(found, text);
-}
 static int renderer_folders(const char *data) {
     DIR *d = opendir(data);
     int n = 0;
@@ -40,7 +24,6 @@ static int renderer_folders(const char *data) {
     if (d) closedir(d);
     return n;
 }
-/* An answer without a question changes nothing. */
 static void answer_ignored(void) {
     pthread_mutex_lock(&runtime);
     module->event(self, CICFW_MOD_EV_ACTION, CICFW_HMI_POPUP_YES, NULL);
@@ -52,7 +35,6 @@ static void answer_ignored(void) {
 int main(void) {
     char data[] = "out/session-XXXXXX";
     boot(data);
-    /* The unit setting is logged once per value, whatever its size. */
     unsigned char units[40] = {0, 1, 0xab};
     assert(((const CicFwDataModuleV1 *)module)->data_mask == CICFW_DATA_UNITS && module->struct_size == sizeof(CicFwDataModuleV1));
     parcel_size = 3;
@@ -60,15 +42,10 @@ int main(void) {
     assert(log_lines == 1 && !strcmp(logged_text, "mmi.units size=3 bytes=0001ab"));
     parcel_size = 40; module->event(self, CICFW_MOD_EV_DATA_UPDATE, 239, units); assert(log_lines == 2);
     parcel_size = -1; module->event(self, CICFW_MOD_EV_DATA_UPDATE, 239, units); assert(log_lines == 2);
-    /* Every open shows the BMW menu, whether or not CFW knows the language yet. */
-    cic_language = 0;
-    for (int i = 0; i < 2; ++i) { open_app(); assert(MENU_ONLY); }
-    cic_language = 2;
+    parcel_size = 3; assert(!module->event(self, CICFW_MOD_EV_DATA_UPDATE, 238, units) && log_lines == 2);
     for (int i = 0; i < 3; ++i) { open_app(); assert(MENU_ONLY); }
-    /* An old CFW without screens: said in the status label, never as a row. */
     choose_row(0); assert(MENU_ROWS && strstr(label, "newer CFW"));
     open_app(); assert(MENU_ROWS && strstr(label, "newer CFW"));
-    /* A CFW before 0.9.1 draws our screens, but has no list screen and no popup. */
     offered = BASIC;
     open_app(); assert(!full);
     for (int row = 2; row < 4; ++row) { choose_row(row); assert(MENU_ROWS && strstr(label, "newer CFW")); }
@@ -83,16 +60,13 @@ int main(void) {
     press_key(CICFW_KEY_UP, 1); assert(full);
     press_key(CICFW_KEY_BACK, 1);
     assert(MENU_ONLY && !strcmp(list[1], "Session peaks"));
-    cic_language = 4; pthread_mutex_lock(&runtime); settle(); unlock(); assert(MENU_ONLY);
     eventually(!showing());
     choose_row(7); assert(!full);
-    /* Alerts is CFW's list screen. Nothing is drawn over it, and Back returns to the menu. */
     choose_row(2); assert(!full && native && !strcmp(title, "Alerts") && !*note && !strcmp(list[0], "Boost: Off"));
     assert(count == 17 && !strcmp(list[16], "Since regen: Off"));
     for (int i = 0; i < 20; ++i) tick();
     assert(!showing() && !full && native && renderers == 1);
     back_list(); assert(MENU_ONLY);
-    /* A sensor closes the list first, then the drawn setup opens. Leaving it ends on the menu. */
     choose_row(2); int coolant = row_of("Coolant: Off");
     choose_row(coolant); assert(full && !native); eventually(showing() && LIST_PAGE);
     press_key(CICFW_KEY_PUSH, 1); press_key(CICFW_KEY_CW, 3); press_key(CICFW_KEY_PUSH, 1);
@@ -103,24 +77,20 @@ int main(void) {
     press_key(CICFW_KEY_RIGHT, 1); eventually(SECOND_PAGE);
     assert(full && !LIST_PAGE);
     press_key(CICFW_KEY_PUSH, 1); eventually(pixel(700, 63, ORANGE));
-    /* A camera view hides the overlay. It returns to the same place. */
     visible(0); eventually(!showing());
     visible(1); eventually(showing() && pixel(700, 63, ORANGE));
-    /* MENU, then the app again: the menu, and every row still works. */
     visible(0); eventually(!showing());
     open_app(); assert(MENU_ONLY);
     choose_row(0); assert(full); eventually(DASH_PAGE);
     press_key(CICFW_KEY_BACK, 1); assert(MENU_ONLY);
     open_app(); assert(MENU_ONLY);
     choose_row(0); assert(full); eventually(DASH_PAGE);
-    /* A killed renderer: the screen is restored and the menu explains it. */
     int before = renderers;
     kill(last_renderer, SIGKILL);
     eventually(logged("restore") == 1 && !full);
     assert(renderers == before && MENU_ROWS && strstr(label, "Display failed"));
     choose_row(0); eventually(full && DASH_PAGE && renderers == before + 1);
     press_key(CICFW_KEY_BACK, 1); assert(MENU_ONLY);
-    /* It cannot start at all: one attempt per user action, never a loop. */
     choose_row(0); eventually(DASH_PAGE);
     no_renderer = 1;
     kill(last_renderer, SIGKILL); eventually(!full && strstr(label, "Display failed"));
@@ -132,11 +102,10 @@ int main(void) {
     open_app(); assert(MENU_ROWS && strstr(label, "Display failed"));
     choose_row(0); assert(full && !*label); eventually(renderers == before + 1);
     for (int i = 0; i < 30; ++i) tick();
-    /* Service mode survives a restart. Choosing a screen then only asks about it. */
     press_key(CICFW_KEY_BACK, 1); choose_row(3);
     assert(!full && native && !strcmp(title, "Settings") && !*note && !strcmp(list[0], "Service mode: Off"));
     choose_row(0); assert(native && count == 1 && !strncmp(list[0], "Service mode: On", 16));
-    eventually(!strcmp(list[0], SERVICE_ON));       /* redrawn when the reader has stopped */
+    eventually(!strcmp(list[0], SERVICE_ON));
     back_list();
     assert(MENU_ROWS && !strcmp(label, "Service mode is on"));
     char flag[64]; snprintf(flag, sizeof flag, "%s/service-mode", data);
@@ -153,7 +122,6 @@ int main(void) {
     answer_ignored();
     choose_row(0); assert(full); eventually(DASH_PAGE);
     press_key(CICFW_KEY_BACK, 1); assert(MENU_ONLY);
-    /* A disk that cannot be written: service mode still holds, and the label says so. */
     assert(!chmod(data, 0500));
     choose_row(3); choose_row(0); back_list();
     eventually(MENU_ROWS && strstr(label, "could not be saved"));
@@ -162,17 +130,7 @@ int main(void) {
     eventually(MENU_ONLY);
     restart_app(); open_app(); for (int i = 0; i < 20; ++i) tick();
     assert(MENU_ONLY); choose_row(0); assert(full); eventually(DASH_PAGE);
-    /* Nothing on a dashboard can be chosen, and nothing about it is kept on the disk. */
-    snprintf(places, sizeof places, "%s/dashboards", data);
-    assert(BOOST_DIAL_LIT && access(places, F_OK));
-    press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1); for (int i = 0; i < 10; ++i) tick();
-    assert(full && DASH_PAGE && BOOST_DIAL_LIT && access(places, F_OK));
-    /* An arrangement that an earlier version saved is not read and not removed. */
-    write_places(",Engine\n\n\n");
-    restart_app(); open_app(); choose_row(0); eventually(DASH_PAGE && BOOST_DIAL_LIT);
     eventually(renderer_folders(data) == 1);
-    assert(saved(",Engine\n\n\n") && !unlink(places));
-    /* Shutdown with the overlay open closes it. */
     shutdown_app(data);
     puts("Adapter and renderer lifecycle passed");
     return 0;

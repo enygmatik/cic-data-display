@@ -1,8 +1,3 @@
-/* Host-only: saves screens drawn by the firmware renderer as PPM files.
- *   screens [--fahrenheit] DIR                                 every screen, with test values
- *   screens [--fahrenheit] [--engine TEXT] DIR CURRENT PEAKS   the last instant and maxima of a recording
- * TEXT is the engine as the reader names it, such as "DME / MSV70 N52". Without it the pages are a diesel's.
- * Prints one "file<TAB>caption" line per screen. */
 #include "draw.h"
 #include "values.h"
 #include <stdio.h>
@@ -46,18 +41,30 @@ static int load(const char *path, struct DashboardFrame *f) {
     if (in) fclose(in);
     return in && got == EOF ? 0 : -1;
 }
+static const char *title(int page) {
+    static const struct { int engine; const char *title; int count; signed char sensors[8]; } groups[] = {
+#define G(engine, title, limit, ...) {ENGINE_##engine, title, sizeof((signed char[]){__VA_ARGS__}), {__VA_ARGS__}},
+#include "groups.def"
+#undef G
+    };
+    int shows[MAX_PLACES], engine = ui.engine ? ui.engine : ENGINE_DIESEL;
+    ui_places(&ui, page, shows);
+    for (unsigned g = 0; g < sizeof groups / sizeof *groups; ++g)
+        for (int k = 0; groups[g].engine == engine && k < groups[g].count; ++k)
+            if (groups[g].sensors[k] == shows[0]) return groups[g].title;
+    return "";
+}
 static void pages(const char *what) {
-    static const char *const names[MAX_DASHBOARDS] = {"Engine", "Air and fuel", "Filter"};
     for (int i = 0, n = ui_pages(&ui); i < n; ++i) {
         char caption[80];
-        snprintf(caption, sizeof caption, "%s: %s", what, names[i]);
+        snprintf(caption, sizeof caption, "%s: %s", what, title(i));
         shot(caption);
         key(UI_RIGHT, 0);
     }
 }
 static void begin(const struct DashboardFrame *frame) {
     memset(&ui, 0, sizeof ui);
-    ui.recorded = 1;
+    ui_identify(&ui, "DDE / D73N57B0 N57", 0x03ffffffu);
     ui_select(&ui, 0);
     ui_sample(&ui, frame);
 }
@@ -89,7 +96,6 @@ int main(int argc, char **argv) {
     pages("Petrol turbo");
     ui_identify(&ui, "DME / MSV70 N52", ~0u);
     pages("Naturally aspirated");
-    ui.recorded = 0;
     unsigned few = sensor_inputs(ENGINE_RPM) | sensor_inputs(COOLANT_C) | sensor_inputs(INTAKE_C) | sensor_inputs(AIRFLOW);
     struct DashboardFrame partial = frame;
     for (int i = 0; i < SENSOR_COUNT; ++i) partial.sensors[i].valid = sensor_inputs(i) && !(sensor_inputs(i) & ~few);
@@ -97,7 +103,7 @@ int main(int argc, char **argv) {
     ui_sample(&ui, &partial);
     pages("An engine with few sensors");
     begin(&frame);
-    frame.sensors[EXHAUST_C].value = 612; frame.sensors[ENGINE_RPM].value = 4120;
+    frame.sensors[EXHAUST_C].value = 612;
     ui_sample(&ui, &frame);
     test_frame(&frame);
     ui_sample(&ui, &frame);
@@ -117,7 +123,7 @@ int main(int argc, char **argv) {
     coolant(101); shot("Above the maximum: a warning opens over any screen");
     key(UI_PUSH, 0); shot("After OK the reading stays red");
     ui_suspend(&ui);
-    ui.recorded = 0; ui.link = LINK_SEARCHING; ui.capabilities = 0;
+    ui.engine = ENGINE_UNKNOWN; ui.link = LINK_SEARCHING; ui.capabilities = 0;
     shot("No engine data yet: the reason is shown");
     ui.link = LINK_NO_ANSWER; shot("No engine data: the engine does not answer");
     return 0;

@@ -1,4 +1,3 @@
-"""Show screens drawn by the firmware renderer in a self-contained page."""
 import argparse
 import base64
 import csv
@@ -18,7 +17,6 @@ OUT = ROOT / "out"
 
 
 def png(ppm):
-    """Lossless PNG from a binary PPM, standard library only."""
     header, pixels = ppm.split(b"\n", 1)
     magic, width, height, depth = header.split()
     width, height = int(width), int(height)
@@ -34,7 +32,6 @@ def png(ppm):
 
 
 def screens(flags, recording=None):
-    """Return (caption, PNG) pairs. recording holds encoded current values and maxima."""
     with tempfile.TemporaryDirectory(dir=OUT) as folder:
         args = [OUT / "screens", *flags, folder]
         for name, data in zip(("current", "peaks"), recording or ()):
@@ -47,13 +44,7 @@ def screens(flags, recording=None):
 
 
 def named(profile):
-    """The engine as the reader names it. The app chooses the pages from this text."""
     return f"{'DDE' if profile.signals == DIESEL else 'DME'} / {profile.ecu} {profile.family}"
-
-
-def formatted(data, flags):
-    rows = subprocess.check_output([OUT / "frame", "--all", *flags], input=data, encoding="utf-8")
-    return dict(line.split(": ", 1) for line in rows.splitlines())
 
 
 def main():

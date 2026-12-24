@@ -1,4 +1,3 @@
-/* Approved screens from docs/ui/ui-demo.html, in a 1280 x 480 space. */
 #include "draw.h"
 #include "gauges.h"
 #include "widgets.h"
@@ -11,10 +10,8 @@ static void divider(float x, float y) {
     rect(x, y, 624, 2, p);
 }
 
-/* An open panel is opaque from the end of the dimmed part to the right edge. */
 static int under_panel(const struct Ui *ui, float left) { return ui->popup && left >= 450; }
 
-/* One reading of the page: the current value against its limits, or the highest of the session. */
 static void cell(const struct Ui *ui, int i, float left, float middle, int peak) {
     const struct DashboardFrame *f = peak ? &ui->peaks : &ui->now;
     if (under_panel(ui, left)) return;
@@ -38,11 +35,10 @@ static void helper(const struct Ui *ui, int peak) {
     text(DASH_FONT, 107, 454, page, 31, 1, ORANGE);
 }
 
-/* Why the readings are empty. */
 static const char *link_text(const struct Ui *ui) {
     static const char *const texts[] = {"", "Finding the engine...", "Diagnosis not available", "No answer. Ignition on?",
                                         "Lost. Reconnecting...", "Engine not supported", "Stopped. Reopen app"};
-    return ui->recorded ? "" : texts[ui->link];
+    return texts[ui->link];
 }
 
 static void link_box(const struct Ui *ui) {
@@ -79,6 +75,7 @@ static void dashboard(const struct Ui *ui, int peak) {
     size_t size = (size_t)width * (size_t)height * 4;
     if (cache && cached_width == width && cached_height == height) memcpy(bgra, cache, size);
     else {
+        canvas_clear();
         rect(0, 0, WIDTH, HEIGHT, navy);
         free(cache);
         if ((cache = malloc(size))) memcpy(cache, bgra, size);
@@ -104,7 +101,6 @@ static void dashboard(const struct Ui *ui, int peak) {
     if (!peak) link_box(ui);
 }
 
-/* One panel row. Rows with info set cannot be selected. */
 struct Row {
     const char *label;
     char value[CICFW_ROW_MAX];
@@ -153,14 +149,12 @@ static void panel_row(const struct Row *r, int slot, int focused, int editing) {
         boxed(800, y + 5, 380, ROW - 11, 0x0d1219, focused && editing ? 4 : 2, focused && editing ? ORANGE : 0x5c6c7e);
         text(PANEL_FONT, 990, y + 38, r->value, 33, 1, ink);
         if (focused && editing) arrows(836, 1144, y + 25, 12, 9, ORANGE);
-    } else if (r->value[0])
-        text(PANEL_FONT, RIGHT - 24, y + 38, r->value, 32, 2, strcmp(r->value, "Off") ? WHITE : 0x94a1b0);
+    }
     if (!focused) return;
     frame(LEFT, y + 1, editing ? 306 : RIGHT - LEFT, ROW - 3, editing ? 2 : 4, editing ? 0x9a5631 : ORANGE);
     connector(y + ROW / 2, LEFT);
 }
 
-/* The controller in front of a panel, with the light around it and the two ways it turns. */
 static void controller(void) {
     circle(405, 268, 70, solid(0x10151c, 1));
     ring(405, 268, 66, 5, sheen(202, 132, .7f));
@@ -184,15 +178,14 @@ static void panel(const char *title, const char *clock, const struct Row *rows, 
     controller();
 }
 
-/* The list a panel was opened from, left of the curve. */
-static void parent(const char *title, const char *const *names, int count, int current) {
+static void parent(const char *const *names, int count, int current) {
     struct Paint arc = {0, -4, 0, 488, 0, 1, 3, {{0, 0x26313d}, {.5f, 0x64798c}, {1, 0x26313d}}, 0};
     int start = current - 3 > count - 7 ? count - 7 : current - 3;
     if (start < 0) start = 0;
     canvas_side(-1);
     rect(0, 0, 450, HEIGHT, solid(0x0d1016, 1));
     rect(60, 55, 330, 2, solid(0x38424e, 1));
-    text(PANEL_FONT, 120, 39, title, 32, 0, 0x93a0ae);
+    text(PANEL_FONT, 120, 39, "Alerts", 32, 0, 0x93a0ae);
     for (int i = 0; i < 7 && start + i < count; ++i) {
         text(PANEL_FONT, 196, (float)(107 + i * 58), names[start + i], 32, 0, 0x8995a3);
         if (start + i == current) tick(158, (float)(97 + i * 58), 0xb9c6d3, 4);
@@ -238,7 +231,7 @@ static void editor(const struct Ui *ui, const char *clock) {
     rows[UI_MAX_ON].check = 1 + d->has_max;
     rows[UI_MIN_ON].check = 1 + d->has_min;
     rows[UI_NOTIFY].check = 1 + (d->alert && d->has_max);
-    parent("Alerts", names, n, current);
+    parent(names, n, current);
     panel(signals[ui->sensor].name, clock, rows, UI_FIELDS, ui->focus, ui->editing);
 }
 
@@ -268,7 +261,6 @@ static void popup(const struct Ui *ui, const char *clock) {
     panel(title, clock, rows, n, focus, 0);
 }
 
-/* A quadratic curve as a line, for small marks. */
 static void bend(float x, float y, float way, const float c[3][2], float width) {
     float p[9][2];
     curve(p, 9, c);
@@ -279,7 +271,6 @@ static void bend(float x, float y, float way, const float c[3][2], float width) 
     stroke((const float (*)[2])p, 9, width, 0);
 }
 
-/* The open book with an arrow at both ends of the BMW message strip. */
 static void book(float x, float y, float way) {
     const float page[4][3][2] = {{{0, -10}, {-9, -16}, {-19, -12}}, {{-19, 10}, {-9, 6}, {0, 12}},
                                  {{0, 12}, {9, 6}, {19, 10}}, {{19, -12}, {9, -16}, {0, -10}}};
@@ -295,7 +286,6 @@ static void book(float x, float y, float way) {
     fill(solid(0x66717d, 1));
 }
 
-/* A warning fills the screen, laid out like a BMW Check Control message. The reading stays live. */
 static void warning(const struct Ui *ui) {
     const float lead[3][2] = {{128, 132}, {134, 118}, {146, 118}};
     int i = ui->alert_sensor;
@@ -309,9 +299,8 @@ static void warning(const struct Ui *ui) {
     }
     strip[26][0] = 0;
     strip[26][1] = HEIGHT;
-    polygon((const float (*)[2])strip, 27, 0);
+    polygon((const float (*)[2])strip, 27);
     fill(solid(0x161b22, 1));
-    /* Faint rings, only where they cross the strip. */
     for (int k = 0; k < 13; ++k) {
         int n = 0;
         for (int a = 0; a <= 48; ++a) {
@@ -351,12 +340,15 @@ static void warning(const struct Ui *ui) {
 void draw_ui(const struct Ui *ui, const char *clock, unsigned char *bgra, int width, int height) {
     if (!canvas_begin(bgra, width, height)) return;
     if (ui->popup == UI_ALERT) {
+        canvas_clear();
         warning(ui);
         return;
     }
     if (ui->screen == UI_DASH || ui->screen == UI_PEAKS) dashboard(ui, ui->screen == UI_PEAKS);
-    else if (ui->screen == UI_EDITOR) editor(ui, clock);
-    else rect(0, 0, WIDTH, HEIGHT, fade(0, HEIGHT, 0x3a4452, 0xa4b1c1));
+    else {
+        canvas_clear();
+        if (ui->screen == UI_EDITOR) editor(ui, clock);
+    }
     if (ui->popup) popup(ui, clock);
 }
 
@@ -370,7 +362,6 @@ static struct Area join(struct Area a, struct Area b) {
     return a;
 }
 
-/* Compares 16-pixel tiles. Joins areas when the extra pixels cost less than another transfer. */
 int changed_areas(const unsigned char *before, const unsigned char *after, int width, int height,
                   struct Area areas[MAX_AREAS]) {
     enum { TILE = 16, TRANSFER = 4096 };

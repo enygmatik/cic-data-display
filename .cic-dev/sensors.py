@@ -16,7 +16,6 @@ ICONS = {
         M43 24L29 44H5V27""",
 }
 
-# Solid details for the intercooler, thermometers and oil spout.
 FILLS = {
     "Intake": """M8 9Q2 10 2 16V21L8 39Z M40 9Q46 10 46 16V21L40 39Z
         M-6 12H0V19H-6Z M48 12H54V19H48Z""",
@@ -25,7 +24,6 @@ FILLS = {
         M50 31C49 35 45.5 38 45.5 41a4.5 4.5 0 0 0 9 0C54.5 38 51 35 50 31Z""",
 }
 
-# Target markers and bank numbers distinguish related readings without captions.
 GAUGE = "M6 35A20 20 0 1 1 42 35H6 M24 31L33 16 M9 23H13 M24 8V12 M39 23H35"
 RAIL = "M4.2 20.8A11 11 0 1 1 19.8 20.8 M47.5 7.5L52.5 12.5L47.5 17.4L50 19.9L38.7 31.2L36.9 29.4L27.4 35.5L24.5 32.6L30.6 23.1L28.8 21.3L40.1 10L42.6 12.5Z M36.6 13.5L46.5 23.4 M32.3 17.8L42.2 27.7 M23.1 36.9L18.2 41.8 M26.7 39L26.7 46.1 M21 33.3L13.9 33.3"
 TARGET = "M32 39H46 M39 32V46"
@@ -55,7 +53,6 @@ for number in range(1, 7):
 for number in (1, 2):
     ICONS[f"Lambda {number}"] = "M4 6Q12 5 15 15L26 41 M15 16L4 41"
 
-# The dial page uses these only where a dial is not shown.
 NEEDLE = "M19 6L14.2 15.2L9.8 10.8Z"
 FILLS.update({"Rail": NEEDLE, "Target rail": NEEDLE, "Fuel supply": NEEDLE})
 ICONS["Boost"] = GAUGE

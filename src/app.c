@@ -1,6 +1,4 @@
-/* CFW module adapter. The HMI thread only updates struct Ui under a short lock.
- * One thread owns the renderer process, another one the data source.
- * Alerts, Settings and the service question are CFW's BMW screens (0.9.1). They only open from a
+/* Alerts, Settings and the service question are CFW's BMW screens (0.9.1). They only open from a
  * press or an answer, and CFW shows nothing drawn while its list screen is open. */
 #include "app.h"
 #include "transport.h"
@@ -48,20 +46,20 @@ struct App {
     char dir[384], data[384], gfx[256];
     struct Ui ui;
     unsigned revision;
-    unsigned generation;        /* bumped when the user or BMW brings the app forward */
+    unsigned generation;
     uint32_t keep_from;
     enum Front front;
     int leaving, failed, closed, threads;
-    pthread_t reader;           /* the source thread, the only one that calls refresh */
+    pthread_t reader;
     int loaded;
-    int unsaved;                /* service mode could not be written to the disk */
-    int refused;                /* a screen was chosen that this CFW cannot show */
-    int then;                   /* the BMW list is closing to make room for a drawn screen */
-    int labelled;               /* the BMW status label holds our text */
+    int unsaved;
+    int refused;
+    int then;
+    int labelled;
     char identity[192];
-    char menu[CICFW_ROW_MAX];   /* first row as last drawn */
+    char menu[CICFW_ROW_MAX];
     uint32_t menu_at;
-    char units[64];             /* last logged unit setting */
+    char units[64];
 };
 
 uint32_t now_ms(void) {
@@ -153,14 +151,12 @@ struct Need app_need(struct App *app) {
     return need;
 }
 
-/* A BMW list shows an alert as its first row. Returns nonzero when the first row changed. */
 static int menu_changed(struct App *app) {
     struct Ui copy = app->ui;
     char rows[5][CICFW_ROW_MAX];
     if (app->front != MENU || app->closed) return 0;
     ui_rows(&copy, rows, 5);
     int appeared = copy.menu_alert != app->ui.menu_alert;
-    /* A live value is redrawn once a second at most. */
     if (!strcmp(rows[0], app->menu) || (copy.menu_alert && !appeared && now_ms() - app->menu_at < 1000)) return 0;
     return 1;
 }
@@ -171,12 +167,13 @@ void app_publish(struct App *app, const struct DashboardFrame *frame, unsigned c
     int changed = 0;
     if (identity) {
         int engine = app->ui.engine;
-        if (strcmp(identity, app->identity)) {
+        int renamed = strcmp(identity, app->identity) != 0;
+        if (renamed) {
             if (*app->identity) ui_new_session(&app->ui);
             snprintf(app->identity, sizeof app->identity, "%s", identity);
         }
         changed = app->ui.capabilities != capabilities;
-        ui_identify(&app->ui, identity, capabilities);
+        if (renamed || changed || !engine) ui_identify(&app->ui, identity, capabilities);
         changed |= app->ui.engine != engine;
     }
     if (ui_sample(&app->ui, frame) || changed) ++app->revision;
@@ -246,7 +243,7 @@ static void *source_thread(void *arg) {
             int saved = save_service(app, service);
             stored = service;
             pthread_mutex_lock(&app->lock);
-            int redraw = app->unsaved == saved;     /* the status label changes */
+            int redraw = app->unsaved == saved;
             app->unsaved = !saved;
             closed = app->closed;
             pthread_mutex_unlock(&app->lock);
@@ -294,7 +291,6 @@ static int open_renderer(struct App *app, struct Renderer *r) {
     return r->pid > 0 ? 0 : -1;
 }
 
-/* A renderer that died with the overlay open must not leave it on the screen. */
 static void restore_screen(struct App *app) {
     char path[400];
     snprintf(path, sizeof path, "%s/renderer", app->dir);
@@ -312,14 +308,12 @@ static void leave(struct App *app) {
     app->request_leave(app->ctx);
 }
 
-/* Returns the generation that failed, so that only a new user action retries. */
 static unsigned failure(struct App *app) {
     pthread_mutex_lock(&app->lock);
     unsigned generation = app->generation;
     app->failed = 1;
     app->ui.screen = UI_MENU;
     app->ui.popup = UI_NONE;
-    /* While another BMW screen is in front, leaving waits until it is gone. */
     if (app->front == SHOWN && !app->closed) leave(app);
     pthread_mutex_unlock(&app->lock);
     return generation;
@@ -328,7 +322,6 @@ static unsigned failure(struct App *app) {
 static void show(struct App *app, struct Renderer *r) {
     struct sockaddr_un address;
     pthread_mutex_lock(&app->lock);
-    /* An alert opened from the menu can end by itself. */
     if (app->front == SHOWN && !ui_fullscreen(&app->ui) && !app->leaving) leave(app);
     int visible = app->front == SHOWN && ui_fullscreen(&app->ui);
     unsigned revision = app->revision;
@@ -343,7 +336,6 @@ static void show(struct App *app, struct Renderer *r) {
     memset(&address, 0, sizeof address);
     address.sun_family = AF_UNIX;
     snprintf(address.sun_path, sizeof address.sun_path, "%.90s/view", r->folder);
-    /* A full queue is retried with a newer snapshot on the next tick. */
     if (sendto(r->fd, &r->message, sizeof r->message, 0, (struct sockaddr *)&address, sizeof address) !=
         (ssize_t)sizeof r->message) return;
     r->visible = visible;
@@ -474,7 +466,6 @@ static int rows(void *state, char out[][CICFW_ROW_MAX], int max) {
 #define OFFERS(h, call, capability) ((h)->struct_size >= offsetof(CicFwHostV1, call) + sizeof (h)->call && \
                                       (h)->call && ((h)->capabilities & (capability)))
 
-/* Brings CFW to what the press asked for. listed: its list screen was open before the press. */
 static void present(struct App *app, int listed) {
     const CicFwHostV1 *h = app->host;
     struct Ui *ui = &app->ui;
@@ -508,7 +499,7 @@ static int press(void *state, int row) {
     pthread_mutex_lock(&app->lock);
     app->refused = (app->host->capabilities & NEEDED) != NEEDED;
     if (!app->refused && app->front == MENU) {
-        if (app->then) {        /* the list never closed: start again from the menu */
+        if (app->then) {
             app->then = 0;
             app->ui.screen = UI_MENU;
             app->ui.popup = UI_NONE;
@@ -517,7 +508,7 @@ static int press(void *state, int row) {
         ui_select(&app->ui, row);
         present(app, listed);
         ++app->revision;
-        pthread_cond_broadcast(&app->wake);     /* service mode may have changed */
+        pthread_cond_broadcast(&app->wake);
     }
     pthread_mutex_unlock(&app->lock);
     return CICFW_SEL_STAY;
@@ -539,7 +530,7 @@ static void key(struct App *app, const CicFwKeyEventV1 *k) {
     else if (k->key == CICFW_KEY_RIGHT) ui_key(&app->ui, UI_RIGHT, 0, now_ms());
     else if (k->key == CICFW_KEY_LEFT) ui_key(&app->ui, UI_LEFT, 0, now_ms());
     else return;
-    pthread_cond_broadcast(&app->wake);     /* service mode may have changed */
+    pthread_cond_broadcast(&app->wake);
     if (memcmp(&before, &app->ui, sizeof before)) ++app->revision;
     if (ui_fullscreen(&app->ui)) return;
     app->leaving = 1;

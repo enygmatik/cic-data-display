@@ -3,7 +3,6 @@ import argparse
 from dataclasses import dataclass
 import re
 
-# Signal numbers of the engine reader. Boost requires a relative value in the log.
 NAMES = {0: "RPM", 1: "coolant", 2: "oil", 9: "intake", 12: "exhaust", 32: "boost"}
 BASE = frozenset({0, 1, 2, 9})
 TURBO = BASE | {32}
@@ -21,8 +20,6 @@ class Profile:
         return f"{self.family} / {self.ecu} · {available}"
 
 
-# Derived from the ECU inventory linked in docs/vehicle-data.md.
-# Only primary engine ECUs. Each key is a full identity, never a chassis guess.
 PROFILES = {}
 
 
@@ -35,7 +32,6 @@ def register(family, ecu, signals, variant, indexes):
         PROFILES[key] = Profile(family, ecu, signals)
 
 
-# Diesel. Variant and diagnostic index are hex strings, including leading zeros.
 register("M57N2", "D60M57A0", DIESEL, "4C52", "0060")
 register("M57N2", "D62M57A0", DIESEL, "4C53", "0050")
 register("M57N2", "D62M57B0", DIESEL, "4C53", "0010 0011 0012 0020 0030")
@@ -65,7 +61,6 @@ register("N57", "D72N47A0", DIESEL, "", "0F1920")
 register("N57", "D70BX7A0", DIESEL, "", "0F1FA0")
 register("N47/N57", "D75BX7A0", DIESEL, "", "0F1F70 0F1F80")
 
-# Petrol. Shared variants use the conservative intersection of available readings.
 register("N43", "MSD80N43", BASE, "3636", "0000 0010")
 register("N43", "MSD80N43", BASE, "5450", "0000 0010")
 register("N46", "MEV17N46", BASE, "3144", "0000 0001")
@@ -128,4 +123,4 @@ if __name__ == "__main__":
             print(selected(args).describe())
         except ValueError as exc:
             parser.error(str(exc))
-    print("Offline candidates only. Live acquisition is disabled.")
+    print("Offline candidates only.")

@@ -1,7 +1,3 @@
-"""Build the real app and lay out usb/ for copying to a stick. Never touches a device.
-
-Downloads the pinned upstream files when they are missing from .local/. Everything
-downloaded or built stays in ignored folders. NOTICE.md lists whose work it is."""
 from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
@@ -32,7 +28,6 @@ CFW_FILES = {"copie_scr.sh", "LEEME.TXT", *("CFW/" + name for name in (
 
 
 def fetch(name, folder):
-    """Returns the pinned file, downloading it once. The digest is checked every time."""
     url, digest = PINNED[name]
     path = folder / name
     if not path.exists():
@@ -48,7 +43,6 @@ def fetch(name, folder):
 
 
 def sources(path, folder):
-    """Unpacks what the collector is built from."""
     with zipfile.ZipFile(path) as z:
         for item in z.namelist():
             name = PurePosixPath(item).relative_to(f"cic-live-monitor-{COMMIT}")
@@ -61,7 +55,6 @@ def sources(path, folder):
 
 
 def check_notices(monitor):
-    """A new pin may bring other terms. Ours must repeat them exactly."""
     ours = (toolchain.ROOT / "NOTICE.md").read_text(encoding="utf-8")
     required = [line.strip() for line in (monitor / "NOTICE.md").read_text(encoding="utf-8").splitlines()
                 if line.startswith("Required Notice:")]
@@ -72,7 +65,6 @@ def check_notices(monitor):
 
 
 def stage():
-    # Only a folder this script made may be replaced.
     if DEST.exists() and not (DEST / "SHA256SUMS").is_file():
         raise ValueError(f"{DEST} was not made by this script. Move it away first")
     downloads = toolchain.LOCAL / "upstream"

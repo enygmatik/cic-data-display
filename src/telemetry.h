@@ -4,7 +4,6 @@
 #include "readings.h"
 #include <stddef.h>
 
-/* Signals from one local collector session. No ECU addressing in display code. */
 struct Measurement {
     double value;
     uint32_t stamp;
@@ -13,8 +12,7 @@ struct Measurement {
 
 struct Telemetry {
     struct Measurement data[32];
-    struct Measurement turning, power;  /* previous RPM, and kW at the time of a torque reading */
-    unsigned capabilities, epoch;
+    unsigned capabilities;
     int identified;
     enum Link link;
     char identity[192];
@@ -22,6 +20,5 @@ struct Telemetry {
 
 #define ENGINE_INPUTS 0x121fu  /* RPM, coolant, oil, MAP, ambient, IAT, EGT */
 int telemetry_receive(struct Telemetry *t, const char *packet, size_t size, uint32_t now);
-void telemetry_frame(const struct Telemetry *t, uint32_t now, enum TemperatureUnit unit,
-                     struct DashboardFrame *frame);
+void telemetry_frame(const struct Telemetry *t, uint32_t now, struct DashboardFrame *frame);
 #endif

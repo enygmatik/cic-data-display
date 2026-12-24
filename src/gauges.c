@@ -12,8 +12,6 @@ static const struct Scale *scale_of(int sensor) {
     return 0;
 }
 
-int has_dial(int sensor) { return scale_of(sensor) != 0; }
-
 void sensor_dial(const struct Ui *ui, int sensor, float x, float y, float size) {
     const struct Scale *scale = scale_of(sensor);
     const struct Signal *s = &signals[sensor];

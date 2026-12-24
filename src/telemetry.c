@@ -1,4 +1,3 @@
-/* Consumer of the documented N57/1 collector interface. See docs/engine-data.md. */
 #include "telemetry.h"
 #include <n57/core.h>
 #include <errno.h>
@@ -14,10 +13,8 @@ static const struct Signal *definition(unsigned id) {
 }
 
 static void reset(struct Telemetry *t) {
-    unsigned epoch = t->epoch + 1;
     enum Link link = t->link;
     memset(t, 0, sizeof *t);
-    t->epoch = epoch;
     t->link = link;
 }
 
@@ -58,24 +55,7 @@ static int integer(const char *s, uint32_t *value) {
 /* As upstream: a slow controller needs seconds for one round, and lost ones are reported with X. */
 static uint32_t lifetime(unsigned id) { return 3 * definition(id)->lifetime; }
 
-static int relevant(unsigned id) {
-    return id < 32;
-}
-
-/* RPM and torque are usually read several requests apart. Take RPM on the line between the
- * readings before and after the torque reading, so that both belong to the same moment. */
-static void derive_power(struct Telemetry *t) {
-    const struct Measurement *a = &t->turning, *b = &t->data[RPM], *torque = &t->data[TORQUE];
-    uint32_t span = b->stamp - a->stamp, at = torque->stamp - a->stamp;
-    double rpm = b->value;
-    if (!b->valid || !torque->valid) return;
-    if (torque->stamp != b->stamp) {
-        if (!a->valid || !span || span > 3000 || at > span) return;
-        rpm = a->value + (b->value - a->value) * at / span;
-    }
-    double kw = rpm * torque->value * 0.00010471975511966;
-    t->power = (struct Measurement){kw, torque->stamp, kw >= -200 && kw <= 600};
-}
+static int from_collector(unsigned id) { return id < 32; }
 
 int telemetry_receive(struct Telemetry *t, const char *packet, size_t size, uint32_t now) {
     char buf[192], *cursor, *fields[6];
@@ -112,9 +92,8 @@ int telemetry_receive(struct Telemetry *t, const char *packet, size_t size, uint
         token = strtok_r(NULL, " ", &cursor);
     }
     uint32_t id, stamp, source;
-    if (n == 2 && !strcmp(fields[0], "X") && integer(fields[1], &id) && relevant(id)) {
+    if (n == 2 && !strcmp(fields[0], "X") && integer(fields[1], &id) && from_collector(id)) {
         t->data[id].valid = 0;
-        if (id == RPM || id == TORQUE) t->turning.valid = t->power.valid = 0;
         return 1;
     }
     if (n != 5 || !integer(fields[3], &stamp) || !integer(fields[4], &source) ||
@@ -126,12 +105,11 @@ int telemetry_receive(struct Telemetry *t, const char *packet, size_t size, uint
             torque < -300 || torque > 1000) return 0;
         id = RPM;
     } else if (strcmp(fields[0], "S") || !integer(fields[1], &id) ||
-               !relevant(id) || !number(fields[2], &value)) return 0;
+               !from_collector(id) || !number(fields[2], &value)) return 0;
     const struct Signal *limit = definition(id);
     struct Measurement *m = &t->data[id];
     if (!(t->capabilities & (1u << id)) || now - stamp > lifetime(id) ||
         (m->valid && now - stamp > now - m->stamp)) return 0;
-    if (id == RPM && m->valid && m->stamp != stamp) t->turning = *m;
     m->valid = value >= limit->min && value <= limit->max;
     m->value = value;
     m->stamp = stamp;
@@ -139,7 +117,6 @@ int telemetry_receive(struct Telemetry *t, const char *packet, size_t size, uint
     if (paired && m->valid && (t->capabilities & (1u << TORQUE)) &&
         (!other->valid || now - stamp <= now - other->stamp))
         *other = (struct Measurement){torque, stamp, 1};
-    if (id == RPM) derive_power(t);
     return m->valid;
 }
 
@@ -156,18 +133,13 @@ static uint32_t older(const struct Telemetry *t, unsigned a, unsigned b, uint32_
     return now - x > now - y ? x : y;
 }
 
-void telemetry_frame(const struct Telemetry *t, uint32_t now, enum TemperatureUnit unit,
-                     struct DashboardFrame *frame) {
+void telemetry_frame(const struct Telemetry *t, uint32_t now, struct DashboardFrame *frame) {
     memset(frame, 0, sizeof *frame);
-    frame->unit = unit;
     for (int i = 0; i < SENSOR_COUNT; ++i) {
         unsigned id = signals[i].id;
-        if (!relevant(id) || !fresh(t, id, now)) continue;
-        int scale = signals[i].decimals == 2 ? 100 : signals[i].decimals ? 10 : 1;
-        frame->sensors[i] = (struct Reading){nearest(t->data[id].value * scale), 1, t->data[id].stamp};
+        if (!from_collector(id) || !fresh(t, id, now)) continue;
+        frame->sensors[i] = (struct Reading){nearest(t->data[id].value * sensor_scale(i)), 1, t->data[id].stamp};
     }
-    if (t->power.valid && now - t->power.stamp <= lifetime(TORQUE))
-        frame->sensors[POWER_KW] = (struct Reading){nearest(t->power.value * 10), 1, t->power.stamp};
     if (fresh(t, MAP, now) && fresh(t, AMBIENT, now)) {
         double delta = t->data[MAP].value - t->data[AMBIENT].value;
         if (delta >= -1000 && delta <= 4000)

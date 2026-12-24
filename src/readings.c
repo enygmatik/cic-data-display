@@ -1,6 +1,5 @@
 #include "readings.h"
 
-/* One unit preference per frame. All temperature inputs are whole degrees C. */
 int display_temperature(int celsius, enum TemperatureUnit unit) {
     if (unit != FAHRENHEIT) return celsius;
     int scaled = 9 * celsius + 160;
@@ -19,7 +18,6 @@ int append_text(char *row, int pos, const char *text) {
     return pos;
 }
 
-/* Fixed point keeps the SH4 display independent of locale and floating point. */
 int append_number(char *row, int pos, int number, int decimals) {
     char digits[14];
     int i = sizeof digits - 1;
@@ -52,8 +50,12 @@ int append_reading(char *row, int pos, int i, struct Reading r, enum Temperature
     return *suffix ? append_text(row, append_text(row, pos, " "), suffix) : pos;
 }
 
-void format_sensor(char *row, int i, struct Reading r, enum TemperatureUnit unit) {
-    append_reading(row, append_text(row, append_text(row, 0, signals[i].name), ": "), i, r, unit);
+int sensor_scale(int i) { return signals[i].decimals == 2 ? 100 : signals[i].decimals ? 10 : 1; }
+
+int round_step(long long range, int parts) {
+    long long step = 1;
+    for (int turn = 0; step * parts < range; ++turn) step = turn % 3 == 1 ? step / 2 * 5 : step * 2;
+    return (int)step;
 }
 
 unsigned sensor_inputs(int i) {

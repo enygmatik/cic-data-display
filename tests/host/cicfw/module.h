@@ -1,5 +1,3 @@
-/* Minimal host test double of the CFW module ABI, same member order as the SDK.
- * Never include this directory in a target build. */
 #ifndef HOST_TEST
 #error "Use the official CFW SDK for SH4"
 #endif

@@ -68,7 +68,7 @@ class UsbFolderTests(unittest.TestCase):
         listed = dict(reversed(line.split("  ")) for line in (self.usb / "SHA256SUMS").read_text().splitlines())
         found = {p.relative_to(self.usb).as_posix() for p in self.usb.rglob("*") if p.is_file()}
         self.assertEqual(set(listed), found - {"SHA256SUMS"})
-        live_build.stage()      # its own output may be replaced
+        live_build.stage()
         self.download.assert_not_called()
 
     def test_changed_download_stops_before_the_build(self):

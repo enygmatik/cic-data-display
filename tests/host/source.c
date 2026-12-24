@@ -1,4 +1,3 @@
-/* Test double for src/live.c: fixed readings, so test_app.c covers the adapter alone. */
 #include "app.h"
 #include "values.h"
 

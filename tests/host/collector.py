@@ -1,4 +1,3 @@
-"""Local IPC fixture, no access to a vehicle or upstream executable."""
 import os
 import re
 import socket

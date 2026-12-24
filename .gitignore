@@ -14,9 +14,7 @@ __pycache__/
 
 # Keep this project’s build tools visible despite a global .cic-dev/ ignore.
 !/.cic-dev/
-# Keep local vehicle recordings out of source control.
 *.csv
 
-# Engine reader binary and private profiles
 n57-collect
 *.profile

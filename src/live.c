@@ -1,4 +1,3 @@
-/* Read-only collector session. The collector owns all vehicle access. */
 #include "app.h"
 #include "telemetry.h"
 #include <n57/core.h>
@@ -19,7 +18,7 @@ extern ssize_t test_sendto(int, const void *, size_t, int, const struct sockaddr
 static void publish(struct App *app, const struct Telemetry *t) {
     struct DashboardFrame frame;
     app_link(app, t->link);
-    telemetry_frame(t, now_ms(), CELSIUS, &frame);
+    telemetry_frame(t, now_ms(), &frame);
     app_publish(app, &frame, t->capabilities, t->identified ? t->identity : NULL);
 }
 
@@ -57,7 +56,7 @@ int source_session(struct App *app) {
         }
         uint32_t now = now_ms();
         char next[sizeof page];
-        snprintf(next, sizeof next, "N57/1 PAGE %d %x 0", need.cadence ? N57_ENGINE : 0,
+        snprintf(next, sizeof next, "N57/1 PAGE %d %x 0", need.page ? N57_ENGINE : 0,
                  samples.identified ? need.mask : ENGINE_INPUTS);
         if (strcmp(page, next)) {
             strcpy(page, next);

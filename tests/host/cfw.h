@@ -24,7 +24,7 @@ static CicFwHostV1 host;
 static pthread_mutex_t runtime = PTHREAD_MUTEX_INITIALIZER;
 static char list[32][CICFW_ROW_MAX];
 static int count, full, pending;
-static int native, asking, callback;     /* CFW's list screen is open, its popup is open, inside a press or answer */
+static int native, asking, callback;
 static char title[96], note[96], question[96];
 static _Atomic int leave_requested, last_renderer, no_renderer, refreshes, renderers, sources;
 static char log_path[256];
@@ -137,14 +137,6 @@ static int parcel_bytes(void *ctx, const void *parcel, unsigned char *out, unsig
 
 /* What the CIC has, and what CFW knows of it so far. */
 static unsigned offered;
-static unsigned char cic_language = 2, language;
-static void send_language(void) {
-    unsigned char bytes[6] = {0, 1, 0, 0, 0, language};
-    int size = parcel_size;
-    parcel_size = sizeof bytes;
-    module->event(self, CICFW_MOD_EV_DATA_UPDATE, 238, bytes);
-    parcel_size = size;
-}
 static void reopen(void) {
     label[0] = 0;
     if (full || native) {
@@ -153,19 +145,13 @@ static void reopen(void) {
         module->event(self, CICFW_MOD_EV_FOCUS, 1, NULL);
     }
     label[0] = 0;
-    if (language) send_language();
     render();
 }
-/* After every open CFW reports its capabilities, then asks the CIC for the language again. */
+/* After every open CFW reports its capabilities. */
 static void settle(void) {
-    if (host.capabilities != offered) {
-        host.capabilities = offered;
-        if (!full) render();
-    }
-    if (!cic_language) return;
-    language = cic_language;
-    send_language();
-    render();
+    if (host.capabilities == offered) return;
+    host.capabilities = offered;
+    if (!full) render();
 }
 static void unlock(void) {
     while (pending) {
@@ -236,7 +222,6 @@ static int pixel(int x, int y, unsigned rgb) {
     fclose(f);
     return ok && abs(p[2] - (int)(rgb >> 16)) + abs(p[1] - (int)(rgb >> 8 & 255)) + abs(p[0] - (int)(rgb & 255)) < 40;
 }
-/* Open, and drawn since: until then the file still holds the picture from before. */
 static int showing(void) {
     char line[32] = "";
     if (logged("open") != logged("close") + logged("restore") + 1) return 0;
@@ -262,12 +247,10 @@ static void boot(char *data) {
     host.struct_size = 8; assert(module->init(&host, &self)); host.struct_size = sizeof host;
     assert(!module->init(&host, &self));
 }
-/* The CIC restarts. Only files survive. */
 static void restart_app(void) {
     pthread_mutex_lock(&runtime);
     module->shutdown(self);
     full = pending = native = asking = 0;
-    language = 0;
     offered = host.capabilities;
     host.capabilities = 0;
     assert(!module->init(&host, &self));
@@ -278,7 +261,7 @@ static void shutdown_app(const char *data) {
     pthread_mutex_lock(&runtime);
     module->shutdown(self);
     pthread_mutex_unlock(&runtime);
-    eventually(!rmdir(data));       /* both workers removed their folders */
+    eventually(!rmdir(data));
     assert(logged("open") == logged("close") + logged("restore"));
     unlink(log_path);
     snprintf(path, sizeof path, "%s.bgra", log_path);

@@ -1,9 +1,7 @@
-/* Units, precision and row bounds of the shared formatter. */
 #undef NDEBUG
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-#include "readings.h"
 #include "values.h"
 
 int main(void) {
@@ -23,7 +21,7 @@ int main(void) {
     };
     struct DashboardFrame frame;
     test_frame(&frame);
-    for (int i = 0; i < MAIN_SENSOR_COUNT; ++i) {
+    for (unsigned i = 0; i < sizeof want / sizeof *want; ++i) {
         format_sensor(row, i, frame.sensors[i], CELSIUS);
         assert(!strcmp(row, want[i]));
         format_sensor(row, i, frame.sensors[i], FAHRENHEIT);

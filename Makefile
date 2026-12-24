@@ -7,11 +7,10 @@ help:
 	@echo "For the car: make setup (once), then make usb"
 	@echo "On the computer: make test preview demo | make snapshot LOG=session.csv | make engines"
 
-# Downloads the compiler image.
 setup:
 	$(PYTHON) $(DEV)/toolchain.py setup
 
-HOST_FLAGS = -Wall -Wextra -Werror -DHOST_TEST -Isrc -Itests/host -Itests
+HOST_FLAGS = -Wall -Wextra -Werror -DHOST_TEST -Isrc -Itests/host
 HEADERS = $(wildcard src/*.h src/*.def tests/host/*.h tests/host/*/*.h) Makefile
 SHARED = src/ui.c src/readings.c
 DRAWING = src/draw.c src/gauges.c src/widgets.c src/canvas.c
@@ -40,7 +39,7 @@ out/test_app out/test_live: out/host-renderer out/host-gfx.so
 
 ECU_ARGS = --protocol "$(PROTOCOL)" --address "$(ADDRESS)" --variant "$(VARIANT)" --index "$(INDEX)"
 
-snapshot: out/frame out/screens
+snapshot: out/screens
 	$(PYTHON) $(DEV)/preview.py --log "$(LOG)" $(ECU_ARGS)
 
 test: $(BINARIES)
@@ -52,14 +51,14 @@ test: $(BINARIES)
 	out/test_live
 	$(PYTHON) -m unittest discover -s tests -v
 
-preview: out/frame out/screens
+preview: out/screens
 	$(PYTHON) $(DEV)/preview.py
 
-# The browser demo must behave like the app and use its texts. Needs Node.js.
-# The native components page must list every component of the framework.
-demo:
+demo: preview
 	node tests/ui_demo.js
 	node tests/native_components.js
+	node tests/navigation.js out/preview.html
+	node tests/navigation.js out/preview-f.html
 
 identify:
 	$(PYTHON) $(DEV)/engines.py $(ECU_ARGS)
@@ -67,6 +66,5 @@ identify:
 engines:
 	$(PYTHON) $(DEV)/engines.py --list
 
-# The app and the CFW installer, ready to copy to a stick. See docs/install.md.
 usb: test
 	$(PYTHON) $(DEV)/live_build.py

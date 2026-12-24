@@ -4,7 +4,7 @@ Needs fontTools. Fonts are pinned; both use the SIL Open Font License (licenses/
   python3 .cic-dev/assets.py PT_Sans-Web-Regular.ttf 'Arimo[wght].ttf'
 """
 import hashlib
-from math import atan2, ceil, cos, hypot, pi, radians, sin, sqrt
+from math import atan2, ceil, cos, hypot, pi, sin, sqrt
 from pathlib import Path
 import re
 import sys
@@ -20,7 +20,6 @@ ARGS = dict(M=2, L=2, H=1, V=1, C=6, Q=4, T=2, A=7, Z=0)
 
 
 def arc(p, rx, ry, turn, large, sweep, q):
-    """SVG endpoint arc as points. Every icon arc is unrotated."""
     assert not turn
     dx, dy = (p[0] - q[0]) / 2, (p[1] - q[1]) / 2
     grow = max(1, sqrt((dx / rx) ** 2 + (dy / ry) ** 2))
@@ -49,7 +48,6 @@ def curve(points, n=7):
 
 
 def outline(path):
-    """Flatten an SVG path to a list of (closed, points)."""
     shapes, pos, start, control, command = [], (0, 0), (0, 0), None, None
     tokens = re.findall(r"[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)", path)
     while tokens:

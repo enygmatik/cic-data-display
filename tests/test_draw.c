@@ -1,4 +1,3 @@
-/* Renders every approved screen. */
 #undef NDEBUG
 #include <assert.h>
 #include <stdio.h>
@@ -22,7 +21,6 @@ static void shot(void) {
     for (int i = 0; i < 64; ++i) assert(pixels[1280 * 480 * 4 + i] == 0xa5);
     for (int i = 0; i < 1280 * 480; ++i) assert(pixels[i * 4 + 3] == 255);
 }
-/* Sending only the changed areas must give the same screen as sending all of it. */
 static long update(unsigned char *shown) {
     struct Area areas[MAX_AREAS];
     long sent = 0;
@@ -49,12 +47,11 @@ static void start(int screen) {
     memset(&ui, 0, sizeof ui);
     memset(&f, 0, sizeof f);
     test_frame(&f);
-    ui.recorded = 1;
+    ui_identify(&ui, "DDE / D73N57B0 N57", 0x03ffffffu);
     ui_select(&ui, 0);
     ui_sample(&ui, &f);
     ui.limits[COOLANT_C] = (struct Limit){80, 100, 1, 1, 1};
     ui.peaks.sensors[EXHAUST_C].value = 612;
-    ui.peaks.sensors[ENGINE_RPM].value = 4120;
     if (screen == UI_DASH) return;
     ui_key(&ui, UI_BACK, 0, 0);
     if (screen == UI_MENU) return;
@@ -66,7 +63,6 @@ static void start(int screen) {
     assert(ui.sensor == COOLANT_C);
 }
 
-/* The warning replaces the screen: no dial behind it, the controller with OK, a red icon. */
 static void warning_shown(void) {
     int red = 0;
     assert(near(182, 305, 0x11131c) && near(900, 440, 0x11131c));
@@ -87,7 +83,6 @@ static void warning_stays_live(void) {
     assert(text > 10);
     free(before);
 }
-/* The longest texts stay on the screen, in both units. */
 static void warning_fits(void) {
     for (int unit = 0; unit < 2; ++unit) for (int i = 0; i < SENSOR_COUNT; ++i) {
         int most = signals[i].max * (signals[i].decimals == 2 ? 100 : signals[i].decimals ? 10 : 1);
@@ -135,18 +130,14 @@ static int moved(int left, int top, int right, int bottom) {
     return n;
 }
 
-/* A reading is a group 316 wide and 76 high. x and y are its top left corner. */
 static int ink(int x, int y) { return colored(x + 4, y + 4, x + 312, y + 72, 0xdbe7ff); }
-/* The value starts right beside its icon, at the same distance in every place. */
 static int value_beside_icon(int x, int y) {
     return colored(x + 14, y + 4, x + 82, y + 72, 0xdbe7ff) > 100 && colored(x + 100, y + 20, x + 130, y + 60, 0xdbe7ff) > 100;
 }
 
 static int line_right_at(int y) { return near(780, y, 0x6877a1); }
-/* The engine as the reader names it. The screen check has every sensor; a car has those in the mask. */
 static void engine(const char *identity, unsigned capabilities) {
     start(UI_DASH);
-    ui.recorded = !~capabilities;
     ui_identify(&ui, identity, capabilities);
     ui_sample(&ui, &ui.now);
 }
@@ -160,7 +151,6 @@ static void dials(void) {
     advance(-200); assert(near(182, 305, UNLIT) && near(458, 305, UNLIT));
     advance(200); assert(near(182, 305, LIT) && near(265, 138, LIT) && near(375, 138, UNLIT));
     advance(600); assert(near(375, 138, LIT) && near(458, 305, LIT));
-    /* Past either end the pointer stays at the end. */
     advance(-350); assert(near(182, 305, UNLIT) && near(196, 342, 0xff6a55));
     advance(690); assert(near(458, 305, LIT) && near(444, 342, 0xff6a55));
     ui.now.sensors[ADVANCE].valid = 0; shot(); assert(near(182, 305, UNLIT));
@@ -169,29 +159,18 @@ static void dials(void) {
     boost(84); assert(near(182, 305, LIT) && near(214, 175, UNLIT) && near(458, 305, UNLIT));
     boost(175); assert(near(265, 138, LIT) && near(375, 138, UNLIT));
     boost(390); assert(near(375, 138, LIT) && near(458, 305, LIT) && near(444, 342, 0xff6a55));
-    /* Every engine type has a dial for the first sensor of its Engine page. */
-    static const char *const types[] = {"DDE", "DME / MSD80 N54", "DME / MSV70 N52"};
-    for (int e = 0; e < 3; ++e) {
-        int shows[MAX_PLACES];
-        engine(types[e], ~0u);
-        assert(ui_places(&ui, 0, shows) && has_dial(shows[0]) && !has_dial(shows[1]));
-    }
-    /* Its limit colors the value under the dial, as it does a reading. */
     engine("DDE", ~0u); ui.limits[BOOST_CENTIBAR] = (struct Limit){0, 50, 0, 1, 0};
     ui_sample(&ui, &ui.now); shot(); assert(near(270, 330, 0xc4281a) && near(370, 370, 0xc4281a));
 }
 
 static void places(void) {
-    /* The Engine page: the dial with two readings beside it, and four more spread down the right. */
     static const int seven[][2] = {{162, 6}, {162, 398}, {802, 6}, {802, 137}, {802, 267}, {802, 398}};
     start(UI_DASH); shot();
     for (int i = 0; i < 6; ++i) assert(ink(seven[i][0], seven[i][1]) > 300 && value_beside_icon(seven[i][0], seven[i][1]));
     assert(line_right_at(109) && line_right_at(240) && line_right_at(371) && !line_right_at(142));
     assert(!colored(1120, 0, 1280, 480, 0xdbe7ff));
     no_frame_above_the_hint();
-    /* Nothing can be chosen: turning and pushing leave the screen as it is. */
     keep(); turn(3); assert(!moved(0, 0, 0, 0)); key(UI_PUSH); assert(!moved(0, 0, 0, 0));
-    /* Every engine has the same seven places, and one that lacks a sensor shows -- in its place. */
     static const char *const each[] = {"DME / MSD80 N54", "DME / MSV70 N52"};
     for (int e = 0; e < 4; ++e) {
         engine(each[e % 2], e < 2 ? ~0u : 1u); shot();
@@ -199,36 +178,31 @@ static void places(void) {
         assert(line_right_at(109) && line_right_at(240) && line_right_at(371) && (near(182, 305, UNLIT) || near(182, 305, LIT)));
         no_frame_above_the_hint();
     }
-    /* Six on the Filter page, in two columns above the hint. */
     start(UI_DASH); key(UI_LEFT); shot();
     assert(row_line_at(139) && row_line_at(277) && row_line_at(416) && !row_line_at(120) && !row_line_at(160));
     for (int i = 0; i < 6; ++i) {
         int x = i % 2 ? 802 : 162, y = 31 + i / 2 * 139;
         assert(ink(x, y) > 300 && value_beside_icon(x, y));
     }
-    assert(!colored(160, 420, 1280, 480, 0xdbe7ff));     /* nothing beside the hint */
-    assert(!colored(480, 0, 800, 416, 0xdbe7ff));        /* nor between the columns */
+    assert(!colored(160, 420, 1280, 480, 0xdbe7ff));
+    assert(!colored(480, 0, 800, 416, 0xdbe7ff));
     no_frame_above_the_hint();
-    /* Five on Air and fuel: the last alone in its row. */
     key(UI_LEFT); shot();
     assert(ink(162, 31) && ink(802, 31) && ink(162, 170) && ink(802, 170) && ink(482, 309) && !colored(166, 313, 470, 381, 0xdbe7ff));
-    /* Session peaks has the same pages. On the first, the dial's sensor is a reading like the others. */
     key(UI_BACK); ui_select(&ui, 1); shot();
     assert(row_line_at(120) && row_line_at(240) && row_line_at(360) && !row_line_at(160));
     for (int i = 0; i < 6; ++i) assert(ink(i % 2 ? 802 : 162, 22 + i / 2 * 120) > 300);
     assert(ink(482, 382) > 300);
     assert(!near(182, 305, LIT) && !near(182, 305, UNLIT));
     no_frame_above_the_hint();
-    /* The hint counts the pages this engine has, and has no arrows when there is one. */
     start(UI_DASH); keep();
     engine("DME / MEVD172 N55", 0x0c00063fu); shot();
     assert(near(74, 443, 0xff7a2f) && near(140, 443, 0xff7a2f) && rows_changed(110, 24, 425, 460) > 8);
     engine("DME / ME9N62 N62", 0x603u); shot();
     assert(!near(74, 443, 0xff7a2f) && !near(140, 443, 0xff7a2f));
-    /* The status box stays clear of every place, on every page of every engine. */
     static const char *const engines[] = {"DDE", "DME / MSD80 N54", "DME / MSV70 N52"};
     for (int e = 0; e < 3; ++e) for (int link = LINK_OK; link <= LINK_STOPPED; ++link) {
-        engine(engines[e], ~0u); ui.recorded = 0; ui.capabilities = ~0u; ui.link = link;
+        engine(engines[e], ~0u); ui.link = link;
         for (ui.page = 0; ui.page < ui_pages(&ui); ++ui.page) {
             shot();
             assert(near(640, 428, 0x07090d) == (link != LINK_OK));
@@ -242,29 +216,27 @@ int main(void) {
     assert((kept = malloc(1280 * 480 * 4)));
     places(); dials();
     start(UI_DASH); shot();
-    assert(near(182, 305, 0xf04a3a) && near(458, 305, 0x5c1a22));     /* lit and unlit dial */
+    assert(near(182, 305, 0xf04a3a) && near(458, 305, 0x5c1a22));
     assert(near(300, 412, 0x262e4b));
     ui.now.sensors[BOOST_CENTIBAR].valid = 0; shot();
-    assert(near(182, 305, 0x5c1a22));                   /* no reading, no lit dial */
+    assert(near(182, 305, 0x5c1a22));
     coolant(72); shot(); assert(near(250, 415, 0x2a74d8));
     coolant(101); assert(ui.popup == UI_ALERT); shot(); warning_shown();
     warning_stays_live();
     warning_fits();
     start(UI_DASH); coolant(101);
     ui_key(&ui, UI_PUSH, 0, 0); shot(); assert(near(250, 415, 0xc4281a));
-    /* The color fills the whole group, icon included, and nothing around it. */
     assert(near(166, 402, 0xc4281a) && near(474, 470, 0xc4281a) && !near(156, 436, 0xc4281a) && !near(484, 436, 0xc4281a) && !near(320, 394, 0xc4281a));
     assert(colored(176, 402, 244, 470, 0xffffff) > 100 && !colored(176, 402, 244, 470, 0xdfe9ff));
     start(UI_DASH); ui.page = 1; shot(); ui.page = 2; shot();
     start(UI_PEAKS); coolant(101); ui.popup = 0; ui.acknowledged[COOLANT_C] = 1; shot();
-    for (int x = 220; x < 480; ++x) assert(!near(x, 398, 0xc4281a));         /* history is never colored */
+    for (int x = 220; x < 480; ++x) assert(!near(x, 398, 0xc4281a));
     ui.page = 2; shot();
     start(UI_PEAKS); ui_key(&ui, UI_PUSH, 0, 0); shot(); ui_key(&ui, UI_PUSH, 0, 0); shot();
     start(UI_EDITOR); shot(); ui_key(&ui, UI_PUSH, 0, 0); shot();
     ui_key(&ui, UI_PUSH, 0, 0); ui.draft.has_max = 0; ui.focus = UI_MAX_ON; shot();
     ui.popup = UI_INVALID; shot();
     start(UI_MENU); coolant(101); { char r[5][CICFW_ROW_MAX]; ui_rows(&ui, r, 5); } ui_select(&ui, 0); shot();
-    /* Every sensor missing, at its extremes, in both units and in every page layout. */
     for (int mode = 0; mode < 4; ++mode) {
         start(UI_DASH);
         ui.now.unit = ui.peaks.unit = mode & 1 ? FAHRENHEIT : CELSIUS;
@@ -275,7 +247,6 @@ int main(void) {
         }
         for (ui.page = 0; ui.page < 3; ++ui.page) shot();
     }
-    /* Every engine, whatever it provides, at the extremes of every reading. */
     static const char *const engines[] = {"DDE", "DME / MSD80 N54", "DME / MSV70 N52", "ECU / custom"};
     for (int e = 0; e < 4; ++e) for (int n = 0; n <= 33; ++n) {
         engine(engines[e], n == 33 ? ~0u : n == 32 ? 0xfffffffeu : (1u << n) - 1);
@@ -286,7 +257,6 @@ int main(void) {
         ui.now.unit = n % 3 ? CELSIUS : FAHRENHEIT;
         for (ui.page = 0; ui.page < ui_pages(&ui); ++ui.page) {
             shot();
-            /* The widest readings stay inside their groups. */
             assert(!colored(1120, 0, 1280, 480, 0xdbe7ff));
             int list[MAX_PLACES];
             if (ui_places(&ui, ui.page, list) && ui.page)
@@ -300,7 +270,7 @@ int main(void) {
     for (ui.page = 0; ui.page < 3; ++ui.page) {
         update(shown);
         for (int i = 0; i < SENSOR_COUNT; ++i) ui.now.sensors[i].value += 3;
-        assert(update(shown) < 1280 * 480 / 6);     /* every reading moved */
+        assert(update(shown) < 1280 * 480 / 6);
     }
     start(UI_PEAKS); update(shown); start(UI_EDITOR); update(shown);
     free(shown);

@@ -1,4 +1,3 @@
-/* Fake overlay. Logs calls and keeps the visible frame in files next to FAKE_GFX. */
 #include <cicfw/gfx.h>
 #include <stdio.h>
 #include <stdlib.h>

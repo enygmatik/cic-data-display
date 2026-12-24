@@ -1,9 +1,10 @@
-"""Extract a single end-of-log snapshot from a recorded CSV."""
 import csv
 from decimal import Decimal, ROUND_HALF_UP
 
 from pathlib import Path
 from typing import NamedTuple
+
+from engines import NAMES
 
 
 class Signal(NamedTuple):
@@ -78,7 +79,7 @@ def snapshot(stream, profile=None, peaks=None):
                 raise ValueError("expected one session in timestamp order")
             end = time
             output = 32 if signal in (3, 4) else signal
-            if signal not in SIGNALS or (profile and output in (0, 1, 2, 9, 12, 32) and output not in profile.signals):
+            if signal not in SIGNALS or (profile and output in NAMES and output not in profile.signals):
                 continue
             if not raw.strip() or int(quality) <= 0:
                 latest.pop(signal, None)

@@ -1,4 +1,2 @@
-/* The dials of the app: sensor, then where its scale starts and ends, in the fixed point of the reading.
- * The dial works out its ticks and numbers from the two. See widgets.h */
 D(BOOST_CENTIBAR, 0, 350)
 D(ADVANCE, -200, 600)

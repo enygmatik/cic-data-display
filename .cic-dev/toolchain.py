@@ -60,7 +60,6 @@ def check_image():
 
 
 def build(monitor, archive, digest):
-    """Compiles src/ and the engine reader in monitor. Returns the folder with the results."""
     out = ROOT / "out/target"
     out.mkdir(parents=True, exist_ok=True)
     for name in (LIB, RENDERER, COLLECTOR, "report.txt", "renderer.txt", "collector.txt"):

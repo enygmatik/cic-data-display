@@ -16,7 +16,7 @@ open out/snapshot.html
 open out/snapshot-f.html
 ```
 
-The host tool renders the last instant of the session and the maxima across valid log entries. Signals missing from the log show as `--`. The optional offline identity filter covers main dashboard signals, and its controller decides whether the pages are those of a diesel, a petrol turbo or a naturally aspirated petrol engine, as in the app. Without it the pages are those of a diesel. Additional readings come from the recorded signal IDs and units, without inferring support from a chassis or family. It uses the same C code as the app. Only open the output after a successful run. The snapshot is separate from preview artifacts uploaded by CI.
+The host tool renders the last instant of the session and the maxima across valid log entries. Signals missing from the log show as `--`. The optional offline identity filter covers RPM, coolant, oil, intake, exhaust and boost, and its controller decides whether the pages are those of a diesel, a petrol turbo or a naturally aspirated petrol engine, as in the app. Without it the pages are those of a diesel. Additional readings come from the recorded signal IDs and units, without inferring support from a chassis or family. It uses the same C code as the app. Only open the output after a successful run. The snapshot is separate from preview artifacts uploaded by CI.
 
 | Reading | Export signal | Input units |
 | --- | --- | --- |
