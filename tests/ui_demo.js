@@ -106,7 +106,7 @@ assert(Math.abs(pointer() - (150 + 240 * (reading('Ignition') + 20) / 80)) < 1e-
 press('engine', 'diesel');
 
 const absent = ['No supported sensors', 'More sensors', 'First sensors', 'Display failed. See the CFW log', 'This screen needs a newer CFW'];
-const app = read('src/adapters/cfw/app.c'), label = app.match(/static void status\([\s\S]*?\n}/)[0] + app.match(/static void present\([\s\S]*?\n}/)[0];
+const app = read('src/adapters/cfw/module.c'), label = app.match(/static void status\([\s\S]*?\n}/)[0] + app.match(/static void present\([\s\S]*?\n}/)[0];
 const texts = [read('src/core/ui.c'), read('src/drawing/draw.c'), label].join('\n').replace(/^#.*$/gm, '').match(/"(?:[^"\\\n]|\\.)*"/g)
   .map(t => t.slice(1, -1)).filter(t => /^[A-Z][a-z]/.test(t));
 assert(texts.length > 25);

@@ -13,6 +13,7 @@ setup:
 HOST_FLAGS = -Wall -Wextra -Werror -DHOST_TEST -Isrc -Itests/host
 HEADERS = $(shell find src tests/host -name '*.h' -o -name '*.def') Makefile
 SHARED = src/core/ui.c src/core/readings.c
+MODULE = src/adapters/cfw/module.c src/adapters/cfw/session.c src/adapters/cfw/screen.c
 DRAWING = src/drawing/draw.c src/drawing/gauges.c src/drawing/widgets.c src/drawing/canvas.c
 BINARIES = out/test_rows out/test_ui out/test_widgets out/test_draw out/test_app out/test_live out/frame out/screens
 
@@ -26,8 +27,8 @@ out/test_ui: tests/test_ui.c $(SHARED) $(HEADERS)
 out/test_widgets: tests/test_widgets.c src/drawing/widgets.c src/drawing/canvas.c src/core/readings.c $(HEADERS)
 out/test_draw: tests/test_draw.c $(DRAWING) $(SHARED) $(HEADERS)
 out/screens: tests/host/screens.c $(DRAWING) $(SHARED) $(HEADERS)
-out/test_app: tests/test_app.c src/adapters/cfw/app.c src/adapters/os/os.c tests/host/source.c $(SHARED) $(HEADERS)
-out/test_live: tests/test_live.c src/adapters/cfw/app.c src/adapters/os/os.c src/adapters/reader/live.c src/adapters/reader/telemetry.c $(SHARED) $(HEADERS)
+out/test_app: tests/test_app.c $(MODULE) src/adapters/os/os.c tests/host/source.c $(SHARED) $(HEADERS)
+out/test_live: tests/test_live.c $(MODULE) src/adapters/os/os.c src/adapters/reader/live.c src/adapters/reader/telemetry.c $(SHARED) $(HEADERS)
 out/host-renderer: src/adapters/renderer/renderer.c $(DRAWING) $(SHARED) $(HEADERS)
 out/host-gfx.so: tests/host/gfx.c $(HEADERS)
 out/test_widgets out/test_draw out/screens: LIBS = -lm
