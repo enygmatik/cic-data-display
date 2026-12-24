@@ -6,7 +6,7 @@ const parts = {}, timers = new Map();
 const document = {getElementById: id => parts[id] ??= {}};
 const context = {document, location: {hash: ''}, setTimeout: f => {timers.set(1, f); return 1}, clearTimeout: id => timers.delete(id)};
 context.window = context;
-require('node:vm').runInNewContext(script + '\nthis.sensors = S;', context);
+require('node:vm').runInNewContext(script + '\nthis.sensors = S; this.groups = GROUPS; this.dials = DIALS;', context);
 
 const key = (name, times = 1) => {while (times--) document.onkeydown({key: name, preventDefault() {}})};
 const push = () => key('Enter'), back = () => key('Escape'), down = n => key('ArrowDown', n), up = n => key('ArrowUp', n);
@@ -24,7 +24,7 @@ const status = pattern => assert.match(parts.status.textContent, pattern);
 const DASH = 'Dash: Engine, 1 of 3';
 
 // Navigation
-at('Main menu'); push(); at(DASH); left(1); at('Dash: Diagnostics, 3 of 3'); right(1); at(DASH); down(1); up(2); at(DASH); back(); at('Main menu');
+at('Main menu'); push(); at(DASH); left(1); at('Dash: Filter, 3 of 3'); right(1); at(DASH); down(1); up(2); at(DASH); back(); at('Main menu');
 back(); at('BMW menu'); push(); at('Main menu');
 
 // A warning over a screen, as a menu row, and once per crossing
@@ -33,12 +33,12 @@ press('temp', '101'); at(DASH); press('temp', '92'); press('temp', '101'); at('A
 back(); press('temp', '101'); at('Main menu'); shows('! Coolant 101 °C, limit 100 °C');
 up(5); push(); at('Alert'); push(); at('Main menu'); press('temp', '92');
 // Any sensor can warn, not only coolant
-press('go', 'alerts'); up(40); push(); at('Alert setup'); push(); up(1); push(); up(5); push();
+press('go', 'alerts'); up(40); down(1); push(); at('Alert setup'); push(); up(1); push(); up(5); push();
 down(3); push(); down(1); push(); at('Main menu'); shows('! Exhaust 328 °C, limit 305 °C');
 up(5); push(); at('Alert'); shows('Exhaust'); push(); at('Main menu');
-// Alerts and Settings are BMW lists: a longer list continues behind its last row, and a warning is their first row
-press('go', 'alerts'); shows('Coolant: 80 °C to 100 °C, alert'); up(40); shows('Exhaust: Off');
-down(40); shows('More sensors'); hides('Exhaust: Off'); push(); shows('First sensors'); down(40); push(); shows('Exhaust: Off'); hides('First sensors');
+// Alerts and Settings are BMW lists, and a warning is their first row
+press('go', 'alerts'); shows('Coolant: 80 °C to 100 °C, alert'); up(40); shows('Boost: Off'); shows('Exhaust: Off');
+down(40); shows('Since regen: Off'); hides('Boost: Off');
 press('go', 'warninglist'); at('Alerts'); shows('! Coolant 101 °C, limit 100 °C'); up(40); push(); at('Alert'); push(); at('Main menu');
 press('go', 'settings'); press('temp', '101'); at('Settings'); shows('! Coolant 101 °C, limit 100 °C'); shows('Service mode: Off'); back(); at('Main menu');
 
@@ -65,43 +65,63 @@ press('do', 'restart'); push(); status(/running, for up to a minute\.$/);
 press('do', 'disk'); up(4); down(3); push(); at('Settings'); push(); status(/could not be saved/);
 press('do', 'restart'); push(); status(/running, for up to a minute\.$/);
 
-const SENSORS = 'Sensors for this place', cells = () => parts.screen.innerHTML.match(/aria-label="[^":]+: /g).map(t => t.slice(12, -2)).join(',');
-const title = text => { at(SENSORS); shows(text); };
-press('go', 'picker'); title('Intake'); press('temp', '101'); at(SENSORS); back(); at('Alert'); push(); at(DASH); press('temp', '92');
-assert.equal(cells(), 'Exhaust,Boost,Coolant,Intake,Engine,Oil,Torque');
-push(); title('Intake'); shows('Engine'); shows('Exhaust'); shows('Performance'); hides('Torque');
-down(5); shows('Torque'); hides('Exhaust'); up(1); shows('Oil'); push(); at(DASH);
-assert.equal(cells(), 'Exhaust,Boost,Coolant,Oil,Engine,Oil,Torque');
-push(); title('Oil'); down(1); back(); at(DASH); assert.equal(cells(), 'Exhaust,Boost,Coolant,Oil,Engine,Oil,Torque');
-push(); up(6); shows('Empty'); shows('Reset this page'); up(1); push(); at(DASH);
-assert.equal(cells(), 'Exhaust,Boost,Coolant,Engine,Oil,Torque');
-push(); title('Empty'); back();
-up(2); push(); title('Boost'); shows('Rail'); hides('Coolant'); hides('Empty'); hides('Performance');
-down(1); push(); at(DASH); shows('RPM x1000'); shows('8'); assert.equal(cells(), 'Exhaust,Engine,Coolant,Engine,Oil,Torque');
-right(1); at('Dash: Performance, 2 of 3'); push(); title('Torque'); up(1); push(); assert(cells().startsWith('Oil,Power,'));
-back(); down(1); push(); at('Session peaks: Engine, 1 of 3'); assert.equal(cells(), 'Exhaust,Engine,Coolant,Engine,Oil,Torque');
-down(1); up(2); at('Session peaks: Engine, 1 of 3'); right(1); at('Session peaks: Performance, 2 of 3'); assert(cells().startsWith('Oil,Power,'));
-push(); at('Peaks options'); back(); left(2); at('Session peaks: Diagnostics, 3 of 3'); back();
-press('do', 'restart'); push(); push(); assert.equal(cells(), 'Exhaust,Engine,Coolant,Engine,Oil,Torque');
-push(); up(1); push(); assert.equal(cells(), 'Exhaust,Boost,Coolant,Intake,Engine,Oil,Torque');
-right(1); assert(cells().startsWith('Oil,Power,'));
-// Six places on each of the other pages, and seven peaks on the first
-push(); up(6); push(); assert.equal(cells(), 'Torque,Power,Pedal,Airflow,Manifold,Rail');
-right(1); assert.equal(cells(), 'DPF inlet,DPF delta,Soot,Ash,Regeneration,Since regen'); left(1); push(); up(1); push();
-press('do', 'disk'); push(); up(4); push(); assert(cells().startsWith('Intake,Power,')); back(); status(/Dashboards could not be saved/);
-press('do', 'restart'); press('do', 'disk'); push(); push(); right(1); assert(cells().startsWith('Oil,Power,'));
+// The sensors are fixed for the engine: nothing on a dashboard can be chosen
+const cells = () => parts.screen.innerHTML.match(/aria-label="[^":]+: /g).map(t => t.slice(12, -2)).join(',');
+const listed = () => [...parts.screen.innerHTML.matchAll(/>([^<>:!]+): [^<]*<\/text>/g)].map(m => m[1]).join(',');
+press('go', 'dash'); at(DASH); assert.equal(cells(), 'Boost,Exhaust,Coolant,Oil,Intake,Rail');
+down(2); up(1); push(); at(DASH); assert.equal(cells(), 'Boost,Exhaust,Coolant,Oil,Intake,Rail');
+right(1); at('Dash: Air and fuel, 2 of 3'); assert.equal(cells(), 'Manifold,Target MAP,Target rail,Airflow,Injection');
+right(1); at('Dash: Filter, 3 of 3'); assert.equal(cells(), 'DPF inlet,DPF delta,Soot,Ash,Regeneration,Since regen');
+// Session peaks and Alerts have the same sensors
+back(); down(1); push(); at('Session peaks: Engine, 1 of 3'); assert.equal(cells(), 'Boost,Exhaust,Coolant,Oil,Intake,Rail');
+down(1); up(2); at('Session peaks: Engine, 1 of 3'); right(1); at('Session peaks: Air and fuel, 2 of 3');
+push(); at('Peaks options'); back(); left(2); at('Session peaks: Filter, 3 of 3'); back();
+// A petrol engine with a turbocharger: two pages, and the page that the engine left is not kept
+press('go', 'dash'); right(2); press('engine', 'turbo'); at('Dash: Engine, 1 of 2');
+assert.equal(cells(), 'Boost,Coolant,Oil,Intake,Lambda 1,Ignition,Airflow');
+right(1); at('Dash: Air and fuel, 2 of 2'); assert.equal(cells(), 'Manifold'); right(1); at('Dash: Engine, 1 of 2');
+// Without one: ignition on the dial, from -20 to 60 degrees
+press('engine', 'aspirated'); at('Dash: Engine, 1 of 2'); assert.equal(cells(), 'Ignition,Oil,Coolant,Intake,Lambda 1,Manifold');
+shows('-20'); shows('60'); hides('1.5'); right(1); assert.equal(cells(), 'Lambda 2');
+back(); down(1); push(); at('Session peaks: Engine, 1 of 2'); assert.equal(cells(), 'Ignition,Oil,Coolant,Intake,Lambda 1,Manifold');
+press('go', 'alerts'); up(40); assert.equal(listed(), 'Ignition,Oil,Coolant,Intake,Lambda 1,Manifold,Lambda 2');
+// A limit on a sensor that the next engine does not show is gone, and nothing warns for it
+press('engine', 'diesel'); press('go', 'alerts'); up(40); down(1); push(); at('Alert setup'); push(); up(1); push(); up(5); push();
+down(3); push(); down(1); push(); at('Main menu'); shows('! Exhaust 328 °C, limit 305 °C');
+press('engine', 'turbo'); at('Main menu'); hides('! Exhaust 328 °C, limit 305 °C');
+press('engine', 'diesel'); push(); at('Alerts'); up(40); shows('Exhaust: Off');
+// A restart keeps nothing of the dashboards, because there is nothing to keep
+press('engine', 'turbo'); press('do', 'disk'); press('go', 'dash'); down(1); push(); back(); status(/running, for up to a minute\.$/);
+press('do', 'restart'); press('do', 'disk'); push(); push(); at('Dash: Engine, 1 of 2');
+assert.equal(cells(), 'Boost,Coolant,Oil,Intake,Lambda 1,Ignition,Airflow'); press('engine', 'diesel');
 
 // Same sensors as the app
-const pattern = /^S\(\w+, "([^"]*)", -?\d+, (\d), "([^"]*)", (\d), (-?\d+), (-?\d+),/gm;
-const catalog = [...read('src/signals.def').matchAll(pattern)].map(m => [m[1], +m[2], m[3], ...m.slice(4, 7).map(Number)]);
+const pattern = /^S\((\w+), "([^"]*)", -?\d+, "([^"]*)", (\d), (-?\d+), (-?\d+),/gm;
+const catalog = [...read('src/signals.def').matchAll(pattern)].map(m => [m[2], m[3], ...m.slice(4, 7).map(Number)]);
 assert(catalog.length > 30);
-assert.deepEqual(Array.from(context.sensors, s => [s.name, s.page, s.unit, s.decimals, s.min, s.max].join('|')), catalog.map(c => c.join('|')));
+assert.deepEqual(Array.from(context.sensors, s => [s.name, s.unit, s.decimals, s.min, s.max].join('|')), catalog.map(c => c.join('|')));
+
+// Same groups as the app, and the same dials
+const names = Object.fromEntries([...read('src/signals.def').matchAll(pattern)].map(m => [m[1], m[2]]));
+const groups = {};
+for (const [, engine, title, limit, sensors] of read('src/groups.def').matchAll(/^G\((\w+), "([^"]*)", (\d), ([^)]*)\)/gm))
+  (groups[engine.toLowerCase()] ??= []).push([title, +limit, sensors.split(', ').map(symbol => names[symbol] ?? assert.fail(symbol))]);
+assert.deepEqual(JSON.parse(JSON.stringify(context.groups)), groups);
+assert.deepEqual(Object.keys(groups), ['diesel', 'turbo', 'aspirated']);
+const found = [...read('src/ui.c').matchAll(/\{(-?\d+), (-?\d+), \{([^}]*)\}, "([^"]*)"\}/g)];
+const scales = found.map(m => [m[3].replace(/"/g, ''), m[4]].join('|'));
+assert.deepEqual(Object.values(context.dials).map(d => [d.numbers.join(', '), d.unit].join('|')), scales.slice(0, 3));
+// The app's scale is in fixed point. The demo's has the same ends, which are the first and last number shown.
+Object.values(context.dials).forEach((d, i) => {
+  assert.equal(+found[i][1] * d.end, +found[i][2] * d.from);
+  assert.deepEqual([d.numbers[0], d.numbers[4]], [String(d.from), String(d.end)]);
+});
 
 // Same texts as the app. These few belong to states the demo does not have.
-const absent = ['No supported sensors', 'Display failed. See the CFW log', 'This screen needs a newer CFW'];
+const absent = ['No supported sensors', 'More sensors', 'First sensors', 'Display failed. See the CFW log', 'This screen needs a newer CFW'];
 const app = read('src/app.c'), label = app.match(/static void status\([\s\S]*?\n}/)[0] + app.match(/static void present\([\s\S]*?\n}/)[0];
 const texts = [read('src/ui.c'), read('src/draw.c'), label].join('\n').replace(/^#.*$/gm, '').match(/"(?:[^"\\\n]|\\.)*"/g)
   .map(t => t.slice(1, -1)).filter(t => /^[A-Z][a-z]/.test(t));
 assert(texts.length > 25);
 for (const text of new Set(texts)) assert.notEqual(script.includes(text), absent.includes(text), `demo and app differ: "${text}"`);
-console.log('UI demo behavior, sensors and texts passed');
+console.log('UI demo behavior, sensors, groups and texts passed');
