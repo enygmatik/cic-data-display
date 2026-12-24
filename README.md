@@ -24,32 +24,40 @@ open out/preview.html
 
 The app opens on its BMW menu with **Dashboards** first, so one push shows the dashboard. There, tilt the controller left or right to change pages, and press Back for the menu.
 
-- **Dashboards** has three pages. *Engine* has seven places: the only dial, boost pressure from 0 to 2 bar, with exhaust, coolant, intake, RPM, oil and torque around it. *Performance* and *Diagnostics* have six places each. As delivered, *Performance* shows torque, estimated power, pedal, airflow, manifold pressure and rail pressure, and *Diagnostics* shows the particulate filter's inlet temperature and pressure difference, soot, ash, regeneration and the distance since the last one. Every reading has its icon with the value right beside it.
-- Every reading sits in a place that you can fill yourself. Turn the controller to move the orange frame to a place and push. A list opens with all the sensors this engine provides, including the cylinder corrections, ignition, lambda and fuel supply that are on no page as delivered, under *Engine*, *Performance* and *Diagnostics*, with a tick beside the one shown now. Turn to a sensor and push to show it there, or press Back to leave the place as it is. **Empty** leaves a faint box that you can fill again later, and **Reset this page** puts the page back as delivered. The same sensor can be in several places. While the list is open, the dashboard behind it holds still, and a warning waits until you close the list.
-- The dial takes boost, RPM, torque, power, pedal or rail pressure, and its scale follows the sensor. It cannot be emptied.
-- The arrangement is saved as soon as you change it, in the file `dashboards` of the app's data folder, and survives restarts and updates. If it cannot be saved, the menu says *Dashboards could not be saved*.
-- A sensor your engine does not provide leaves its place as an empty box, which you can fill with another sensor. Until the engine is recognized, every place shows its sensor with `--`.
+- **Dashboards** shows the readings that tell you how the engine is doing. You do not choose them: the app has one group of sensors for a diesel, one for a petrol engine with a turbocharger and one for a petrol engine without, and uses the group of the engine it finds. Every reading has its icon with the value right beside it.
+
+  | Page | Diesel | Petrol turbo | Petrol, naturally aspirated |
+  | --- | --- | --- | --- |
+  | Engine | Boost on the dial, exhaust, coolant, oil, intake, rail pressure, lambda 1 | Boost on the dial, coolant, oil, intake, lambda 1, ignition, airflow | Ignition on the dial, oil, coolant, intake, lambda 1, airflow |
+  | Air and fuel | Manifold pressure, target manifold pressure, target rail pressure, airflow, injection | Manifold pressure, lambda 2, target manifold pressure, wastegate, fuel supply, rail pressure | Manifold pressure, lambda 2, fuel supply |
+  | Filter | Particulate filter inlet temperature and pressure difference, soot, ash, regeneration, distance since the last one | | |
+
+- A page shows only what your engine provides, so it can have fewer readings than the table. No diesel controller reports lambda today, so a diesel shows six readings on *Engine*. A petrol engine that lacks one of its *Engine* readings shows manifold pressure there instead. A page with nothing to show is left out, and the page hint counts the pages you have, such as `1/2`.
+- The dial shows boost from 0 to 2 bar, or ignition timing from -20° to 60° on an engine without a turbocharger. An engine that does not provide the reading for its dial shows coolant from 40 to 120 °C there.
+- The app tells the engine type from the controller that answers. A petrol controller counts as turbocharged when it is an MSD80, MSD85, MSD87 or MEVD17, the N55 of Alpina, or the controller of an S55, N63TU or S63TU. N53 and N54 share the MSD80, so an N53 gets the turbo pages, with `--` for boost readings it does not have. Until the engine is recognized, the pages are those of a diesel, with `--`.
+- Turning and pushing the controller do nothing on a dashboard. RPM, torque, power, pedal, throttle, ambient pressure and the cylinder corrections are on no page.
 - While there is no engine data, a small box at the bottom of **Dashboards** says why: *Finding the engine...*, *No answer. Ignition on?*, *Diagnosis not available*, *Lost. Reconnecting...*, *Engine not supported* or *Stopped. Reopen app*.
-- **Session peaks** shows the highest value of each reading on the same three pages, arranged as you arranged **Dashboards**, without emptied places. Tilt to change pages, and push for **Options → Reset peaks**, which resets them at once. A reading that is on no page and has no limit is not read, so it collects no peak.
-- **Alerts** lists the sensors with their limits. Push one to set a maximum and a minimum by turning the controller. Saving or leaving the setup ends on the main menu. A reading above its maximum turns red and one below its minimum turns blue. With **Alert above maximum** on, a warning also fills the screen, over any drawn screen of the app, with the live reading and your limit. Push or Back confirms it and returns to where you were. On the menu, **Alerts** and **Settings** it is the first row instead: push it to see the warning. It returns only after the reading has dropped to the maximum or lower and risen again.
+- **Session peaks** shows the highest value of each reading on the same pages. The sensor of the dial is a reading like the others there. Tilt to change pages, and push for **Options → Reset peaks**, which resets them at once.
+- **Alerts** lists the same sensors, page by page, with their limits. A limit on a sensor is dropped if a different engine is found that does not show it. Push one to set a maximum and a minimum by turning the controller. Saving or leaving the setup ends on the main menu. A reading above its maximum turns red and one below its minimum turns blue. With **Alert above maximum** on, a warning also fills the screen, over any drawn screen of the app, with the live reading and your limit. Push or Back confirms it and returns to where you were. On the menu, **Alerts** and **Settings** it is the first row instead: push it to see the warning. It returns only after the reading has dropped to the maximum or lower and risen again.
 
 - **Settings → Service mode** stops the engine reader completely, so an OBD scanner can work without this app in the way. It stays on after a restart. While it is on, **Dashboards**, **Session peaks** and **Alerts** only ask whether to turn it off. After **Turn off** you are on the menu again and choose the screen once more.
 
 Each time the menu opens, the app reads the engine for up to a minute, so a warning can appear there. Reading then stops until you open a screen or the menu again.
 
-All limits start off. They are your own choices, not vehicle recommendations. Peaks and limits last until the head unit restarts. The arrangement of the dashboards is kept.
+All limits start off. They are your own choices, not vehicle recommendations. Peaks and limits last until the head unit restarts.
 
 The menu, **Alerts** and **Settings** are BMW lists, and the service mode question is a BMW popup. These come from CFW 0.9.1 or newer; an older CFW shows *This screen needs a newer CFW*. A separate program draws the other screens in the CIC style, following the [UI demo](docs/ui/ui-demo.html). `out/preview.html` and `out/preview-f.html` show every screen, drawn by the same C code as the head unit, in Celsius and Fahrenheit. Their numbers are fixed test values from `tests/`, which are not part of the app. Text uses [PT Sans](licenses/PTSans-OFL.txt) and [Arimo](licenses/Arimo-OFL.txt), stored as outlines in `src/assets.h` by `.cic-dev/assets.py`.
 
 ### UI demo
 
-Open `docs/ui/ui-demo.html` in a browser to try the screens and the app logic without a car: the controller, alerts, missing engine data, Service mode, the one-minute limit and a restart of the CIC. It is a separate copy of the logic, in JavaScript, so change it together with the app. New ideas can be tried there first. `make demo` checks its behavior, and that its texts and sensors match the C code.
+Open `docs/ui/ui-demo.html` in a browser to try the screens and the app logic without a car: the controller, alerts, missing engine data, Service mode, the one-minute limit and a restart of the CIC. It is a separate copy of the logic, in JavaScript, so change it together with the app. New ideas can be tried there first. Its **Engine** buttons switch between the three engine types. `make demo` checks its behavior, and that its texts, sensors and sensor groups match the C code.
 
 The app currently shows Celsius. Behavior on the head unit is unverified. See the [bench checks](docs/bench.md).
 
 | Source | Role |
 | --- | --- |
-| `src/ui.c` | Navigation, dashboard places, peaks, limits and alerts, without I/O |
+| `src/groups.def` | The sensors of each engine type, page by page |
+| `src/ui.c` | Navigation, engine type, pages, peaks, limits and alerts, without I/O |
 | `src/app.c` | CFW module adapter and worker threads |
 | `src/live.c`, `src/telemetry.c` | Starts the engine reader and checks its readings |
 | `src/renderer.c`, `src/draw.c` | Separate drawing program |

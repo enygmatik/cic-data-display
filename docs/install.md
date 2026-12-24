@@ -78,13 +78,13 @@ The installer writes `CFWINSTALL.TXT` on the stick. It is normal that it lists `
    No box and still `--`: that reading does not exist on your engine.
 
 4. Compare RPM and coolant with the instrument cluster. Blip the throttle and watch boost and RPM.
-5. Tilt the controller right or left for the other pages. Turn to move the orange frame, and push to choose another sensor for that place. Press Back for the menu, then try **Session peaks** and **Alerts**.
+5. Tilt the controller right or left for the other pages. The app chooses the sensors for your engine, so turning and pushing do nothing there. Press Back for the menu, then try **Session peaks** and **Alerts**.
 6. Select reverse gear with the brake held. The camera or parking view must cover the app at once.
 7. Continue with the checks in `docs/bench.md` of the project.
 
 Use only one app that reads the engine at a time. Close other engine monitors, BMW Diagnostics and any OBD tool first. To use an OBD scanner, turn on **Settings → Service mode** in the app and wait for *Engine reading is stopped* before connecting it. This only stops our reader, not other apps. It stays on until you turn it off. While driving, let a passenger operate it.
 
-A place whose sensor your engine does not provide is an empty box. Push on it to choose another sensor. Temperatures are in °C.
+The pages show only what your engine provides, so a page can have fewer readings than on another car. Temperatures are in °C.
 
 The app only reads. It does not code, clear faults or change settings in the car.
 

@@ -16,7 +16,7 @@ open out/snapshot.html
 open out/snapshot-f.html
 ```
 
-The host tool renders the last instant of the session and the maxima across valid log entries. Signals missing from the log show as `--`. The optional offline identity filter covers main dashboard signals. Additional readings come from the recorded signal IDs and units, without inferring support from a chassis or family. It uses the same C code as the app. Only open the output after a successful run. The snapshot is separate from preview artifacts uploaded by CI.
+The host tool renders the last instant of the session and the maxima across valid log entries. Signals missing from the log show as `--`. The optional offline identity filter covers main dashboard signals, and its controller decides whether the pages are those of a diesel, a petrol turbo or a naturally aspirated petrol engine, as in the app. Without it the pages are those of a diesel. Additional readings come from the recorded signal IDs and units, without inferring support from a chassis or family. It uses the same C code as the app. Only open the output after a successful run. The snapshot is separate from preview artifacts uploaded by CI.
 
 | Reading | Export signal | Input units |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ The host tool renders the last instant of the session and the maxima across vali
 | Relative boost | 32 | bar, hPa or mbar |
 | Manifold and ambient pressures | 3 and 4 | hPa or mbar |
 | Torque and estimated power | 5, 33 | Nm and kW. Power can also be calculated from RPM and torque within 200 ms from one source. |
-| Performance | 6–8, 10–11, 19 | hPa, bar, bar, g/s, mg/ciclo, % |
+| Target manifold pressure, rail and target rail pressure, airflow, injection, pedal | 6–8, 10–11, 19 | hPa, bar, bar, g/s, mg/ciclo, % |
 | DPF | 13–18 | C, hPa, g, g, unitless 0/1, km |
 | Cylinder corrections | 20–25 | mg/ciclo or mg/cyc |
 | Ignition, lambda, throttle, wastegate, fuel supply | 26–31 | deg, unitless, unitless, %, %, bar |

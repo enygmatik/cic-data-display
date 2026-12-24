@@ -11,15 +11,15 @@ No part of the graphical app has run on a head unit. These points come from read
 | Press MENU on a dashboard, then open the app again | Same as above |
 | Reverse camera, PDC and a phone call over each screen | The overlay disappears at once and returns to the same place |
 | Tilt right and tilt left on a dashboard and on Session peaks | The next and the previous page, going round. **Tilt left has never been handled by this app.** If it does not arrive, note it: tilt right alone still reaches every page. |
-| Turn quickly on a dashboard and hold | The orange frame moves one place per click, with no lost or doubled steps, and the rest of the screen does not flicker. The drawing speed on SH4 is unknown. The CFW log has a `screen:` line with drawing and sending times every five seconds: note them. |
-| Push on a place, and Back | The list of sensors opens on the sensor shown there, and closes again. Note the `screen:` times for opening and for closing. Above half a second for opening, a smaller list would be worth building. |
-| Turn quickly in the list of sensors, across several groups | One row per click. Within eight rows only the two rows change. Every eighth row the list is replaced: note whether that is felt as a pause. |
-| Put Oil on the Performance page, and Rail pressure on the Engine page | Both show live values that keep changing, without `--` in between. The engine reader is told whether the Engine page or another page is shown, and may read the two at different rates. |
-| An engine that lacks a sensor of a page as delivered, such as exhaust temperature on a petrol engine | Its place is an empty box, without an icon or `--`. Push on it: the list opens on **Empty**, and a chosen sensor shows there. Before the engine is recognized, the place shows its icon with `--`. |
-| Each of the three pages at arm's length | Seven places on Engine and six on the other two. Every value is read together with its icon, and no reading touches the page hint or the status box. |
-| Put RPM on the dial and rev the engine | The dial follows on its 0 to 8 scale |
-| Change a place, switch the ignition off within a second, and start again | The change is there |
-| Reverse camera over an open list of sensors | The list returns as it was, on the same row |
+| The first dashboard, once the engine is recognized | The pages of this engine type, as in the table of the README: boost on the dial for a diesel or a petrol turbo, ignition for a petrol engine without one. Note the controller name from the CFW log if the pages are those of another type. |
+| The first dashboard in the seconds before the engine is recognized | The pages of a diesel with `--`, then the pages of this engine. On a petrol engine, note whether the change is disturbing. |
+| Turn and push on a dashboard | Nothing changes, and nothing flickers. The CFW log has a `screen:` line with drawing and sending times every five seconds: note them. |
+| A petrol engine: tilt right until the first page returns | Two pages, or one, and the hint counts them: `1/2`, `2/2`. With one page the hint has no arrows. |
+| An engine that lacks a sensor of its group, such as airflow on an N52 | The next sensor of the list takes the place: manifold pressure on the Engine page. No empty box and no `--` that stays. |
+| An engine with neither boost nor ignition, such as an N62 | Coolant on the dial, from 40 to 120 |
+| Each page at arm's length | Six or seven readings on Engine and up to six on the others. Every value is read together with its icon, and no reading touches the page hint or the status box. |
+| The ignition dial while driving | It follows the timing, and a negative value stays between -20 and 0. Note whether the value is steady enough to read. |
+| Open Alerts and compare with the dashboards | The same sensors, page by page, the dial's sensor first. No RPM row. |
 | Push on Session peaks | Options opens. Turning does nothing there. |
 | Clock in the panel header | Matches the head unit. It uses the system time zone and shows `--:--` before the clock is set. |
 | Kill the `renderer` process | The BMW screen returns and the BMW status label reports a display failure. Dashboards starts it again. |
@@ -43,7 +43,7 @@ These three are no longer drawn by the app. They use the list screen and the pop
 | Push **Service mode** several times | The row changes between Off and On each time, and the focus stays on it |
 | Back from Settings or Alerts | The app's menu, with its focus kept. No extra back row in the lists. |
 | Open **Alerts** | A BMW list titled *Alerts*, one row per sensor of this engine, such as *Coolant: Off*. Note where long rows are cut. |
-| An engine with more than 32 sensors | The last row is *More sensors*, and pushing it shows the rest with *First sensors* at the end |
+| The number of rows in **Alerts** | Every sensor of the engine has a row, 17 on a diesel. If the CIC takes fewer rows, the last row is *More sensors*, and pushing it shows the rest with *First sensors* at the end. |
 | Push a sensor in Alerts | The list closes and the drawn setup opens. **This is the least certain step:** CFW shows nothing drawn over its list, so the app closes the list first and asks for the drawn screen when the menu reports back. Note a flash of the menu, a black screen, or a setup that never opens. |
 | Save, Cancel or Back in the setup | The app's menu. Open Alerts again: the new limits are in the row. |
 | With service mode on, choose Dashboards | A BMW popup *Service mode is on. Turn it off?* with **Turn off** and **Keep on**. Note which button has the focus. |
