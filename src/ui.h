@@ -54,7 +54,7 @@ unsigned ui_requested(const struct Ui *);
 /* The reader named the controller: its text, and the signals it provides. */
 void ui_identify(struct Ui *, const char *identity, unsigned capabilities);
 int ui_pages(const struct Ui *);            /* at least the Engine page */
-/* The sensors of a page in order. On the Engine page the dial's sensor comes first. See dials.def */
+/* The sensors of a page in order. On the Engine page the dial's sensor comes first. */
 int ui_places(const struct Ui *, int page, int shows[MAX_PLACES]);
 int ui_visible(const struct Ui *, int sensors[SENSOR_COUNT]);       /* every sensor Alerts offers, page by page */
 int ui_level(const struct Ui *, int sensor);    /* -1 below, 1 above, 0 otherwise */

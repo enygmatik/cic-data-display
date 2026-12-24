@@ -92,7 +92,7 @@ static void dashboard(const struct Ui *ui, int peak) {
         ui_places(ui, 0, shows);
         divider(8, 86);
         divider(8, 392);
-        sensor_dial(ui, shows[0], 320, 57 + 127 * 1.68f, 1);
+        sensor_dial(ui, shows[0], 320, 57 + 127 * DIAL_ZOOM, 1);
         cell(ui, shows[1], LEFT_COLUMN, 44, 0);
         cell(ui, shows[2], LEFT_COLUMN, 436, 0);
         for (int i = 0; i < 4; ++i) {
@@ -347,7 +347,6 @@ static void warning(const struct Ui *ui) {
     text(PANEL_FONT, 244, 242, "You set this limit in CIC Data Display.", 38, 0, 0xf1f5f9);
     text(PANEL_FONT, 244, 290, "It is not a BMW warning.", 38, 0, 0xf1f5f9);
 }
-
 
 void draw_ui(const struct Ui *ui, const char *clock, unsigned char *bgra, int width, int height) {
     if (!canvas_begin(bgra, width, height)) return;

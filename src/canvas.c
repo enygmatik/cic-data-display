@@ -156,7 +156,7 @@ void polygon(const float (*p)[2], int n, int reverse) {
     }
 }
 
-void disc(float x, float y, float r) {
+static void disc(float x, float y, float r) {
     float px = x + r, py = y;
     int n = r > 12 ? 48 : 10;
     for (int i = 1; i <= n; ++i) {
@@ -191,7 +191,7 @@ void segment(float ax, float ay, float bx, float by, float width) {
     polygon(quad, 4, 0);
 }
 
-void box(float x, float y, float w, float h) {
+static void box(float x, float y, float w, float h) {
     const float p[4][2] = {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}};
     polygon(p, 4, 0);
 }

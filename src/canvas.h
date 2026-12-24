@@ -29,10 +29,8 @@ void place(float x, float y, float scale);
 
 /* Shapes collect until fill paints them together. All wind the same way, so overlaps merge. */
 void polygon(const float (*p)[2], int n, int reverse);
-void disc(float x, float y, float r);
 void stroke(const float (*p)[2], int n, float width, int closed);     /* round caps and joins */
 void segment(float ax, float ay, float bx, float by, float width);
-void box(float x, float y, float w, float h);
 /* n points along the curve from c[0] to c[2] that bends toward c[1], for stroke. */
 void curve(float (*p)[2], int n, const float c[3][2]);
 void fill(struct Paint);

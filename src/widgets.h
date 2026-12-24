@@ -20,6 +20,8 @@ struct Dial {
 };
 /* Without a value: -- under the dial, no pointer, nothing lit. A value past an end stays at that end.
  * A range with max not above min draws the face alone. */
+/* How much larger than its design a dial of size 1 is drawn. Its arc is 91 of the design across. */
+#define DIAL_ZOOM 1.68f
 void dial(const struct Dial *);
 /* Between two numbers on the face: the smallest of 1, 2 or 5 times a power of ten that crosses the
  * range in at most four steps. Ticks stand at every half step. 0 without a range. */

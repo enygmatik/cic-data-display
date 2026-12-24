@@ -30,11 +30,11 @@ static void spoke(float along, float inner, float outer, float width, unsigned r
     fill(solid(rgb, 1));
 }
 
-/* The largest whole number not above a / b, for b above zero. */
-static long long floor_div(long long a, long long b) { return a / b - (a % b < 0); }
+/* The smallest whole number not below a / b, for b above zero. */
+static long long ceil_div(long long a, long long b) { return a / b + (a % b > 0); }
 
 void dial(const struct Dial *d) {
-    const float zoom = 1.68f * d->size, rim = 91 * zoom;
+    const float zoom = DIAL_ZOOM * d->size, rim = 91 * zoom;
     struct Paint off = {d->x, d->y, 0, 0, rim, 1, 3, {{.86f, 0x2a0d16}, {.95f, 0x5c1a22}, {1, 0x47141c}}, 0};
     struct Paint lit = {d->x, d->y, 0, 0, rim, 1, 3, {{.86f, 0xc92a1f}, {.93f, 0xf04a3a}, {1, 0xff7566}}, 0};
     long long step = dial_step(d->min, d->max), range = (long long)d->max - d->min;
@@ -58,7 +58,7 @@ void dial(const struct Dial *d) {
     }
     fill(lit);
     /* Tick k stands at k half steps. Every second one has its number, without trailing zeros. */
-    for (long long k = step ? -floor_div(-2 * (long long)d->min, step) : 1; step && k * step <= 2 * (long long)d->max; ++k) {
+    for (long long k = step ? ceil_div(2 * (long long)d->min, step) : 1; step && k * step <= 2 * (long long)d->max; ++k) {
         float at = (float)(k * step - 2 * (long long)d->min) / (float)(2 * range), a = angle(at);
         int number = (int)(k * step / 2), decimals = d->format.decimals;
         spoke(at, 78, 93, 3.4f, 0xf4f7ff);
