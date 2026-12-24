@@ -196,6 +196,14 @@ void box(float x, float y, float w, float h) {
     polygon(p, 4, 0);
 }
 
+void curve(float (*p)[2], int n, const float c[3][2]) {
+    for (int i = 0; i < n; ++i) {
+        float t = (float)i / (float)(n - 1), u = 1 - t;
+        p[i][0] = u * u * c[0][0] + 2 * u * t * c[1][0] + t * t * c[2][0];
+        p[i][1] = u * u * c[0][1] + 2 * u * t * c[1][1] + t * t * c[2][1];
+    }
+}
+
 void rect(float x, float y, float w, float h, struct Paint paint) {
     box(x, y, w, h);
     fill(paint);

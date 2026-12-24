@@ -103,9 +103,86 @@ static void values(void) {
     }
 }
 
+static int ink(int x, int y) {
+    const unsigned char *p = pixels + (y * 1280 + x) * 4;
+    return p[0] || p[1] || p[2];
+}
+/* Pixels that are not background inside a rectangle, or everywhere outside it. */
+static int inked(int x, int y, int w, int h, int inside) {
+    int n = 0;
+    if (inside) {
+        for (int j = y; j < y + h; ++j) for (int i = x; i < x + w; ++i) n += ink(i, j);
+        return n;
+    }
+    for (int j = 0; j < 480; ++j) for (int i = 0; i < 1280; ++i)
+        if (i < x || i >= x + w || j < y || j >= y + h) n += ink(i, j);
+    return n;
+}
+/* The rightmost column with ink in a rectangle, or -1. */
+static int right_end(int x, int y, int w, int h) {
+    for (int i = x + w - 1; i >= x; --i) if (inked(i, y, 1, h, 1)) return i;
+    return -1;
+}
+static void show(int sensor, int value, int valid, int level, float left, float middle) {
+    clear();
+    indicator(sensor, (struct Reading){value, valid, 0}, CELSIUS, level, left, middle);
+}
+
+static void indicators(void) {
+    /* The icon, then the value with its unit, and nothing outside the place of one reading. */
+    show(COOLANT_C, 92, 1, 0, 200, 100);
+    assert(inked(200, 62, 94, 76, 1) > 300 && inked(294, 62, 222, 76, 1) > 300);
+    assert(!inked(200, 62, INDICATOR_WIDTH, 2 * INDICATOR_HALF, 0));
+    assert(!colored(210, 66, 2, RED) && !colored(210, 66, 2, BLUE));
+    int with_unit = right_end(294, 62, 222, 76);
+    /* It shows the value it is handed, whatever that is. */
+    show(COOLANT_C, 104, 1, 0, 200, 100);
+    assert(right_end(294, 62, 222, 76) > with_unit);
+    /* Without a value: two dashes and no unit. */
+    show(COOLANT_C, 92, 0, 0, 200, 100);
+    int dashes = right_end(294, 62, 222, 76);
+    assert(dashes > 294 && dashes < with_unit && inked(200, 62, 94, 76, 1) > 300);
+    /* The limit state colors its background. */
+    show(COOLANT_C, 92, 1, 1, 200, 100);
+    assert(near(203, 65, RED) && near(512, 135, RED) && !inked(200, 62, INDICATOR_WIDTH, 2 * INDICATOR_HALF, 0));
+    show(COOLANT_C, 92, 1, -1, 200, 100);
+    assert(near(203, 65, BLUE) && near(512, 135, BLUE));
+    /* Regeneration is on or off, not a number, and has no unit. */
+    show(REGEN, 1, 1, 0, 200, 100);
+    int on = right_end(294, 62, 222, 76);
+    show(REGEN, 0, 1, 0, 200, 100);
+    assert(on > dashes && right_end(294, 62, 222, 76) > on);
+    /* The same anywhere. */
+    static unsigned char first[76][316 * 4];
+    show(EXHAUST_C, 328, 1, 0, 200, 100);
+    for (int j = 0; j < 76; ++j) memcpy(first[j], pixels + ((62 + j) * 1280 + 200) * 4, sizeof first[j]);
+    show(EXHAUST_C, 328, 1, 0, 700, 300);
+    for (int j = 0; j < 76; ++j) assert(!memcmp(first[j], pixels + ((262 + j) * 1280 + 700) * 4, sizeof first[j]));
+    assert(!inked(700, 262, INDICATOR_WIDTH, 2 * INDICATOR_HALF, 0));
+}
+
+static void pieces(void) {
+    /* The controller knob: a bright rim from the top, a dark face, and nothing beyond the rim. */
+    clear();
+    knob(600, 240, 57, 46);
+    assert(near(600, 186, 0xffffff) && near(600, 217, 0x5d6570) && near(600, 262, 0x050608));
+    for (int j = 0; j < 480; ++j) for (int i = 0; i < 1280; ++i)
+        if ((i - 600) * (i - 600) + (j - 240) * (j - 240) > 59 * 59) assert(!ink(i, j));
+    /* A box with a border. */
+    clear();
+    boxed(100, 100, 200, 60, 0x07090d, 2, 0x4a5563);
+    assert(near(100, 130, 0x4a5563) && near(300, 130, 0x4a5563) && near(200, 100, 0x4a5563) && near(200, 130, 0x07090d));
+    assert(!inked(98, 98, 204, 64, 0));
+    /* Two arrows that point apart. */
+    clear();
+    arrows(400, 500, 200, 10, 8, ORANGE);
+    assert(near(405, 200, ORANGE) && near(495, 200, ORANGE) && !near(450, 200, ORANGE) && !inked(400, 192, 101, 17, 0));
+    assert(inked(400, 192, 2, 17, 1) < inked(408, 192, 2, 17, 1));
+}
+
 int main(void) {
     assert((pixels = malloc(1280 * 480 * 4)));
-    steps(); faces(); values();
+    steps(); faces(); values(); indicators(); pieces();
     puts("Components passed");
     return 0;
 }

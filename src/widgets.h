@@ -24,4 +24,20 @@ void dial(const struct Dial *);
 /* Between two numbers on the face: the smallest of 1, 2 or 5 times a power of ten that crosses the
  * range in at most four steps. Ticks stand at every half step. 0 without a range. */
 int dial_step(int min, int max);
+
+/* One reading: the icon of its sensor, then the value it is handed and its unit. left and middle say
+ * where: the left edge and the middle line of a place INDICATOR_WIDTH wide and twice INDICATOR_HALF high.
+ * level colors the place: -1 below a limit, 1 above, 0 otherwise. */
+enum { INDICATOR_WIDTH = 316, INDICATOR_HALF = 38 };
+void indicator(int sensor, struct Reading, enum TemperatureUnit, int level, float left, float middle);
+/* A reading as the driver sees it: regeneration is on or off, not a number. Returns the new length. */
+int append_shown(char *row, int pos, int sensor, struct Reading, enum TemperatureUnit);
+
+/* The controller knob, from its center and the radius of its rim and of its face. */
+void knob(float x, float y, float rim, float face);
+void boxed(float x, float y, float w, float h, unsigned rgb, float line, unsigned border);
+/* Two arrows that point apart, from the tip of each. */
+void arrows(float left, float right, float y, float depth, float half, unsigned rgb);
+/* The light along the controller's arc, from top to bottom. */
+struct Paint sheen(float y, float height, float alpha);
 #endif

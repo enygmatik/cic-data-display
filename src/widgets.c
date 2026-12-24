@@ -1,5 +1,8 @@
 #include "widgets.h"
 #include <math.h>
+#include <string.h>
+
+static struct Paint limit_color(int level) { return solid(level > 0 ? RED : BLUE, 1); }
 
 int dial_step(int min, int max) {
     long long range = (long long)max - min, step = 1;
@@ -76,6 +79,52 @@ void dial(const struct Dial *d) {
     place(0, 0, 1);
     if (d->has_value) append_number(row, 0, d->value, d->format.decimals);
     else append_text(row, 0, "--");
-    if (d->level) rect(d->x - 56 * s, top, 112 * s, 54 * s, solid(d->level > 0 ? RED : BLUE, 1));
+    if (d->level) rect(d->x - 56 * s, top, 112 * s, 54 * s, limit_color(d->level));
     text(DASH_FONT, d->x, top + 42 * s, row, 44 * s, 1, d->level ? WHITE : TEXT);
+}
+
+int append_shown(char *row, int pos, int i, struct Reading r, enum TemperatureUnit unit) {
+    if (i == REGEN && r.valid) return append_text(row, pos, r.value ? "ON" : "OFF");
+    return append_reading(row, pos, i, r, unit);
+}
+
+void indicator(int sensor, struct Reading r, enum TemperatureUnit unit, int level, float left, float middle) {
+    char row[CICFW_ROW_MAX], *space;
+    const char *suffix = "";
+    unsigned ink = level ? WHITE : TEXT;
+    /* "101 °C" becomes the number and its unit. */
+    append_shown(row, 0, sensor, r, unit);
+    if ((space = strchr(row, ' '))) {
+        *space = 0;
+        suffix = space + 1;
+    }
+    if (level) rect(left, middle - INDICATOR_HALF, INDICATOR_WIDTH, 2 * INDICATOR_HALF, limit_color(level));
+    icon(sensor, left + 14, middle - 30, 1.25f, level ? WHITE : 0xdfe9ff);
+    text(DASH_FONT, left + 94, middle + 15, row, 42, 0, ink);
+    text(DASH_FONT, left + 104 + text_width(DASH_FONT, row, 42), middle + 15, suffix, 24, 0, ink);
+}
+
+void knob(float x, float y, float rim, float face) {
+    struct Paint metal = {0, y - rim, 0, 2 * rim, 0, 1, 3, {{0, 0xffffff}, {.45f, 0x7d8894}, {1, 0xd4dde6}}, 0};
+    struct Paint dark = {x, y - face / 2, 0, 0, face, 1, 3, {{0, 0x5d6570}, {.5f, 0x1b1f26}, {1, 0x050608}}, 0};
+    circle(x, y, rim, metal);
+    circle(x, y, face, dark);
+}
+
+void boxed(float x, float y, float w, float h, unsigned rgb, float line, unsigned border) {
+    rect(x, y, w, h, solid(rgb, 1));
+    frame(x, y, w, h, line, border);
+}
+
+void arrows(float left, float right, float y, float depth, float half, unsigned rgb) {
+    const float a[3][2] = {{left, y}, {left + depth, y - half}, {left + depth, y + half}};
+    const float b[3][2] = {{right, y}, {right - depth, y + half}, {right - depth, y - half}};
+    polygon(a, 3, 0);
+    polygon(b, 3, 0);
+    fill(solid(rgb, 1));
+}
+
+struct Paint sheen(float y, float height, float alpha) {
+    struct Paint p = {0, y, 0, height, 0, alpha, 4, {{0, 0x4f7396}, {.45f, 0xeaf7ff}, {.62f, 0xb9dcf3}, {1, 0x4f7396}}, 0};
+    return p;
 }

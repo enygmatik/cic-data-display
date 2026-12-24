@@ -10,48 +10,21 @@ static void divider(float x, float y) {
     rect(x, y, 624, 2, p);
 }
 
-/* A reading as the driver sees it: regeneration is on or off, not a number. */
-static int shown(char *row, int pos, int i, struct Reading r, enum TemperatureUnit unit) {
-    if (i == REGEN && r.valid) return append_text(row, pos, r.value ? "ON" : "OFF");
-    return append_reading(row, pos, i, r, unit);
-}
-
-/* Splits "101 °C" into number and unit. */
-static const char *reading(char *row, int i, struct Reading r, enum TemperatureUnit unit) {
-    shown(row, 0, i, r, unit);
-    char *space = strchr(row, ' ');
-    if (!space) return "";
-    *space = 0;
-    return space + 1;
-}
-
-enum { GROUP = 316, GROUP_HALF = 38 };
-
 /* An open panel is opaque from the end of the dimmed part to the right edge. */
 static int under_panel(const struct Ui *ui, float left) { return ui->popup && left >= 450; }
 
+/* One reading of the page: the current value against its limits, or the highest of the session. */
 static void cell(const struct Ui *ui, int i, float left, float middle, int peak) {
-    char row[CICFW_ROW_MAX];
     const struct DashboardFrame *f = peak ? &ui->peaks : &ui->now;
     if (under_panel(ui, left)) return;
-    int level = peak ? 0 : ui_level(ui, i);
-    const char *unit = reading(row, i, f->sensors[i], f->unit);
-    unsigned ink = level ? WHITE : TEXT;
-    if (level) rect(left, middle - GROUP_HALF, GROUP, 2 * GROUP_HALF, solid(level > 0 ? RED : BLUE, 1));
-    icon(i, left + 14, middle - 30, 1.25f, level ? WHITE : 0xdfe9ff);
-    text(DASH_FONT, left + 94, middle + 15, row, 42, 0, ink);
-    text(DASH_FONT, left + 104 + text_width(DASH_FONT, row, 42), middle + 15, unit, 24, 0, ink);
+    indicator(i, f->sensors[i], f->unit, peak ? 0 : ui_level(ui, i), left, middle);
 }
 
 static void helper(const struct Ui *ui, int peak) {
     char page[4] = {(char)('1' + ui->page), '/', (char)('0' + ui_pages(ui)), 0};
-    struct Paint rim = {0, 414, 0, 58, 0, 1, 3, {{0, 0xffffff}, {.45f, 0x7d8894}, {1, 0xd4dde6}}, 0};
-    struct Paint knob = {38, 431, 0, 0, 24, 1, 3, {{0, 0x5d6570}, {.5f, 0x1b1f26}, {1, 0x050608}}, 0};
-    rect(38, 418, 112, 50, solid(0x07090d, 1));
-    frame(38, 418, 112, 50, 1.5f, 0x4a5563);
+    boxed(38, 418, 112, 50, 0x07090d, 1.5f, 0x4a5563);
     circle(38, 443, 31, solid(0x07090d, 1));
-    circle(38, 443, 29, rim);
-    circle(38, 443, 24, knob);
+    knob(38, 443, 29, 24);
     if (peak) {
         const float bar[2][2] = {{25, 429}, {51, 429}}, stem[2][2] = {{38, 460}, {38, 437}};
         const float head[3][2] = {{28, 446}, {38, 436}, {48, 446}};
@@ -60,12 +33,7 @@ static void helper(const struct Ui *ui, int peak) {
         stroke(head, 3, 3.5f, 0);
         fill(solid(0xf3f7fb, 1));
     }
-    if (ui_pages(ui) > 1) {
-        const float left[3][2] = {{70, 443}, {80, 435}, {80, 451}}, right[3][2] = {{144, 443}, {134, 451}, {134, 435}};
-        polygon(left, 3, 0);
-        polygon(right, 3, 0);
-        fill(solid(ORANGE, 1));
-    }
+    if (ui_pages(ui) > 1) arrows(70, 144, 443, 10, 8, ORANGE);
     text(DASH_FONT, 107, 454, page, 31, 1, ORANGE);
 }
 
@@ -81,8 +49,7 @@ static void link_box(const struct Ui *ui) {
     if (!*message) return;
     float w = text_width(DASH_FONT, message, 25) + 36;
     if (under_panel(ui, 640 - w / 2)) return;
-    rect(640 - w / 2, 424, w, 42, solid(0x07090d, 1));
-    frame(640 - w / 2, 424, w, 42, 1.5f, 0x4a5563);
+    boxed(640 - w / 2, 424, w, 42, 0x07090d, 1.5f, 0x4a5563);
     text(DASH_FONT, 640, 454, message, 25, 1, ORANGE);
 }
 
@@ -97,7 +64,7 @@ static void grid(const struct Ui *ui, int peak) {
         divider(648, (float)(int)((float)i * h + .5f));
     }
     for (int i = 0; i < n; ++i) {
-        float x = i == n - 1 && !(i % 2) ? (WIDTH - GROUP) / 2 : i % 2 ? RIGHT_COLUMN : LEFT_COLUMN;
+        float x = i == n - 1 && !(i % 2) ? (WIDTH - INDICATOR_WIDTH) / 2 : i % 2 ? RIGHT_COLUMN : LEFT_COLUMN;
         cell(ui, list[i], x, ((float)(i / 2) + .5f) * h, peak);
     }
 }
@@ -152,12 +119,9 @@ struct Row {
 };
 
 static void arc_line(float from, float mid, float to, float width, struct Paint paint) {
+    const float c[3][2] = {{from, -4}, {mid, 240}, {to, 484}};
     float p[25][2];
-    for (int i = 0; i < 25; ++i) {
-        float t = (float)i / 24, u = 1 - t;
-        p[i][0] = u * u * from + 2 * u * t * mid + t * t * to;
-        p[i][1] = 488 * t - 4;
-    }
+    curve(p, 25, c);
     stroke((const float (*)[2])p, 25, width, 0);
     fill(paint);
 }
@@ -170,12 +134,9 @@ static void tick(float x, float y, unsigned rgb, float width) {
 
 static void connector(float y, float x) {
     float angle = atan2f(y - 268, x - 460), px = 400 + 56 * cosf(angle), py = 268 + 56 * sinf(angle);
-    float p[11][2] = {{px, py}}, ax = x - 34, ay = y + (py - y) * .12f;
-    for (int i = 0; i < 9; ++i) {
-        float t = (float)i / 8, u = 1 - t;
-        p[i + 1][0] = u * u * ax + 2 * u * t * (x - 26) + t * t * (x - 14);
-        p[i + 1][1] = u * u * ay + 2 * u * t * y + t * t * y;
-    }
+    const float c[3][2] = {{x - 34, y + (py - y) * .12f}, {x - 26, y}, {x - 14, y}};
+    float p[11][2] = {{px, py}};
+    curve(p + 1, 9, c);
     p[10][0] = x;
     p[10][1] = y;
     stroke((const float (*)[2])p, 11, 3, 0);
@@ -190,23 +151,15 @@ static void panel_row(const struct Row *r, int slot, int focused, int editing) {
     unsigned ink = r->off ? 0x7d8896 : WHITE;
     if (focused) rect(425, y, RIGHT - 425, ROW - 2, fade(y, y + ROW - 2, 0x4b5768, 0x222935));
     if (r->check) {
-        rect(x, y + 14, 26, 26, solid(0x10151c, 1));
-        frame(x, y + 14, 26, 26, 3, ink);
+        boxed(x, y + 14, 26, 26, 0x10151c, 3, ink);
         if (r->check == 2) tick(x + 5, y + 25, ink, 5);
         x += 44;
     }
     text(PANEL_FONT, x, y + 38, r->label, 35, 0, ink);
     if (r->boxed) {
-        rect(800, y + 5, 380, ROW - 11, solid(0x0d1219, 1));
-        frame(800, y + 5, 380, ROW - 11, focused && editing ? 4 : 2, focused && editing ? ORANGE : 0x5c6c7e);
+        boxed(800, y + 5, 380, ROW - 11, 0x0d1219, focused && editing ? 4 : 2, focused && editing ? ORANGE : 0x5c6c7e);
         text(PANEL_FONT, 990, y + 38, r->value, 33, 1, ink);
-        if (focused && editing) {
-            const float a[3][2] = {{836, y + 25}, {848, y + 16}, {848, y + 34}};
-            const float b[3][2] = {{1144, y + 25}, {1132, y + 34}, {1132, y + 16}};
-            polygon(a, 3, 0);
-            polygon(b, 3, 0);
-            fill(solid(ORANGE, 1));
-        }
+        if (focused && editing) arrows(836, 1144, y + 25, 12, 9, ORANGE);
     } else if (r->value[0])
         text(PANEL_FONT, RIGHT - 24, y + 38, r->value, 32, 2, strcmp(r->value, "Off") ? WHITE : 0x94a1b0);
     if (!focused) return;
@@ -214,36 +167,28 @@ static void panel_row(const struct Row *r, int slot, int focused, int editing) {
     connector(y + ROW / 2, LEFT);
 }
 
-static void knob(void) {
-    struct Paint rim = {0, 208, 0, 120, 0, 1, 3, {{0, 0xffffff}, {.45f, 0x7d8894}, {1, 0xd4dde6}}, 0};
-    struct Paint face = {400, 243, 0, 0, 50, 1, 3, {{0, 0x5d6570}, {.5f, 0x1b1f26}, {1, 0x050608}}, 0};
-    struct Paint glow = {0, 202, 0, 132, 0, .7f, 4, {{0, 0x4f7396}, {.45f, 0xeaf7ff}, {.62f, 0xb9dcf3}, {1, 0x4f7396}}, 0};
-    const float a[3][2] = {{359, 268}, {371, 262}, {371, 274}}, b[3][2] = {{441, 268}, {429, 274}, {429, 262}};
+/* The controller in front of a panel, with the light around it and the two ways it turns. */
+static void controller(void) {
     circle(405, 268, 70, solid(0x10151c, 1));
-    ring(405, 268, 66, 5, glow);
-    circle(400, 268, 60, rim);
-    circle(400, 268, 50, face);
-    polygon(a, 3, 0);
-    polygon(b, 3, 0);
-    fill(solid(0xcdd6df, 1));
+    ring(405, 268, 66, 5, sheen(202, 132, .7f));
+    knob(400, 268, 60, 50);
+    arrows(359, 441, 268, 12, 6, 0xcdd6df);
 }
 
 static void panel(const char *title, const char *clock, const struct Row *rows, int shown, int focus, int editing) {
-    struct Paint arc = {0, -4, 0, 488, 0, 1, 4, {{0, 0x4f7396}, {.45f, 0xeaf7ff}, {.62f, 0xb9dcf3}, {1, 0x4f7396}}, 0};
     canvas_side(1);
     rect(340, 0, WIDTH - 340, HEIGHT, fade(0, HEIGHT, 0x191e27, 0x465162));
     rect(340, 0, WIDTH - 340, 56, fade(0, 56, 0x35465c, 0x151c27));
     rect(340, 56, WIDTH - 340, 2, solid(0x62748a, 1));
     canvas_side(0);
     text(PANEL_FONT, 462, 39, title, 33, 0, 0xe6f0fa);
-    rect(753, 9, 450, 38, solid(0x0d1219, 1));
-    frame(753, 9, 450, 38, 2, 0x5c6c7e);
+    boxed(753, 9, 450, 38, 0x0d1219, 2, 0x5c6c7e);
     text(PANEL_FONT, 795, 39, clock ? clock : "--:--", 31, 0, 0xe6f0fa);
-    arc_line(362, 440, 378, 9, arc);
+    arc_line(362, 440, 378, 9, sheen(-4, 488, 1));
     for (int i = 1; i < SHOWN; ++i)
         rect(425, (float)(FIRST + i * ROW - 1), RIGHT - 425, 2, solid(0x8b99aa, .3f));
     for (int i = 0; i < shown; ++i) panel_row(&rows[i], i, i == focus && !rows[i].info, editing);
-    knob();
+    controller();
 }
 
 /* The list a panel was opened from, left of the curve. */
@@ -333,10 +278,10 @@ static void popup(const struct Ui *ui, const char *clock) {
 /* A quadratic curve as a line, for small marks. */
 static void bend(float x, float y, float way, const float c[3][2], float width) {
     float p[9][2];
+    curve(p, 9, c);
     for (int i = 0; i < 9; ++i) {
-        float t = (float)i / 8, u = 1 - t;
-        p[i][0] = x + way * (u * u * c[0][0] + 2 * u * t * c[1][0] + t * t * c[2][0]);
-        p[i][1] = y + u * u * c[0][1] + 2 * u * t * c[1][1] + t * t * c[2][1];
+        p[i][0] = x + way * p[i][0];
+        p[i][1] += y;
     }
     stroke((const float (*)[2])p, 9, width, 0);
 }
@@ -359,9 +304,6 @@ static void book(float x, float y, float way) {
 
 /* A warning fills the screen, laid out like a BMW Check Control message. The reading stays live. */
 static void warning(const struct Ui *ui) {
-    struct Paint arc = {0, -4, 0, 488, 0, 1, 4, {{0, 0x4f7396}, {.45f, 0xeaf7ff}, {.62f, 0xb9dcf3}, {1, 0x4f7396}}, 0};
-    struct Paint rim = {0, 183, 0, 114, 0, 1, 3, {{0, 0xffffff}, {.45f, 0x7d8894}, {1, 0xd4dde6}}, 0};
-    struct Paint face = {78, 217, 0, 0, 46, 1, 3, {{0, 0x5d6570}, {.5f, 0x1b1f26}, {1, 0x050608}}, 0};
     const float lead[3][2] = {{128, 132}, {134, 118}, {146, 118}};
     int i = ui->alert_sensor;
     char line[CICFW_ROW_MAX];
@@ -390,7 +332,7 @@ static void warning(const struct Ui *ui) {
         if (n > 1) stroke((const float (*)[2])curve, n, 3, 0);
     }
     fill(solid(0x8fa3b5, .3f));
-    arc_line(42, 114, 42, 9, arc);
+    arc_line(42, 114, 42, 9, sheen(-4, 488, 1));
     rect(217, 0, 2, HEIGHT, solid(0x3d4753, 1));
     book(184, 38, -1);
     book(184, 442, 1);
@@ -399,16 +341,14 @@ static void warning(const struct Ui *ui) {
     segment(146, 118, 154, 118, 3);
     fill(solid(ORANGE, 1));
     circle(78, 240, 62, solid(0x0d1116, 1));
-    circle(78, 240, 57, rim);
-    circle(78, 240, 46, face);
+    knob(78, 240, 57, 46);
     circle(96, 194, 5, solid(ORANGE, 1));
-    rect(154, 95, 63, 46, solid(0x12161c, 1));
-    frame(154, 95, 63, 46, 4, ORANGE);
+    boxed(154, 95, 63, 46, 0x12161c, 4, ORANGE);
     text(PANEL_FONT, 185.5f, 129, "OK", 30, 1, WHITE);
     icon(i, 244, 38, 1.5f, RED_ICON);
     text(PANEL_FONT, 350, 80, signals[i].name, 38, 0, 0xf1f5f9);
-    int pos = shown(line, append_text(line, 0, "Now "), i, ui->now.sensors[i], ui->now.unit);
-    pos = shown(line, append_text(line, pos, ". Your limit is "), i, (struct Reading){ui->limits[i].max, 1, 0}, ui->now.unit);
+    int pos = append_shown(line, append_text(line, 0, "Now "), i, ui->now.sensors[i], ui->now.unit);
+    pos = append_shown(line, append_text(line, pos, ". Your limit is "), i, (struct Reading){ui->limits[i].max, 1, 0}, ui->now.unit);
     append_text(line, pos, ".");
     text(PANEL_FONT, 244, 194, line, 38, 0, 0xf1f5f9);
     text(PANEL_FONT, 244, 242, "You set this limit in CIC Data Display.", 38, 0, 0xf1f5f9);
