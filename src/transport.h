@@ -1,7 +1,7 @@
 #ifndef CIC_TRANSPORT_H
 #define CIC_TRANSPORT_H
 #include "ui.h"
-#define SCREEN_VERSION 5u
+#define SCREEN_VERSION 6u
 struct ScreenMessage {
     uint32_t version, size;
     int32_t visible;

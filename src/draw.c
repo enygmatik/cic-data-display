@@ -329,8 +329,8 @@ static void warning(const struct Ui *ui) {
     text(PANEL_FONT, 185.5f, 129, "OK", 30, 1, WHITE);
     icon(i, 244, 38, 1.5f, RED_ICON);
     text(PANEL_FONT, 350, 80, signals[i].name, 38, 0, 0xf1f5f9);
-    int pos = append_shown(line, append_text(line, 0, "Now "), i, ui->now.sensors[i], ui->now.unit);
-    pos = append_shown(line, append_text(line, pos, ". Your limit is "), i, (struct Reading){ui->limits[i].max, 1, 0}, ui->now.unit);
+    int pos = append_reading(line, append_text(line, 0, "Now "), i, ui->now.sensors[i], ui->now.unit);
+    pos = append_reading(line, append_text(line, pos, ". Your limit is "), i, (struct Reading){ui->limits[i].max, 1, 0}, ui->now.unit);
     append_text(line, pos, ".");
     text(PANEL_FONT, 244, 194, line, 38, 0, 0xf1f5f9);
     text(PANEL_FONT, 244, 242, "You set this limit in CIC Data Display.", 38, 0, 0xf1f5f9);

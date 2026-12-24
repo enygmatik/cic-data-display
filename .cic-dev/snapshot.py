@@ -40,9 +40,6 @@ def normalize(signal, value, unit):
             raise ValueError("expected pressure in hPa or mbar, or relative boost in bar")
         if signal == 32:
             value /= 1000
-    elif signal == 0:
-        if unit not in ("rpm", "1/min", "u/min"):
-            raise ValueError("invalid RPM unit")
     elif spec.unit != "°C":
         expected = {"mg/cyc": ("mg/cyc", "mg/ciclo"), "°": ("deg", "°")}
         if unit not in expected.get(spec.unit, (spec.unit.lower(),)):
@@ -109,18 +106,10 @@ def encode(values):
 
 
 def derived(values, now):
-    result = {}
-    for a, b, key in ((3, 4, 32), (0, 5, 33)):
-        if a not in values or b not in values:
-            continue
-        t, x, source = values[a]
-        u, y, other = values[b]
-        if not source or source != other or now - t > 2000:
-            continue
-        if key == 32 and now - u <= 5000 and -1000 <= x - y <= 4000:
-            result[key] = (t, (x - y) / 1000, source)
-        if key == 33 and abs(t - u) <= 200 and now - u <= 2000:
-            power = x * y * Decimal("0.00010471975511966")
-            if -200 <= power <= 600:
-                result[key] = (t, power, source)
-    return result
+    if 3 not in values or 4 not in values:
+        return {}
+    t, x, source = values[3]
+    u, y, other = values[4]
+    if not source or source != other or now - t > 2000 or now - u > 5000 or not -1000 <= x - y <= 4000:
+        return {}
+    return {32: (t, (x - y) / 1000, source)}

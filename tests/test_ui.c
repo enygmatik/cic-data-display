@@ -100,18 +100,18 @@ static void navigation(void) {
 
 static void peaks(void) {
     fresh();
-    feed(ENGINE_RPM, 4120, 1); feed(ENGINE_RPM, 1800, 1); feed(ENGINE_RPM, 9000, 0);
-    assert(ui.peaks.sensors[ENGINE_RPM].value == 4120 && !ui.now.sensors[ENGINE_RPM].valid);
-    feed(CORR2, -50, 1); assert(ui.peaks.sensors[CORR2].value == -32);
+    feed(MANIFOLD, 2400, 1); feed(MANIFOLD, 1800, 1); feed(MANIFOLD, 4000, 0);
+    assert(ui.peaks.sensors[MANIFOLD].value == 2400 && !ui.now.sensors[MANIFOLD].valid);
+    feed(BOOST_CENTIBAR, -50, 1); assert(ui.peaks.sensors[BOOST_CENTIBAR].value == 84);
     limit(COOLANT_C, 80, 100, 1);
     key(UI_BACK); ui_select(&ui, 1); turn(1); at(UI_PEAKS, 0); assert(ui.page == 0);
     assert(place(0, 0) == BOOST_CENTIBAR && ui.peaks.sensors[OIL_C].value == 99);
     key(UI_RIGHT); at(UI_PEAKS, 0); assert(ui.page == 1);
     key(UI_LEFT); key(UI_LEFT); assert(ui.page == 2); key(UI_LEFT);
-    key(UI_PUSH); turn(1); assert(ui.popup == UI_OPTIONS && ui.page == 1 && ui.peaks.sensors[ENGINE_RPM].valid);
+    key(UI_PUSH); turn(1); assert(ui.popup == UI_OPTIONS && ui.page == 1 && ui.peaks.sensors[MANIFOLD].valid);
     key(UI_BACK); assert(!ui.popup && ui.page == 1); key(UI_PUSH);
     key(UI_PUSH);
-    assert(!ui.popup && ui.page == 1 && !ui.peaks.sensors[ENGINE_RPM].valid && ui.limits[COOLANT_C].max == 100);
+    assert(!ui.popup && ui.page == 1 && !ui.peaks.sensors[MANIFOLD].valid && ui.limits[COOLANT_C].max == 100);
     ui_sample(&ui, &frame); assert(!ui.peaks.sensors[COOLANT_C].valid && ui.now.sensors[COOLANT_C].valid);
     feed(COOLANT_C, 91, 1); assert(ui.peaks.sensors[COOLANT_C].value == 91);
     ui_suspend(&ui); assert(!ui.now.sensors[COOLANT_C].valid && ui.peaks.sensors[COOLANT_C].valid);
@@ -147,7 +147,7 @@ static void editor(void) {
     open_editor(COOLANT_C); turn(6); at(UI_EDITOR, UI_CANCEL); key(UI_PUSH); at(UI_MENU, 0);
     static const char *const engines[] = {"DDE", "DME / MSD80 N54", "DME / MSV70 N52"};
     for (int n = 0; n < 3 * SENSOR_COUNT; ++n) {
-        int i = n % SENSOR_COUNT, k = signals[i].decimals == 2 ? 100 : signals[i].decimals ? 10 : 1, s = ui_step(i);
+        int i = n % SENSOR_COUNT, k = sensor_scale(i), s = ui_step(i);
         assert(s > 0 && (signals[i].max - signals[i].min) * k <= s * 250);
         if (!i) named(engines[n / SENSOR_COUNT], ~0u);
         if (offered(i) < 0) continue;
@@ -159,7 +159,7 @@ static void editor(void) {
         for (int n = 0; n < 9; ++n) turn(-32);
         assert(ui.draft.max == signals[i].min * k);
     }
-    assert(ui_step(COOLANT_C) == 1 && ui_step(EXHAUST_C) == 5 && ui_step(ENGINE_RPM) == 50 && ui_step(BOOST_CENTIBAR) == 2);
+    assert(ui_step(COOLANT_C) == 1 && ui_step(EXHAUST_C) == 5 && ui_step(SINCE_REGEN) == 200 && ui_step(BOOST_CENTIBAR) == 2);
 }
 
 static void alerts(void) {
@@ -255,6 +255,8 @@ static void groups(void) {
     assert(!strcmp(row(0), "No supported sensors") && count == 1); ui_select(&ui, 0); at(UI_ALERTS, 0);
     car(); named(N57);
     assert(ui.engine == ENGINE_DIESEL && ui_pages(&ui) == 3);
+    assert(!strcmp(ui_page_title(&ui, 0), "Engine") && !strcmp(ui_page_title(&ui, 2), "Filter") && !*ui_page_title(&ui, 3));
+    assert(!ui_identify(&ui, N57) && ui_identify(&ui, "DDE / D73N57B0 N57", 0x03ffffffu | 1u << 27) && ui_identify(&ui, N57));
     SHOWS(0, BOOST_CENTIBAR, EXHAUST_C, COOLANT_C, INTAKE_C, LAMBDA1, RAIL_BAR, OIL_C);
     SHOWS(1, MANIFOLD, TARGET_MAP, TARGET_RAIL, AIRFLOW, INJECTION);
     SHOWS(2, DPF_C, DPF_DROP, SOOT, ASH, REGEN, SINCE_REGEN);
@@ -262,7 +264,7 @@ static void groups(void) {
     static const char *const rows[] = {"Boost", "Exhaust", "Coolant", "Intake", "Rail", "Oil", "Manifold", "Target MAP", "Target rail",
                                        "Airflow", "Injection", "DPF inlet", "DPF delta", "Soot", "Ash", "Regeneration", "Since regen"};
     for (int i = 0; i < 17; ++i) assert(!strncmp(row(i), rows[i], strlen(rows[i])) && row(i)[strlen(rows[i])] == ':');
-    assert(count == 17 && offered(ENGINE_RPM) < 0 && offered(LAMBDA1) < 0);
+    assert(count == 17 && offered(ATMOSPHERE) < 0 && offered(LAMBDA1) < 0);
     car(); named("DDE / D73N57B0 N57", 0x03ffffffu | 1u << 27);
     assert(offered(LAMBDA1) == 4);
     car(); named(N55);

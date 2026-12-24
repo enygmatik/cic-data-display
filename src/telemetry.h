@@ -18,7 +18,6 @@ struct Telemetry {
     char identity[192];
 };
 
-#define ENGINE_INPUTS 0x121fu  /* RPM, coolant, oil, MAP, ambient, IAT, EGT */
 int telemetry_receive(struct Telemetry *t, const char *packet, size_t size, uint32_t now);
 void telemetry_frame(const struct Telemetry *t, uint32_t now, struct DashboardFrame *frame);
 #endif

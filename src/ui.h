@@ -46,7 +46,8 @@ void ui_select(struct Ui *, int row);
 void ui_answer(struct Ui *, int off);
 unsigned ui_requested(const struct Ui *);
 
-void ui_identify(struct Ui *, const char *identity, unsigned capabilities);
+int ui_identify(struct Ui *, const char *identity, unsigned capabilities);
+const char *ui_page_title(const struct Ui *, int page);
 int ui_pages(const struct Ui *);
 int ui_places(const struct Ui *, int page, int shows[MAX_PLACES]);
 int ui_visible(const struct Ui *, int sensors[SENSOR_COUNT]);

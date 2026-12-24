@@ -14,6 +14,10 @@ extern ssize_t test_sendto(int, const void *, size_t, int, const struct sockaddr
 #define sendto test_sendto
 #endif
 
+/* Asked of the reader until it names the controller. After that the pages and limits decide.
+ * The app has no RPM reading. It stays here because this request is kept as it was first sent. */
+enum { FIRST_REQUEST = 1u << N57_RPM | 1u << N57_COOLANT | 1u << N57_OIL | 1u << N57_MAP | 1u << N57_BARO |
+                       1u << N57_IAT | 1u << N57_EGT };
 
 static void publish(struct App *app, const struct Telemetry *t) {
     struct DashboardFrame frame;
@@ -57,7 +61,7 @@ int source_session(struct App *app) {
         uint32_t now = now_ms();
         char next[sizeof page];
         snprintf(next, sizeof next, "N57/1 PAGE %d %x 0", need.page ? N57_ENGINE : 0,
-                 samples.identified ? need.mask : ENGINE_INPUTS);
+                 samples.identified ? need.mask : FIRST_REQUEST);
         if (strcmp(page, next)) {
             strcpy(page, next);
             last_page = now - 1000;

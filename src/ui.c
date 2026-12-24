@@ -10,11 +10,12 @@ static int provided(const struct Ui *ui, int i) {
 }
 
 struct Page {
+    const char *title;
     unsigned char engine, limit, count;
     signed char sensors[8];
 };
 static const struct Page pages[] = {
-#define G(engine, title, limit, ...) {ENGINE_##engine, limit, sizeof((signed char[]){__VA_ARGS__}), {__VA_ARGS__}},
+#define G(engine, title, limit, ...) {title, ENGINE_##engine, limit, sizeof((signed char[]){__VA_ARGS__}), {__VA_ARGS__}},
 #include "groups.def"
 #undef G
 };
@@ -23,6 +24,7 @@ static int group(const struct Ui *ui) { return ui->engine ? ui->engine : ENGINE_
 
 struct Layout {
     int count, n[MAX_DASHBOARDS], shows[MAX_DASHBOARDS][MAX_PLACES];
+    const char *title[MAX_DASHBOARDS];
 };
 
 static void lay_out(const struct Ui *ui, struct Layout *l) {
@@ -36,7 +38,9 @@ static void lay_out(const struct Ui *ui, struct Layout *l) {
             int sensor = page->sensors[k];
             if (!placed[sensor] && (first || provided(ui, sensor))) placed[shows[n++] = sensor] = 1;
         }
-        if (n) l->n[l->count++] = n;
+        if (!n) continue;
+        l->title[l->count] = page->title;
+        l->n[l->count++] = n;
     }
 }
 
@@ -52,6 +56,12 @@ int ui_places(const struct Ui *ui, int page, int shows[MAX_PLACES]) {
     if (page < 0 || page >= l.count) return 0;
     for (int i = 0; i < l.n[page]; ++i) shows[i] = l.shows[page][i];
     return l.n[page];
+}
+
+const char *ui_page_title(const struct Ui *ui, int page) {
+    struct Layout l;
+    lay_out(ui, &l);
+    return page >= 0 && page < l.count ? l.title[page] : "";
 }
 
 int ui_visible(const struct Ui *ui, int out[SENSOR_COUNT]) {
@@ -128,13 +138,13 @@ static void show(struct Ui *ui, int screen, int focus) {
     ui->editing = 0;
 }
 
-void ui_identify(struct Ui *ui, const char *identity, unsigned capabilities) {
-    int before = ui->engine, group_before = group(ui), list[SENSOR_COUNT];
+int ui_identify(struct Ui *ui, const char *identity, unsigned capabilities) {
+    int before = ui->engine, group_before = group(ui), list[SENSOR_COUNT], changed = ui->capabilities != capabilities;
     unsigned char kept[SENSOR_COUNT] = {0};
     ui->capabilities = capabilities;
     ui->engine = engine_of(identity, capabilities);
     if (group(ui) != group_before || ui->page >= ui_pages(ui)) ui->page = 0;
-    if (ui->engine == before) return;
+    if (ui->engine == before) return changed;
     for (int n = ui_visible(ui, list); n--;) kept[list[n]] = 1;
     for (int i = 0; i < SENSOR_COUNT; ++i) if (!kept[i]) ui->limits[i] = (struct Limit){0};
     if (ui->screen == UI_EDITOR && !kept[ui->sensor]) {
@@ -142,6 +152,7 @@ void ui_identify(struct Ui *ui, const char *identity, unsigned capabilities) {
         if (ui->popup == UI_INVALID) ui->popup = UI_NONE;
     }
     announce(ui);
+    return 1;
 }
 
 static void clear(struct DashboardFrame *f) {

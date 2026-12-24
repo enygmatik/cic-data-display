@@ -46,17 +46,17 @@ class PreviewTests(unittest.TestCase):
         self.assertFalse(changed.intersection(dial_top_rows))
 
     def test_recording(self):
-        shots = preview.screens([], ("4 92\n", "4 105\n5 95\n"))
+        shots = preview.screens([], ("3 92\n", "3 105\n4 95\n"))
         self.assertEqual([caption for caption, _ in shots], [
             "Dash: Engine", "Dash: Air and fuel", "Dash: Filter",
             "Session peaks: Engine", "Session peaks: Air and fuel", "Session peaks: Filter"])
         self.assertNotEqual(shots[0][1], shots[3][1])
-        again = preview.screens([], ("4 92\n", "4 105\n5 96\n"))
+        again = preview.screens([], ("3 92\n", "3 105\n4 96\n"))
         self.assertEqual(shots[0][1], again[0][1])
         self.assertNotEqual(shots[3][1], again[3][1])
 
     def test_recording_of_a_known_engine(self):
-        recording = ("4 92\n28 145\n", "4 105\n")
+        recording = ("3 92\n18 145\n", "3 105\n")
 
         def shots(protocol, variant, index):
             profile = engines.lookup(protocol, "12", variant, index)

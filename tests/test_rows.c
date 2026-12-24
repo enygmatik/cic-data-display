@@ -7,8 +7,7 @@
 int main(void) {
     char row[CICFW_ROW_MAX];
     const char *want[] = {
-        "Exhaust: 328 °C", "Intake: 42 °C", "Boost: 0.84 bar", "Engine: 2450 RPM",
-        "Coolant: 92 °C", "Oil: 99 °C"
+        "Exhaust: 328 °C", "Intake: 42 °C", "Boost: 0.84 bar", "Coolant: 92 °C", "Oil: 99 °C"
     };
     assert(display_temperature(-40, FAHRENHEIT) == -40);
     assert(display_temperature(-19, FAHRENHEIT) == -2);
@@ -16,8 +15,7 @@ int main(void) {
     assert(display_temperature(100, FAHRENHEIT) == 212);
     assert(display_temperature(92, CELSIUS) == 92);
     const char *fahrenheit[] = {
-        "Exhaust: 622 °F", "Intake: 108 °F", "Boost: 0.84 bar", "Engine: 2450 RPM",
-        "Coolant: 198 °F", "Oil: 210 °F"
+        "Exhaust: 622 °F", "Intake: 108 °F", "Boost: 0.84 bar", "Coolant: 198 °F", "Oil: 210 °F"
     };
     struct DashboardFrame frame;
     test_frame(&frame);
@@ -27,8 +25,10 @@ int main(void) {
         format_sensor(row, i, frame.sensors[i], FAHRENHEIT);
         assert(!strcmp(row, fahrenheit[i]));
     }
-    format_sensor(row, CORR1, (struct Reading){-5, 1, 0}, CELSIUS);
-    assert(!strcmp(row, "Cylinder 1: -0.05 mg/cyc"));
+    format_sensor(row, BOOST_CENTIBAR, (struct Reading){-5, 1, 0}, CELSIUS);
+    assert(!strcmp(row, "Boost: -0.05 bar"));
+    format_sensor(row, REGEN, (struct Reading){1, 1, 0}, CELSIUS);
+    assert(!strcmp(row, "Regeneration: ON"));
     format_sensor(row, OIL_C, (struct Reading){0, 0, 0}, FAHRENHEIT);
     assert(!strcmp(row, "Oil: --"));
     int end = 0;

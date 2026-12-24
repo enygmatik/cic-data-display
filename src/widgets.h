@@ -21,7 +21,6 @@ int dial_step(int min, int max);
 
 enum { INDICATOR_WIDTH = 316, INDICATOR_HALF = 38 };
 void indicator(int sensor, struct Reading, enum TemperatureUnit, int level, float left, float middle);
-int append_shown(char *row, int pos, int sensor, struct Reading, enum TemperatureUnit);
 
 void knob(float x, float y, float rim, float face);
 void boxed(float x, float y, float w, float h, unsigned rgb, float line, unsigned border);

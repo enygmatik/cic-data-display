@@ -91,6 +91,7 @@ int open_channel(const char *data, const char *prefix, const char *name, char *f
     static unsigned count;
     static pthread_mutex_t counting = PTHREAD_MUTEX_INITIALIZER;
     struct sockaddr_un address;
+    *folder = 0;
     if (!data_folder(data)) return -1;
     pthread_mutex_lock(&counting);
     unsigned id = ++count;
@@ -166,15 +167,12 @@ void app_publish(struct App *app, const struct DashboardFrame *frame, unsigned c
     pthread_mutex_lock(&app->lock);
     int changed = 0;
     if (identity) {
-        int engine = app->ui.engine;
         int renamed = strcmp(identity, app->identity) != 0;
         if (renamed) {
             if (*app->identity) ui_new_session(&app->ui);
             snprintf(app->identity, sizeof app->identity, "%s", identity);
         }
-        changed = app->ui.capabilities != capabilities;
-        if (renamed || changed || !engine) ui_identify(&app->ui, identity, capabilities);
-        changed |= app->ui.engine != engine;
+        if (renamed || capabilities != app->ui.capabilities) changed = ui_identify(&app->ui, identity, capabilities);
     }
     if (ui_sample(&app->ui, frame) || changed) ++app->revision;
     int redraw = menu_changed(app);

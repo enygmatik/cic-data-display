@@ -85,7 +85,7 @@ static void warning_stays_live(void) {
 }
 static void warning_fits(void) {
     for (int unit = 0; unit < 2; ++unit) for (int i = 0; i < SENSOR_COUNT; ++i) {
-        int most = signals[i].max * (signals[i].decimals == 2 ? 100 : signals[i].decimals ? 10 : 1);
+        int most = signals[i].max * sensor_scale(i);
         start(UI_DASH);
         ui.now.unit = (enum TemperatureUnit)unit;
         ui.limits[i] = (struct Limit){0, most, 0, 1, 1};
@@ -241,7 +241,7 @@ int main(void) {
         start(UI_DASH);
         ui.now.unit = ui.peaks.unit = mode & 1 ? FAHRENHEIT : CELSIUS;
         for (int i = 0; i < SENSOR_COUNT; ++i) {
-            int k = signals[i].decimals == 2 ? 100 : signals[i].decimals ? 10 : 1;
+            int k = sensor_scale(i);
             ui.now.sensors[i] = (struct Reading){(mode & 2 ? signals[i].max : signals[i].min) * k, mode != 1, 0};
             ui.peaks.sensors[i] = ui.now.sensors[i];
         }
@@ -251,7 +251,7 @@ int main(void) {
     for (int e = 0; e < 4; ++e) for (int n = 0; n <= 33; ++n) {
         engine(engines[e], n == 33 ? ~0u : n == 32 ? 0xfffffffeu : (1u << n) - 1);
         for (int i = 0; i < SENSOR_COUNT; ++i) {
-            int k = signals[i].decimals == 2 ? 100 : signals[i].decimals ? 10 : 1;
+            int k = sensor_scale(i);
             ui.now.sensors[i].value = (n % 2 ? signals[i].max : signals[i].min) * k;
         }
         ui.now.unit = n % 3 ? CELSIUS : FAHRENHEIT;

@@ -271,10 +271,9 @@ void icon(int sensor, float x, float y, float scale, unsigned rgb) {
         outline(lines[icons[sensor].solid + i].first, lines[icons[sensor].solid + i].count, 20);
         fill(solid(rgb, 1));
     }
-    if ((sensor >= CORR1 && sensor <= CORR6) || sensor == LAMBDA1 || sensor == LAMBDA2) {
-        char digit[2] = {(char)('1' + sensor - (sensor <= CORR6 ? CORR1 : LAMBDA1)), 0};
-        if (sensor <= CORR6) text(DASH_FONT, 24, 28, digit, 19, 1, rgb == RED_ICON ? rgb : WHITE);
-        else text(DASH_FONT, 37, 35, digit, 19, 1, rgb == RED_ICON ? rgb : WHITE);
+    if (sensor == LAMBDA1 || sensor == LAMBDA2) {
+        char digit[2] = {(char)('1' + sensor - LAMBDA1), 0};
+        text(DASH_FONT, 37, 35, digit, 19, 1, rgb == RED_ICON ? rgb : WHITE);
     }
     place(0, 0, 1);
 }

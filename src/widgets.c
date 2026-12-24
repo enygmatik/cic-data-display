@@ -77,16 +77,11 @@ void dial(const struct Dial *d) {
     text(DASH_FONT, d->x, top + 42 * s, row, 44 * s, 1, d->level ? WHITE : TEXT);
 }
 
-int append_shown(char *row, int pos, int i, struct Reading r, enum TemperatureUnit unit) {
-    if (i == REGEN && r.valid) return append_text(row, pos, r.value ? "ON" : "OFF");
-    return append_reading(row, pos, i, r, unit);
-}
-
 void indicator(int sensor, struct Reading r, enum TemperatureUnit unit, int level, float left, float middle) {
     char row[CICFW_ROW_MAX], *space;
     const char *suffix = "";
     unsigned ink = level ? WHITE : TEXT;
-    append_shown(row, 0, sensor, r, unit);
+    append_reading(row, 0, sensor, r, unit);
     if ((space = strchr(row, ' '))) {
         *space = 0;
         suffix = space + 1;

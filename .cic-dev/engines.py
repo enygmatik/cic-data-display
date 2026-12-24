@@ -3,8 +3,8 @@ import argparse
 from dataclasses import dataclass
 import re
 
-NAMES = {0: "RPM", 1: "coolant", 2: "oil", 9: "intake", 12: "exhaust", 32: "boost"}
-BASE = frozenset({0, 1, 2, 9})
+NAMES = {1: "coolant", 2: "oil", 9: "intake", 12: "exhaust", 32: "boost"}
+BASE = frozenset({1, 2, 9})
 TURBO = BASE | {32}
 DIESEL = TURBO | {12}
 

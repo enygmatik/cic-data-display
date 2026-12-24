@@ -37,7 +37,7 @@ The app opens on its BMW menu with **Dashboards** first, so one push shows the d
 - *Alerts* offers only the readings your engine provides.
 - The dial shows boost from 0 to 3.5 bar, or ignition timing from -20° to 60° on an engine without a turbocharger. An engine that does not provide the reading for its dial shows `--` under it.
 - The app tells the engine type from the controller that answers. A petrol controller counts as turbocharged when it is an MSD80, MSD85, MSD87, MEVD17 or DME_BX8, the N55 of Alpina, or the controller of an S55, N63TU or S63TU. N53 and N54 share the MSD80, so an N53 gets the turbo pages, with `--` for boost readings it does not have. Until the engine is recognized, the pages are those of a diesel, with `--`.
-- Turning and pushing the controller do nothing on a dashboard. RPM, torque, power, pedal, throttle, ambient pressure and the cylinder corrections are on no page.
+- Turning and pushing the controller do nothing on a dashboard. The app does not read RPM, torque, power, pedal, throttle or the cylinder corrections. It reads ambient pressure only to calculate boost.
 - While there is no engine data, a small box at the bottom of **Dashboards** says why: *Finding the engine...*, *No answer. Ignition on?*, *Diagnosis not available*, *Lost. Reconnecting...*, *Engine not supported* or *Stopped. Reopen app*.
 - **Session peaks** shows the highest value of each reading on the same pages. The sensor of the dial is a reading like the others there. Tilt to change pages, and push for **Options → Reset peaks**, which resets them at once.
 - **Alerts** lists the same sensors, page by page, with their limits. A limit on a sensor is dropped if a different engine is found that does not show it. Push one to set a maximum and a minimum by turning the controller. Saving or leaving the setup ends on the main menu. A reading above its maximum turns red and one below its minimum turns blue. With **Alert above maximum** on, a warning also fills the screen, over any drawn screen of the app, with the live reading and your limit. Push or Back confirms it and returns to where you were. On the menu, **Alerts** and **Settings** it is the first row instead: push it to see the warning. It returns only after the reading has dropped to the maximum or lower and risen again.
@@ -58,14 +58,26 @@ The app currently shows Celsius. Behavior on the head unit is unverified. See th
 
 | Source | Role |
 | --- | --- |
-| `src/groups.def` | The sensors of each engine type, page by page |
+| `src/signals.def`, `src/readings.c` | Every sensor: its name, the reader's number for it, unit, range and lifetime, and how a reading is written |
+| `src/groups.def` | The sensors of each engine type, page by page, and the page titles |
 | `src/ui.c` | Navigation, engine type, pages, peaks, limits and alerts, without I/O |
 | `src/app.c` | CFW module adapter and worker threads |
-| `src/live.c`, `src/telemetry.c` | Starts the engine reader and checks its readings |
+| `src/live.c`, `src/telemetry.c` | Starts the engine reader and tells it what to read; checks its readings and calculates boost |
 | `src/renderer.c`, `src/draw.c` | Separate drawing program: the screens, which place components |
 | `src/dials.def`, `src/gauges.c` | The dials of the app and the scale of each |
 | `src/widgets.c` | Components that draw what they are handed: the dial, a sensor's reading, the knob |
 | `src/canvas.c` | Shapes, text and icons, and the rasterizer under them |
+| `src/transport.h` | What the module and the drawing program send each other |
+
+| Tool in `.cic-dev/` | Role |
+| --- | --- |
+| `toolchain.py`, `image.txt`, `compile.sh` | The pinned compiler image, and the build for the CIC inside it |
+| `live_build.py` | `make usb`: downloads and checks the pinned sources, builds and fills `usb/` |
+| `preview.py`, `preview.html` | `make preview` and `make snapshot`: the screens as a page for the browser |
+| `snapshot.py`, `engines.py` | Reads a recorded session, and the offline list of engine controllers |
+| `assets.py`, `sensors.py` | Writes `src/assets.h` from the sensor icons and the two fonts |
+
+`tests/` has the tests, and in `tests/host/` the stand-ins for CFW, the graphics library and the engine reader that let the app run on a computer.
 
 ### Native components
 

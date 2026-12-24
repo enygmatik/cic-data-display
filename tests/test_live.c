@@ -10,34 +10,34 @@ static int receive(struct Telemetry *t, const char *msg, uint32_t now) {
 static void packets(void) {
     struct Telemetry t = {0};
     struct DashboardFrame f;
-    assert(!receive(&t, "N57/1 S 0 3000 200 71", 200));
+    assert(!receive(&t, "N57/1 S 1 90 200 71", 200));
     assert(receive(&t, "N57/1 CAP 121f 0 1 DDE test", 200));
     assert(receive(&t, "N57/1 S 3 1870 200 71", 200));
     assert(receive(&t, "N57/1 S 4 1020 180 71", 200));
-    assert(receive(&t, "N57/1 P 2760 350 200 71", 200));
+    assert(!receive(&t, "N57/1 P 2760 350 200 71", 200));
+    assert(!receive(&t, "N57/1 S 0 2760 200 71", 200));
     assert(receive(&t, "N57/1 S 1 91.6 200 71", 200));
-    assert(!receive(&t, "N57/1 S 0 2200 199 71", 200));
-    assert(!receive(&t, "N57/1 S 0 2200 200 99", 200));
-    assert(!receive(&t, "N57/1 S 0 NaN 200 71", 200));
-    assert(!receive(&t, "N57/1 S 0 2000 200 71 bad", 200));
-    assert(!receive(&t, "N57/1 P 500 1200 200 71", 200));
+    assert(!receive(&t, "N57/1 S 1 80 199 71", 200));
+    assert(!receive(&t, "N57/1 S 1 80 200 99", 200));
+    assert(!receive(&t, "N57/1 S 1 NaN 200 71", 200));
+    assert(!receive(&t, "N57/1 S 1 80 200 71 bad", 200));
     assert(!receive(&t, "N57/1 S 12 1200 200 71", 200));
     telemetry_frame(&t, 200, &f);
     assert(f.sensors[BOOST_CENTIBAR].valid && f.sensors[BOOST_CENTIBAR].value == 85);
-    assert(f.sensors[ENGINE_RPM].value == 2760 && f.sensors[COOLANT_C].value == 92);
+    assert(f.sensors[COOLANT_C].value == 92);
     assert(receive(&t, "N57/1 X 4", 210));
     telemetry_frame(&t, 210, &f);
     assert(!f.sensors[BOOST_CENTIBAR].valid);
     telemetry_frame(&t, 6201, &f);
-    assert(!f.sensors[ENGINE_RPM].valid && f.sensors[COOLANT_C].valid);
+    assert(!f.sensors[MANIFOLD].valid && f.sensors[COOLANT_C].valid);
     assert(receive(&t, "N57/1 I no identity", 2201));
     telemetry_frame(&t, 2201, &f);
     assert(!f.sensors[COOLANT_C].valid);
-    assert(receive(&t, "N57/1 CAP 1 0 0 test", 5));
-    assert(!receive(&t, "N57/1 S 1 85 5 71", 5));
-    assert(receive(&t, "N57/1 S 0 0 4294967290 71", 5));
+    assert(receive(&t, "N57/1 CAP 2 0 0 test", 5));
+    assert(!receive(&t, "N57/1 S 2 85 5 71", 5));
+    assert(receive(&t, "N57/1 S 1 0 4294967290 71", 5));
     telemetry_frame(&t, 5, &f);
-    assert(f.sensors[ENGINE_RPM].valid && f.sensors[ENGINE_RPM].value == 0);
+    assert(f.sensors[COOLANT_C].valid && f.sensors[COOLANT_C].value == 0);
 }
 
 static void sessions(void) {
@@ -45,8 +45,8 @@ static void sessions(void) {
     struct DashboardFrame f;
     static struct Ui ui;
     assert(receive(&t, "N57/1 CAP fffffffff 0 1 first", 0));
-    assert(receive(&t, "N57/1 P 2000 300 0 71", 0));
-    assert(receive(&t, "N57/1 S 20 -0.42 0 71", 0));
+    assert(receive(&t, "N57/1 S 3 2000 0 71", 0));
+    assert(receive(&t, "N57/1 S 27 0.97 0 71", 0));
     assert(receive(&t, "N57/1 S 31 4.78 0 71", 0));
     assert(!receive(&t, "N57/1 S 32 1 0 71", 0));
     assert(receive(&t, "N57/1 S 15 12.6 0 71", 0));
@@ -56,23 +56,23 @@ static void sessions(void) {
     ui_select(&ui, 0);
     ui_sample(&ui, &f);
     assert(f.sensors[LOW_FUEL].value == 478);
-    assert(receive(&t, "N57/1 S 0 1500 201 71", 201));
+    assert(receive(&t, "N57/1 S 3 1500 201 71", 201));
     telemetry_frame(&t, 201, &f);
     ui_sample(&ui, &f);
-    assert(receive(&t, "N57/1 S 0 2000 5000 71", 5000));
-    assert(receive(&t, "N57/1 X 5", 5000));
+    assert(receive(&t, "N57/1 S 9 40 5000 71", 5000));
+    assert(receive(&t, "N57/1 X 31", 5000));
     telemetry_frame(&t, 5000, &f);
-    assert(!f.sensors[TORQUE_NM].valid);
-    assert(ui.peaks.sensors[ENGINE_RPM].value == 2000 && ui.peaks.sensors[CORR1].value == -42);
+    assert(!f.sensors[LOW_FUEL].valid);
+    assert(ui.peaks.sensors[MANIFOLD].value == 2000 && ui.peaks.sensors[LAMBDA1].value == 97);
     assert(receive(&t, "N57/1 S 3 1800 5300 71", 5300) && receive(&t, "N57/1 S 4 1000 5250 71", 5300));
     telemetry_frame(&t, 5300, &f);
-    assert(f.sensors[BOOST_CENTIBAR].stamp == 5250 && f.sensors[ENGINE_RPM].stamp == 5000);
+    assert(f.sensors[BOOST_CENTIBAR].stamp == 5250 && f.sensors[INTAKE_C].stamp == 5000);
     telemetry_frame(&t, 15001, &f);
     assert(f.sensors[SOOT].valid && !f.sensors[COOLANT_C].valid);
     telemetry_frame(&t, 45001, &f);
     assert(!f.sensors[SOOT].valid);
     assert(receive(&t, "N57/1 CAP fffffffff 0 1 second", 100));
-    assert(!t.data[0].valid);
+    assert(!t.data[3].valid);
 }
 
 static void link_states(void) {

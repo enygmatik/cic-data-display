@@ -4,8 +4,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { RPM = 0, MAP = 3, AMBIENT = 4, TORQUE = 5 };
-
 static const struct Signal *definition(unsigned id) {
     for (int i = 0; i < SENSOR_COUNT; ++i)
         if (signals[i].id == (int)id) return &signals[i];
@@ -98,25 +96,15 @@ int telemetry_receive(struct Telemetry *t, const char *packet, size_t size, uint
     }
     if (n != 5 || !integer(fields[3], &stamp) || !integer(fields[4], &source) ||
         source != N57_DIAG) return 0;
-    double value, torque = 0;
-    int paired = !strcmp(fields[0], "P");
-    if (paired) {
-        if (!number(fields[1], &value) || !number(fields[2], &torque) ||
-            torque < -300 || torque > 1000) return 0;
-        id = RPM;
-    } else if (strcmp(fields[0], "S") || !integer(fields[1], &id) ||
-               !from_collector(id) || !number(fields[2], &value)) return 0;
+    double value;
+    if (strcmp(fields[0], "S") || !integer(fields[1], &id) || !from_collector(id) || !number(fields[2], &value)) return 0;
     const struct Signal *limit = definition(id);
     struct Measurement *m = &t->data[id];
-    if (!(t->capabilities & (1u << id)) || now - stamp > lifetime(id) ||
+    if (!limit || !(t->capabilities & (1u << id)) || now - stamp > lifetime(id) ||
         (m->valid && now - stamp > now - m->stamp)) return 0;
     m->valid = value >= limit->min && value <= limit->max;
     m->value = value;
     m->stamp = stamp;
-    struct Measurement *other = &t->data[TORQUE];
-    if (paired && m->valid && (t->capabilities & (1u << TORQUE)) &&
-        (!other->valid || now - stamp <= now - other->stamp))
-        *other = (struct Measurement){torque, stamp, 1};
     return m->valid;
 }
 
@@ -140,9 +128,9 @@ void telemetry_frame(const struct Telemetry *t, uint32_t now, struct DashboardFr
         if (!from_collector(id) || !fresh(t, id, now)) continue;
         frame->sensors[i] = (struct Reading){nearest(t->data[id].value * sensor_scale(i)), 1, t->data[id].stamp};
     }
-    if (fresh(t, MAP, now) && fresh(t, AMBIENT, now)) {
-        double delta = t->data[MAP].value - t->data[AMBIENT].value;
+    if (fresh(t, N57_MAP, now) && fresh(t, N57_BARO, now)) {
+        double delta = t->data[N57_MAP].value - t->data[N57_BARO].value;
         if (delta >= -1000 && delta <= 4000)
-            frame->sensors[BOOST_CENTIBAR] = (struct Reading){nearest(delta / 10), 1, older(t, MAP, AMBIENT, now)};
+            frame->sensors[BOOST_CENTIBAR] = (struct Reading){nearest(delta / 10), 1, older(t, N57_MAP, N57_BARO, now)};
     }
 }

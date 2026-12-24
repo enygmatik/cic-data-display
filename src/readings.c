@@ -42,6 +42,7 @@ int append_reading(char *row, int pos, int i, struct Reading r, enum Temperature
     const struct Signal *s = &signals[i];
     const char *suffix = s->unit;
     if (!r.valid) return append_text(row, pos, "--");
+    if (i == REGEN) return append_text(row, pos, r.value ? "ON" : "OFF");
     if (unit == FAHRENHEIT && is_temperature(i)) {
         r.value = display_temperature(r.value, unit);
         suffix = "°F";
@@ -60,7 +61,6 @@ int round_step(long long range, int parts) {
 
 unsigned sensor_inputs(int i) {
     if (i == BOOST_CENTIBAR) return (1u << 3) | (1u << 4);
-    if (i == POWER_KW) return 1u | (1u << 5);
     unsigned id = signals[i].id;
     return id < 32 ? 1u << id : 0;
 }

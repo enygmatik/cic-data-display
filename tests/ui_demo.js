@@ -83,7 +83,7 @@ assert.equal(cells(), 'Boost,Exhaust,Coolant,Intake,Lambda 1,Ignition,Oil'); pre
 
 const pattern = /^S\((\w+), "([^"]*)", -?\d+, "([^"]*)", (\d), (-?\d+), (-?\d+),/gm;
 const catalog = [...read('src/signals.def').matchAll(pattern)].map(m => [m[2], m[3], ...m.slice(4, 7).map(Number)]);
-assert(catalog.length > 30);
+assert(catalog.length > 20);
 assert.deepEqual(Array.from(context.sensors, s => [s.name, s.unit, s.decimals, s.min, s.max].join('|')), catalog.map(c => c.join('|')));
 
 const names = Object.fromEntries([...read('src/signals.def').matchAll(pattern)].map(m => [m[1], m[2]]));

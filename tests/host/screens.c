@@ -41,23 +41,10 @@ static int load(const char *path, struct DashboardFrame *f) {
     if (in) fclose(in);
     return in && got == EOF ? 0 : -1;
 }
-static const char *title(int page) {
-    static const struct { int engine; const char *title; int count; signed char sensors[8]; } groups[] = {
-#define G(engine, title, limit, ...) {ENGINE_##engine, title, sizeof((signed char[]){__VA_ARGS__}), {__VA_ARGS__}},
-#include "groups.def"
-#undef G
-    };
-    int shows[MAX_PLACES], engine = ui.engine ? ui.engine : ENGINE_DIESEL;
-    ui_places(&ui, page, shows);
-    for (unsigned g = 0; g < sizeof groups / sizeof *groups; ++g)
-        for (int k = 0; groups[g].engine == engine && k < groups[g].count; ++k)
-            if (groups[g].sensors[k] == shows[0]) return groups[g].title;
-    return "";
-}
 static void pages(const char *what) {
     for (int i = 0, n = ui_pages(&ui); i < n; ++i) {
         char caption[80];
-        snprintf(caption, sizeof caption, "%s: %s", what, title(i));
+        snprintf(caption, sizeof caption, "%s: %s", what, ui_page_title(&ui, i));
         shot(caption);
         key(UI_RIGHT, 0);
     }
@@ -96,7 +83,7 @@ int main(int argc, char **argv) {
     pages("Petrol turbo");
     ui_identify(&ui, "DME / MSV70 N52", ~0u);
     pages("Naturally aspirated");
-    unsigned few = sensor_inputs(ENGINE_RPM) | sensor_inputs(COOLANT_C) | sensor_inputs(INTAKE_C) | sensor_inputs(AIRFLOW);
+    unsigned few = sensor_inputs(COOLANT_C) | sensor_inputs(INTAKE_C) | sensor_inputs(AIRFLOW);
     struct DashboardFrame partial = frame;
     for (int i = 0; i < SENSOR_COUNT; ++i) partial.sensors[i].valid = sensor_inputs(i) && !(sensor_inputs(i) & ~few);
     ui_identify(&ui, "DME / ME9N62 N62", few);
