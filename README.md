@@ -62,7 +62,10 @@ The app currently shows Celsius. Behavior on the head unit is unverified. See th
 | `src/ui.c` | Navigation, engine type, pages, peaks, limits and alerts, without I/O |
 | `src/app.c` | CFW module adapter and worker threads |
 | `src/live.c`, `src/telemetry.c` | Starts the engine reader and checks its readings |
-| `src/renderer.c`, `src/draw.c` | Separate drawing program |
+| `src/renderer.c`, `src/draw.c` | Separate drawing program: the screens, which place components |
+| `src/dials.def`, `src/gauges.c` | The dials of the app and the scale of each |
+| `src/widgets.c` | Components that draw what they are handed: the dial, a sensor's reading, the knob |
+| `src/canvas.c` | Shapes, text and icons, and the rasterizer under them |
 
 ### Native components
 

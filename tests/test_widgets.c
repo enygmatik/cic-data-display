@@ -26,8 +26,8 @@ static int colored(float x, float y, float half, unsigned rgb) {
 #define POINTER 0xff6a55
 static struct Dial d;
 /* A point of the dial: how far along the arc, and how far from the center at the size of the Engine page. */
-static float px(float along, float radius) { return d.x + radius * 1.68f * d.size * cosf((150 + 240 * along) * PI / 180); }
-static float py(float along, float radius) { return d.y + radius * 1.68f * d.size * sinf((150 + 240 * along) * PI / 180); }
+static float px(float along, float radius) { return d.x + radius * DIAL_ZOOM * d.size * cosf((150 + 240 * along) * PI / 180); }
+static float py(float along, float radius) { return d.y + radius * DIAL_ZOOM * d.size * sinf((150 + 240 * along) * PI / 180); }
 static int arc(float along, unsigned rgb) { return near(px(along, 84.7f), py(along, 84.7f), rgb); }
 static int tick(float along) { return near(px(along, 92), py(along, 92), TICK); }
 static int number(float along) { return colored(px(along, 60), py(along, 60), 7 * d.size, TEXT) > 0; }
@@ -103,6 +103,67 @@ static void values(void) {
     }
 }
 
+/* What a component wrote is checked against the same text drawn by itself: the two pictures agree
+ * in the rectangle around it. The component's picture is put back afterwards. */
+static unsigned char *kept;
+static void keep(void) { memcpy(kept, pixels, 1280 * 480 * 4); clear(); }
+static int agrees(float x, float y, float half_width, float half_height) {
+    int same = 1, inked = 0;
+    for (int j = (int)(y - half_height); j <= (int)(y + half_height); ++j)
+        for (int i = (int)(x - half_width); i <= (int)(x + half_width); ++i) {
+            const unsigned char *a = pixels + (j * 1280 + i) * 4, *b = kept + (j * 1280 + i) * 4;
+            /* A faint line of the dial may cross the rectangle. Text is bright. */
+            if (a[0] + a[1] + a[2] < 300 && b[0] + b[1] + b[2] < 300) continue;
+            same &= abs(a[0] - b[0]) + abs(a[1] - b[1]) + abs(a[2] - b[2]) < 40;
+            inked = 1;
+        }
+    memcpy(pixels, kept, 1280 * 480 * 4);
+    return same && inked;
+}
+static int face_says(float along, const char *number) {
+    float a = (150 + 240 * along) * PI / 180;
+    keep();
+    place(d.x, d.y, DIAL_ZOOM * d.size);
+    text(DASH_FONT, 60 * cosf(a), 60 * sinf(a) + 6.7f, number, 20, 1, TEXT);
+    place(0, 0, 1);
+    return agrees(px(along, 60), py(along, 60), 24 * d.size, 16 * d.size);
+}
+static int middle_says(const char *name, const char *unit) {
+    keep();
+    place(d.x, d.y, DIAL_ZOOM * d.size);
+    text(DASH_FONT, 0, -5, name, 17, 1, 0x9fb0d0);
+    text(DASH_FONT, 0, 17, unit, 22, 1, TEXT);
+    place(0, 0, 1);
+    return agrees(d.x, d.y, 70 * d.size, 38 * d.size);
+}
+static int value_says(const char *value) {
+    float top = floorf(d.y + 51.64f * d.size + .5f);
+    keep();
+    text(DASH_FONT, d.x, top + 42 * d.size, value, 44 * d.size, 1, d.level ? WHITE : TEXT);
+    return agrees(d.x, top + 27 * d.size, 56 * d.size, 26 * d.size);
+}
+
+static void texts(void) {
+    /* The face of the boost dial reads 0, 1, 2, 3, with the name and the unit in the middle. */
+    d = (struct Dial){.name = "Boost", .format = {2, "bar"}, .x = 320, .y = 270, .size = 1};
+    draw(0, 350, 2, 175, 1);
+    assert(face_says(0, "0") && face_says(2.f / 7, "1") && face_says(4.f / 7, "2") && face_says(6.f / 7, "3"));
+    assert(!face_says(2.f / 7, "2") && !face_says(2.f / 7, "1.00") && !face_says(2.f / 7, "100"));
+    assert(middle_says("Boost", "bar") && !middle_says("Boost", "") && !middle_says("", "bar"));
+    /* The value under it has the decimals of the format, also past the end of the scale. */
+    assert(value_says("1.75") && !value_says("175") && !value_says("1.8"));
+    draw(0, 350, 2, 390, 1); assert(value_says("3.90"));
+    draw(0, 350, 2, 175, 0); assert(value_says("--") && !value_says("0"));
+    /* Half a bar apart on a scale to 2 bar, and no trailing zeros. */
+    draw(0, 200, 2, 0, 0);
+    assert(face_says(.25f, "0.5") && face_says(.5f, "1") && face_says(.75f, "1.5") && face_says(1, "2"));
+    /* The ignition face, below zero too, anywhere and at any size. */
+    d = (struct Dial){.name = "Ignition", .format = {1, "\xc2\xb0"}, .x = 900, .y = 200, .size = .5f};
+    draw(-200, 600, 1, -35, 1);
+    assert(face_says(0, "-20") && face_says(.25f, "0") && face_says(.5f, "20") && face_says(.75f, "40") && face_says(1, "60"));
+    assert(value_says("-3.5") && !value_says("3.5"));
+}
+
 static int ink(int x, int y) {
     const unsigned char *p = pixels + (y * 1280 + x) * 4;
     return p[0] || p[1] || p[2];
@@ -138,6 +199,14 @@ static void indicators(void) {
     /* It shows the value it is handed, whatever that is. */
     show(COOLANT_C, 104, 1, 0, 200, 100);
     assert(right_end(294, 62, 222, 76) > with_unit);
+    /* The number is the one it was handed. */
+    keep();
+    text(DASH_FONT, 294, 115, "104", 42, 0, TEXT);
+    assert(agrees(294 + 40, 100, 40, 24));
+    show(COOLANT_C, 104, 1, 0, 200, 100);
+    keep();
+    text(DASH_FONT, 294, 115, "888", 42, 0, TEXT);
+    assert(!agrees(294 + 40, 100, 40, 24));
     /* Without a value: two dashes and no unit. */
     show(COOLANT_C, 92, 0, 0, 200, 100);
     int dashes = right_end(294, 62, 222, 76);
@@ -181,8 +250,8 @@ static void pieces(void) {
 }
 
 int main(void) {
-    assert((pixels = malloc(1280 * 480 * 4)));
-    steps(); faces(); values(); indicators(); pieces();
+    assert((pixels = malloc(1280 * 480 * 4)) && (kept = malloc(1280 * 480 * 4)));
+    steps(); faces(); values(); texts(); indicators(); pieces();
     puts("Components passed");
     return 0;
 }

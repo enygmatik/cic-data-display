@@ -116,8 +116,12 @@ assert.deepEqual(Object.keys(scales), ['Boost', 'Ignition']);
 // The face comes from the two ends of a scale, by the rule of the app's dial.
 const face = () => [...parts.screen.innerHTML.matchAll(/font-size="20" y="6\.7">([^<]*)</g)].map(m => m[1]).join(' ');
 const ticks = () => parts.screen.innerHTML.split('d="M78 0H93"').length - 1;
+const pointer = () => +parts.screen.innerHTML.match(/<g transform="rotate\(([-\d.]+)\)" class="marker">/)[1];
+const reading = name => context.sensors.find(s => s.name === name).value;
 press('go', 'dash'); assert.equal(face(), '0 1 2 3'); assert.equal(ticks(), 8);
+assert(Math.abs(pointer() - (150 + 240 * reading('Boost') / 3.5)) < 1e-6 && reading('Boost') > 0);
 press('engine', 'aspirated'); press('go', 'dash'); assert.equal(face(), '-20 0 20 40 60'); assert.equal(ticks(), 9);
+assert(Math.abs(pointer() - (150 + 240 * (reading('Ignition') + 20) / 80)) < 1e-6);
 press('engine', 'diesel');
 
 // Same texts as the app. These few belong to states the demo does not have.
