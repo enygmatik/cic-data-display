@@ -36,7 +36,7 @@ void dial(const struct Dial *d) {
     long long step = dial_step(d->min, d->max), range = (long long)d->max - d->min;
     int shown = d->has_value && step;
     float along = shown ? (float)((long long)d->value - d->min) / (float)range : 0, line[41][2], size = 22;
-    char row[CICFW_ROW_MAX];
+    char row[ROW_MAX];
     if (along < 0) along = 0;
     if (along > 1) along = 1;
     place(d->x, d->y, zoom);
@@ -86,13 +86,13 @@ static const char *value_and_unit(char *row, int sensor, struct Reading r, enum 
 }
 
 float indicator_width(int sensor, struct Reading r, enum TemperatureUnit unit) {
-    char row[CICFW_ROW_MAX];
+    char row[ROW_MAX];
     const char *suffix = value_and_unit(row, sensor, r, unit);
     return INDICATOR_ICON + text_width(DASH_FONT, row, 42) + (*suffix ? INDICATOR_UNIT_GAP + text_width(DASH_FONT, suffix, 24) : 0);
 }
 
 void indicator(int sensor, struct Reading r, enum TemperatureUnit unit, int level, float left, float middle, float inset) {
-    char row[CICFW_ROW_MAX];
+    char row[ROW_MAX];
     const char *suffix = value_and_unit(row, sensor, r, unit);
     unsigned ink = level ? WHITE : TEXT;
     float x = left + inset;

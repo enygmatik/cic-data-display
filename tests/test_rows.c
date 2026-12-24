@@ -5,7 +5,7 @@
 #include "values.h"
 
 int main(void) {
-    char row[CICFW_ROW_MAX];
+    char row[ROW_MAX];
     const char *want[] = {
         "Exhaust: 328 °C", "Intake: 42 °C", "Boost: 0.84 bar", "Coolant: 92 °C", "Oil: 99 °C"
     };
@@ -33,7 +33,7 @@ int main(void) {
     assert(!strcmp(row, "Oil: --"));
     int end = 0;
     for (int i = 0; i < 20; ++i) end = append_text(row, end, "long ");
-    assert(end == CICFW_ROW_MAX - 1 && !row[end]);
+    assert(end == ROW_MAX - 1 && !row[end]);
     puts("Formatting passed");
     return 0;
 }

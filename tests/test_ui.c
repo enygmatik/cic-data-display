@@ -32,7 +32,7 @@ static void limit(int sensor, int min, int max, int alert) {
 }
 static int count, room = 32;
 static const char *row(int n) {
-    static char rows[32][CICFW_ROW_MAX];
+    static char rows[32][ROW_MAX];
     count = ui_rows(&ui, rows, room);
     return n < count ? rows[n] : "";
 }
@@ -120,7 +120,7 @@ static void peaks(void) {
 
 static void open_editor(int sensor) {
     ui.screen = UI_MENU; ui.popup = 0;
-    char rows[SENSOR_COUNT][CICFW_ROW_MAX];
+    char rows[SENSOR_COUNT][ROW_MAX];
     int list[SENSOR_COUNT];
     ui_select(&ui, 2); assert(ui_rows(&ui, rows, SENSOR_COUNT) == ui_visible(&ui, list));
     ui_select(&ui, offered(sensor)); assert(ui.screen == UI_EDITOR && ui.sensor == sensor && ui_fullscreen(&ui));

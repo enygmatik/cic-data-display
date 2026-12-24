@@ -299,7 +299,7 @@ static int limits(char *out, int pos, const struct Ui *ui, int i) {
 }
 
 /* CFW takes a limited number of rows. A longer Alerts list continues behind its last row. */
-int ui_rows(struct Ui *ui, char rows[][CICFW_ROW_MAX], int max) {
+int ui_rows(struct Ui *ui, char rows[][ROW_MAX], int max) {
     static const char *const names[] = {"Dashboards", "Session peaks", "Alerts", "Settings"};
     int list[SENSOR_COUNT], n = 0, i = next_alert(ui);
     if (!rows || max <= 0) return 0;

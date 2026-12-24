@@ -1,5 +1,6 @@
 #ifndef CIC_WIDGETS_H
 #define CIC_WIDGETS_H
+#include "core/readings.h"
 #include "drawing/canvas.h"
 
 struct Format {

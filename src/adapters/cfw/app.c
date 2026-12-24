@@ -2,6 +2,7 @@
  * press or an answer, and CFW shows nothing drawn while its list screen is open. */
 #include "adapters/cfw/app.h"
 #include "ports/transport.h"
+#include <cicfw/module.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -33,6 +34,8 @@ extern unsigned test_keep_ms;
 #endif
 enum { NEEDED = CICFW_HOST_CAP_KEY | CICFW_HOST_CAP_VISIBILITY };
 enum { UNITS_MODEL = 239 };
+/* CFW's rows go straight into ui_rows. */
+_Static_assert(ROW_MAX == CICFW_ROW_MAX, "the core and CFW disagree on the length of a row");
 enum Front { MENU, SHOWN, INTERRUPTED };
 
 struct App {

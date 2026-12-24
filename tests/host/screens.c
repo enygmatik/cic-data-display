@@ -5,7 +5,7 @@
 #include <string.h>
 
 static struct Ui ui;
-static char rows[SENSOR_COUNT + 1][CICFW_ROW_MAX];
+static char rows[SENSOR_COUNT + 1][ROW_MAX];
 static unsigned char pixels[1280 * 480 * 4], line[1280 * 3];
 static const char *folder;
 static int count;

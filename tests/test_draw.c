@@ -57,7 +57,7 @@ static void start(int screen) {
     if (screen == UI_MENU) return;
     ui_select(&ui, screen == UI_PEAKS ? 1 : 2);
     if (screen == UI_PEAKS) return;
-    char rows[SENSOR_COUNT + 1][CICFW_ROW_MAX];
+    char rows[SENSOR_COUNT + 1][ROW_MAX];
     ui_rows(&ui, rows, SENSOR_COUNT + 1);
     ui_select(&ui, 2);      /* Boost, Exhaust, Coolant */
     assert(ui.sensor == COOLANT_C);
@@ -254,7 +254,7 @@ int main(void) {
     start(UI_EDITOR); shot(); ui_key(&ui, UI_PUSH, 0, 0); shot();
     ui_key(&ui, UI_PUSH, 0, 0); ui.draft.has_max = 0; ui.focus = UI_MAX_ON; shot();
     ui.popup = UI_INVALID; shot();
-    start(UI_MENU); coolant(101); { char r[5][CICFW_ROW_MAX]; ui_rows(&ui, r, 5); } ui_select(&ui, 0); shot();
+    start(UI_MENU); coolant(101); { char r[5][ROW_MAX]; ui_rows(&ui, r, 5); } ui_select(&ui, 0); shot();
     for (int mode = 0; mode < 4; ++mode) {
         start(UI_DASH);
         ui.now.unit = ui.peaks.unit = mode & 1 ? FAHRENHEIT : CELSIUS;

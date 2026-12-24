@@ -1,6 +1,5 @@
 #ifndef CIC_CANVAS_H
 #define CIC_CANVAS_H
-#include "core/readings.h"
 
 enum { WIDTH = 1280, HEIGHT = 480 };
 enum { PANEL_FONT, DASH_FONT };

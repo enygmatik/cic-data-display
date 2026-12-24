@@ -43,6 +43,7 @@ snapshot: out/screens
 	$(PYTHON) $(DEV)/preview.py --log "$(LOG)" $(ECU_ARGS)
 
 test: $(BINARIES)
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -fsyntax-only -Isrc src/core/*.c
 	out/test_rows
 	out/test_ui
 	out/test_widgets

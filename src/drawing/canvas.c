@@ -1,4 +1,5 @@
 #include "drawing/canvas.h"
+#include "core/readings.h"
 #include "drawing/assets.h"
 #include <math.h>
 #include <stdlib.h>

@@ -3,6 +3,7 @@
 
 #include "core/readings.h"
 #include <stddef.h>
+#include <stdint.h>
 
 struct Measurement {
     double value;

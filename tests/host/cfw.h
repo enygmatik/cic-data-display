@@ -2,6 +2,7 @@
  * rows() on the calling thread, and screen changes wait until callbacks return. */
 #undef NDEBUG
 #include "core/readings.h"
+#include <cicfw/module.h>
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>

@@ -41,7 +41,7 @@ void ui_key(struct Ui *, enum UiKey, int steps, uint32_t now);
 int ui_fullscreen(const struct Ui *);
 int ui_list(const struct Ui *);
 const char *ui_title(const struct Ui *);
-int ui_rows(struct Ui *, char rows[][CICFW_ROW_MAX], int max);
+int ui_rows(struct Ui *, char rows[][ROW_MAX], int max);
 void ui_select(struct Ui *, int row);
 void ui_answer(struct Ui *, int off);
 unsigned ui_requested(const struct Ui *);

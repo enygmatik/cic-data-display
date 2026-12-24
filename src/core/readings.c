@@ -13,7 +13,7 @@ const struct Signal signals[SENSOR_COUNT] = {
 };
 
 int append_text(char *row, int pos, const char *text) {
-    while (*text && pos < CICFW_ROW_MAX - 1) row[pos++] = *text++;
+    while (*text && pos < ROW_MAX - 1) row[pos++] = *text++;
     row[pos] = 0;
     return pos;
 }

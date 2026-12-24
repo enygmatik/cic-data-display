@@ -118,7 +118,7 @@ static void dashboard(const struct Ui *ui, int peak) {
 
 struct Row {
     const char *label;
-    char value[CICFW_ROW_MAX];
+    char value[ROW_MAX];
     int boxed, check, off, info;    /* check: 0 none, 1 clear, 2 set */
 };
 
@@ -304,7 +304,7 @@ static void book(float x, float y, float way) {
 static void warning(const struct Ui *ui) {
     const float lead[3][2] = {{128, 132}, {134, 118}, {146, 118}};
     int i = ui->alert_sensor;
-    char line[CICFW_ROW_MAX];
+    char line[ROW_MAX];
     float strip[27][2] = {{0, 0}}, curve[49][2];
     rect(0, 0, WIDTH, HEIGHT, solid(0x11131c, 1));
     for (int k = 0; k <= 24; ++k) {

@@ -4,7 +4,7 @@
 
 int main(int argc, char **argv) {
     struct DashboardFrame frame = {0};
-    char rows[SENSOR_COUNT][CICFW_ROW_MAX];
+    char rows[SENSOR_COUNT][ROW_MAX];
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--fahrenheit")) frame.unit = FAHRENHEIT;
         else return 2;
