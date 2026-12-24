@@ -1,5 +1,7 @@
-#include "adapters/cfw/app.h"
+#include "adapters/os/os.h"
 #include "adapters/reader/telemetry.h"
+#include "ports/source.h"
+#include "ports/transport.h"
 #include <n57/core.h>
 #include <errno.h>
 #include <stdio.h>
@@ -34,7 +36,7 @@ int source_session(struct App *app) {
     memset(&samples, 0, sizeof samples);
     samples.link = LINK_SEARCHING;
     app_link(app, samples.link);
-    int fd = open_channel(app_data(app), "r", "ui", run, sizeof run);
+    int fd = open_channel(app_data(app), "r", "ui", run, sizeof run, SCREEN_ROOM);
     pid_t pid = -1;
     int broken = 1;
     if (fd < 0) goto done;

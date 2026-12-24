@@ -1,9 +1,9 @@
-#ifndef CIC_APP_H
-#define CIC_APP_H
-#include "core/ui.h"
-#include <stdint.h>
+#ifndef CIC_SOURCE_H
+#define CIC_SOURCE_H
+#include "core/readings.h"
 #include <sys/types.h>
 
+/* What the module and the reader of engine data ask of each other. */
 struct App;
 struct Need {
     int run, page;
@@ -20,9 +20,4 @@ void app_link(struct App *, enum Link);
 const char *app_dir(const struct App *);
 const char *app_data(const struct App *);
 pid_t app_spawn(struct App *, const char *path, char *const argv[]);
-void stop_child(pid_t);
-uint32_t now_ms(void);
-void pause_ms(unsigned ms);
-int open_channel(const char *data, const char *prefix, const char *name, char *folder, size_t size);
-void close_channel(int fd, const char *folder, const char *const *names);
 #endif

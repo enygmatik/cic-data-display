@@ -1,12 +1,13 @@
 /* Alerts, Settings and the service question are CFW's BMW screens (0.9.1). They only open from a
  * press or an answer, and CFW shows nothing drawn while its list screen is open. */
-#include "adapters/cfw/app.h"
+#include "adapters/os/os.h"
+#include "core/ui.h"
+#include "ports/source.h"
 #include "ports/transport.h"
 #include <cicfw/module.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
-#include <signal.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,14 +16,10 @@
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <sys/wait.h>
-#include <time.h>
 #include <unistd.h>
 
 #ifdef HOST_TEST
-/* The test harness supplies a socket pair on hosts without filesystem sockets. */
-extern int test_bind(int, const struct sockaddr *, socklen_t);
 extern ssize_t test_sendto(int, const void *, size_t, int, const struct sockaddr *, socklen_t);
-#define bind test_bind
 #define sendto test_sendto
 #endif
 
@@ -64,70 +61,6 @@ struct App {
     uint32_t menu_at;
     char units[64];
 };
-
-uint32_t now_ms(void) {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint32_t)ts.tv_sec * 1000u + (uint32_t)ts.tv_nsec / 1000000u;
-}
-
-void pause_ms(unsigned ms) {
-    struct timespec ts = {0, (long)ms * 1000000L};
-    nanosleep(&ts, NULL);
-}
-
-void stop_child(pid_t pid) {
-    if (pid <= 0) return;
-    kill(pid, SIGTERM);
-    for (int i = 0; i < 60; i++) {
-        pid_t result = waitpid(pid, NULL, WNOHANG);
-        if (result == pid || (result < 0 && errno == ECHILD)) return;
-        pause_ms(50);
-    }
-    kill(pid, SIGKILL);
-    while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) {}
-}
-
-static int data_folder(const char *path) { return !mkdir(path, 0700) || errno == EEXIST; }
-
-int open_channel(const char *data, const char *prefix, const char *name, char *folder, size_t size) {
-    static unsigned count;
-    static pthread_mutex_t counting = PTHREAD_MUTEX_INITIALIZER;
-    struct sockaddr_un address;
-    *folder = 0;
-    if (!data_folder(data)) return -1;
-    pthread_mutex_lock(&counting);
-    unsigned id = ++count;
-    pthread_mutex_unlock(&counting);
-    int len = snprintf(folder, size, "%s/%s-%lu-%u", data, prefix, (unsigned long)getpid(), id);
-    if (len < 0 || (size_t)len + 8 > sizeof address.sun_path || (size_t)len >= size || mkdir(folder, 0700)) {
-        *folder = 0;
-        return -1;
-    }
-    memset(&address, 0, sizeof address);
-    address.sun_family = AF_UNIX;
-    snprintf(address.sun_path, sizeof address.sun_path, "%s/%s", folder, name);
-    int fd = socket(AF_UNIX, SOCK_DGRAM, 0), room = SCREEN_ROOM;
-    if (fd < 0) return -1;
-    setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &room, sizeof room);  /* the default may be one message or less */
-    if (fcntl(fd, F_SETFD, FD_CLOEXEC) < 0 || fcntl(fd, F_SETFL, O_NONBLOCK) < 0 ||
-        bind(fd, (struct sockaddr *)&address, sizeof address)) {
-        close(fd);
-        return -1;
-    }
-    return fd;
-}
-
-void close_channel(int fd, const char *folder, const char *const *names) {
-    char path[512];
-    if (fd >= 0) close(fd);
-    if (!*folder) return;
-    for (; *names; ++names) {
-        snprintf(path, sizeof path, "%s/%s", folder, *names);
-        unlink(path);
-    }
-    rmdir(folder);
-}
 
 const char *app_dir(const struct App *app) { return app->dir; }
 const char *app_data(const struct App *app) { return app->data; }
@@ -215,7 +148,7 @@ static int save_service(struct App *app, int on) {
     char path[400];
     if (!data_file(app, "service-mode", path, sizeof path)) return 0;
     if (!on) return !unlink(path) || errno == ENOENT;
-    if (!data_folder(app->data)) return 0;
+    if (!os_data_folder(app->data)) return 0;
     int fd = open(path, O_WRONLY | O_CREAT, 0600);
     if (fd < 0) return 0;
     int ok = !fsync(fd);
@@ -285,7 +218,7 @@ static int open_renderer(struct App *app, struct Renderer *r) {
     char path[400], parent[24];
     snprintf(path, sizeof path, "%s/renderer", app->dir);
     snprintf(parent, sizeof parent, "%lu", (unsigned long)getpid());
-    r->fd = open_channel(app->data, "v", "app", r->folder, sizeof r->folder);
+    r->fd = open_channel(app->data, "v", "app", r->folder, sizeof r->folder, SCREEN_ROOM);
     if (r->fd < 0) return -1;
     char *argv[] = {path, r->folder, app->gfx, parent, NULL};
     r->pid = app_spawn(app, path, argv);

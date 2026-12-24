@@ -7,7 +7,7 @@ flags="-std=gnu99 -Wall -Wextra -Werror -fno-stack-protector -isystem /sdk -I/sr
 qnx6-sh4-gcc --version > report.txt
 qnx6-sh4-gcc $flags -Os -fPIC -fvisibility=hidden -ffreestanding -nostdlib -shared \
     -Wl,-soname,cic_data_display.so,-z,defs,--hash-style=sysv \
-    -I/monitor/include /src/adapters/cfw/app.c /src/adapters/reader/live.c /src/adapters/reader/telemetry.c /src/core/ui.c /src/core/readings.c \
+    -I/monitor/include /src/adapters/cfw/app.c /src/adapters/os/os.c /src/adapters/reader/live.c /src/adapters/reader/telemetry.c /src/core/ui.c /src/core/readings.c \
     -lsocket -lc -lgcc -o module.tmp
 qnx6-sh4-readelf -h -d --dyn-syms -W module.tmp >> report.txt
 check() { grep -Eq "$1" "$2" || { echo "Missing in $2: $1" >&2; exit 1; }; }
