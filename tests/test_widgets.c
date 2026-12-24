@@ -1,0 +1,111 @@
+/* Draws the components by themselves, on a canvas with no app state behind it. */
+#undef NDEBUG
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "widgets.h"
+
+static unsigned char *pixels;
+
+static int near(float x, float y, unsigned rgb) {
+    const unsigned char *p = pixels + ((int)y * 1280 + (int)x) * 4;
+    return abs(p[2] - (int)(rgb >> 16)) + abs(p[1] - (int)(rgb >> 8 & 255)) + abs(p[0] - (int)(rgb & 255)) < 40;
+}
+static void clear(void) { assert(canvas_begin(pixels, 1280, 480)); }
+static int colored(float x, float y, float half, unsigned rgb) {
+    int n = 0;
+    for (float j = y - half; j <= y + half; ++j) for (float i = x - half; i <= x + half; ++i) n += near(i, j, rgb);
+    return n;
+}
+
+#define LIT 0xf04a3a
+#define UNLIT 0x5c1a22
+#define TICK 0xf4f7ff
+#define POINTER 0xff6a55
+static struct Dial d;
+/* A point of the dial: how far along the arc, and how far from the center at the size of the Engine page. */
+static float px(float along, float radius) { return d.x + radius * 1.68f * d.size * cosf((150 + 240 * along) * PI / 180); }
+static float py(float along, float radius) { return d.y + radius * 1.68f * d.size * sinf((150 + 240 * along) * PI / 180); }
+static int arc(float along, unsigned rgb) { return near(px(along, 84.7f), py(along, 84.7f), rgb); }
+static int tick(float along) { return near(px(along, 92), py(along, 92), TICK); }
+static int number(float along) { return colored(px(along, 60), py(along, 60), 7 * d.size, TEXT) > 0; }
+static int pointer(float along) { return near(px(along, 95.5f), py(along, 95.5f), POINTER); }
+/* The middle of one of the 48 segments of the arc. */
+static float segment_at(int i) { return ((float)i + .5f) / 48; }
+static void draw(int min, int max, int decimals, int value, int has_value) {
+    d.min = min; d.max = max; d.format.decimals = decimals; d.value = value; d.has_value = has_value;
+    clear();
+    dial(&d);
+}
+
+static void steps(void) {
+    assert(dial_step(0, 200) == 50 && dial_step(0, 350) == 100 && dial_step(-200, 600) == 200);
+    assert(dial_step(40, 120) == 20 && dial_step(0, 7) == 2 && dial_step(0, 4) == 1 && dial_step(0, 100000) == 50000);
+    assert(dial_step(5, 5) == 0 && dial_step(9, 2) == 0);
+}
+
+static void faces(void) {
+    d = (struct Dial){.name = "Boost", .format = {2, "bar"}, .x = 320, .y = 270, .size = 1};
+    /* 0 to 2: nine ticks, a number at every second one. */
+    draw(0, 200, 2, 0, 0);
+    for (int i = 0; i <= 8; ++i) assert(tick((float)i / 8) && number((float)i / 8) == !(i % 2));
+    assert(!tick(1.f / 16) && !tick(15.f / 16));
+    /* 0 to 3.5: eight ticks half a bar apart, the last at the end, and numbers at 0, 1, 2, 3. */
+    draw(0, 350, 2, 0, 0);
+    for (int i = 0; i <= 7; ++i) assert(tick((float)i / 7) && number((float)i / 7) == !(i % 2));
+    assert(!tick(1.f / 8) && !tick(.5f));
+    /* -20 to 60 in tenths: the face of the ignition dial. */
+    draw(-200, 600, 1, 0, 0);
+    for (int i = 0; i <= 8; ++i) assert(tick((float)i / 8) && number((float)i / 8) == !(i % 2));
+    /* 0 to 7: numbers at 0, 2, 4, 6 and a tick at every whole number. */
+    draw(0, 7, 0, 0, 0);
+    for (int i = 0; i <= 7; ++i) assert(tick((float)i / 7) && number((float)i / 7) == !(i % 2));
+    /* A range that starts between two round numbers has its first number at the next one. */
+    draw(30, 120, 0, 30, 0);
+    assert(dial_step(30, 120) == 50 && number(20.f / 90) && number(70.f / 90) && !number(0) && tick(45.f / 90) && !tick(0));
+}
+
+static void values(void) {
+    d = (struct Dial){.name = "Level", .format = {0, "%"}, .x = 320, .y = 270, .size = 1};
+    draw(0, 100, 0, 50, 1);
+    for (int i = 0; i < 48; ++i) assert(arc(segment_at(i), i < 24 ? LIT : UNLIT));
+    assert(pointer(.5f) && !pointer(0) && !pointer(1));
+    /* Past either end the pointer stays at the end. */
+    draw(0, 100, 0, -30, 1);
+    for (int i = 0; i < 48; ++i) assert(arc(segment_at(i), UNLIT));
+    assert(pointer(0) && !pointer(.5f));
+    draw(0, 100, 0, 140, 1);
+    for (int i = 0; i < 48; ++i) assert(arc(segment_at(i), LIT));
+    assert(pointer(1) && !pointer(.5f));
+    /* No value: nothing lit and no pointer. */
+    draw(0, 100, 0, 50, 0);
+    for (int i = 0; i < 48; ++i) assert(arc(segment_at(i), UNLIT));
+    assert(!pointer(0) && !pointer(.5f));
+    /* The limit state colors the box behind the value. */
+    draw(0, 100, 0, 50, 1);
+    assert(!near(d.x - 50, d.y + 58, RED) && !near(d.x - 50, d.y + 58, BLUE));
+    d.level = 1; draw(0, 100, 0, 50, 1); assert(near(d.x - 50, d.y + 58, RED) && near(d.x + 50, d.y + 100, RED));
+    d.level = -1; draw(0, 100, 0, 50, 1); assert(near(d.x - 50, d.y + 58, BLUE) && near(d.x + 50, d.y + 100, BLUE));
+    d.level = 0;
+    /* Anywhere, at any size. */
+    d.x = 900; d.y = 200; d.size = .5f;
+    draw(0, 100, 0, 50, 1);
+    assert(arc(segment_at(0), LIT) && arc(segment_at(23), LIT) && arc(segment_at(24), UNLIT) && pointer(.5f) && tick(.25f));
+    assert(!colored(320, 270, 150, LIT) && !colored(320, 270, 150, UNLIT));
+    /* A range that is no range: the face alone. */
+    d.x = 320; d.y = 270; d.size = 1;
+    for (int max = 50; max >= 20; max -= 30) {
+        draw(50, max, 0, 50, 1);
+        for (int i = 0; i < 48; ++i) assert(arc(segment_at(i), UNLIT));
+        assert(!pointer(0) && !pointer(1) && !tick(0) && !number(0));
+    }
+}
+
+int main(void) {
+    assert((pixels = malloc(1280 * 480 * 4)));
+    steps(); faces(); values();
+    puts("Components passed");
+    return 0;
+}

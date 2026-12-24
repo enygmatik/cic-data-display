@@ -20,7 +20,7 @@ int append_text(char *row, int pos, const char *text) {
 }
 
 /* Fixed point keeps the SH4 display independent of locale and floating point. */
-static int append_value(char *row, int pos, int number, int decimals) {
+int append_number(char *row, int pos, int number, int decimals) {
     char digits[14];
     int i = sizeof digits - 1;
     unsigned value = number < 0 ? 0u - (unsigned)number : (unsigned)number;
@@ -48,7 +48,7 @@ int append_reading(char *row, int pos, int i, struct Reading r, enum Temperature
         r.value = display_temperature(r.value, unit);
         suffix = "°F";
     }
-    pos = append_value(row, pos, r.value, s->decimals);
+    pos = append_number(row, pos, r.value, s->decimals);
     return *suffix ? append_text(row, append_text(row, pos, " "), suffix) : pos;
 }
 

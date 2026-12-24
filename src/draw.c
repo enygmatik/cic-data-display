@@ -1,6 +1,6 @@
 /* Approved screens from docs/ui/ui-demo.html, in a 1280 x 480 space. */
 #include "draw.h"
-#include "canvas.h"
+#include "widgets.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -102,65 +102,12 @@ static void grid(const struct Ui *ui, int peak) {
     }
 }
 
-static void sector(float from, float to) {
-    float p[8][2];
-    for (int i = 0; i < 4; ++i) {
-        float a = (150 + 240 * (from + (to - from) * (float)i / 3)) * PI / 180;
-        p[i][0] = 91 * cosf(a); p[i][1] = 91 * sinf(a);
-        p[7 - i][0] = 79 * cosf(a); p[7 - i][1] = 79 * sinf(a);
-    }
-    polygon((const float (*)[2])p, 8, 0);
-}
-
-static void spoke(float at, float inner, float outer, float width, unsigned rgb) {
-    float a = (150 + 240 * at) * PI / 180, c = cosf(a), s = sinf(a);
-    segment(inner * c, inner * s, outer * c, outer * s, width);
-    fill(solid(rgb, 1));
-}
-
-static void dial(const struct Ui *ui, int sensor) {
-    const struct Dial *scale = ui_dial(sensor);
+static void dial_of(const struct Ui *ui, int sensor) {
+    const struct DialScale *scale = ui_dial(sensor);
     struct Reading r = ui->now.sensors[sensor];
-    char row[CICFW_ROW_MAX];
-    int level = ui_level(ui, sensor);
-    const float cx = 320, cy = 57 + 127 * 1.68f, zoom = 1.68f, rim = 91 * zoom;
-    struct Paint off = {cx, cy, 0, 0, rim, 1, 3, {{.86f, 0x2a0d16}, {.95f, 0x5c1a22}, {1, 0x47141c}}, 0};
-    struct Paint lit = {cx, cy, 0, 0, rim, 1, 3, {{.86f, 0xc92a1f}, {.93f, 0xf04a3a}, {1, 0xff7566}}, 0};
-    float at = r.valid ? (float)(r.value - scale->from) / (float)(scale->full - scale->from) : 0, line[41][2], size = 22;
-    if (at < 0) at = 0;
-    if (at > 1) at = 1;
-    place(cx, cy, zoom);
-    for (int i = 0; i <= 40; ++i) {
-        float a = (150 + 6 * (float)i) * PI / 180;
-        line[i][0] = 77 * cosf(a);
-        line[i][1] = 77 * sinf(a);
-    }
-    stroke((const float (*)[2])line, 41, 1, 0);
-    fill(solid(0x8291b8, .55f));
-    for (int i = 0; i < 48; ++i) sector(((float)i + .08f) / 48, ((float)i + .92f) / 48);
-    fill(off);
-    for (int i = 0; i < 48; ++i) {
-        float from = ((float)i + .08f) / 48, to = ((float)i + .92f) / 48;
-        if (at > from) sector(from, to < at ? to : at);
-    }
-    fill(lit);
-    for (int i = 0; i < 9; ++i) {
-        spoke((float)i / 8, 78, 93, 3.4f, 0xf4f7ff);
-        if (i % 2) continue;
-        float a = (150 + 30 * (float)i) * PI / 180;
-        text(DASH_FONT, 60 * cosf(a), 60 * sinf(a) + 6.7f, scale->numbers[i / 2], 20, 1, TEXT);
-    }
-    if (r.valid) {
-        spoke(at, 74, 97, 7, 0x7a130c);
-        spoke(at, 74, 97, 4, 0xff6a55);
-    }
-    while (text_width(DASH_FONT, scale->unit, size) > 72) --size;
-    text(DASH_FONT, 0, -5, signals[sensor].name, 17, 1, 0x9fb0d0);
-    text(DASH_FONT, 0, 17, scale->unit, size, 1, TEXT);
-    place(0, 0, 1);
-    reading(row, sensor, r, ui->now.unit);
-    if (level) rect(264, 322, 112, 54, solid(level > 0 ? RED : BLUE, 1));
-    text(DASH_FONT, 320, 364, row, 44, 1, level ? WHITE : TEXT);
+    struct Dial d = {signals[sensor].name, r.value, r.valid, scale->from, scale->full,
+                     {signals[sensor].decimals, scale->unit}, ui_level(ui, sensor), 320, 57 + 127 * 1.68f, 1};
+    dial(&d);
 }
 
 static void dashboard(const struct Ui *ui, int peak) {
@@ -185,7 +132,7 @@ static void dashboard(const struct Ui *ui, int peak) {
         ui_places(ui, 0, shows);
         divider(8, 86);
         divider(8, 392);
-        dial(ui, shows[0]);
+        dial_of(ui, shows[0]);
         cell(ui, shows[1], LEFT_COLUMN, 44, 0);
         cell(ui, shows[2], LEFT_COLUMN, 436, 0);
         for (int i = 0; i < 4; ++i) {

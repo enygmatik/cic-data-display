@@ -34,6 +34,7 @@ struct DashboardFrame {
 unsigned sensor_inputs(int sensor);  /* collector signals a sensor is derived from */
 /* Bounded row building. Both return the new length. */
 int append_text(char *row, int pos, const char *text);
+int append_number(char *row, int pos, int number, int decimals);   /* fixed point */
 int append_reading(char *row, int pos, int sensor, struct Reading, enum TemperatureUnit);
 void format_sensor(char *, int, struct Reading, enum TemperatureUnit);
 int display_temperature(int celsius, enum TemperatureUnit unit);
