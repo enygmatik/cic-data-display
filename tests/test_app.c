@@ -40,15 +40,6 @@ static int renderer_folders(const char *data) {
     if (d) closedir(d);
     return n;
 }
-static void engine_on_dial(void) {
-    press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1); eventually(pixel(700, 63, ORANGE));
-    press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1); eventually(DASH_PAGE && !BOOST_DIAL_LIT);
-}
-static void reset_page(void) {
-    press_key(CICFW_KEY_PUSH, 1); eventually(pixel(700, 114, ORANGE));
-    press_key(CICFW_KEY_CCW, 1); press_key(CICFW_KEY_PUSH, 1); eventually(DASH_PAGE && BOOST_DIAL_LIT);
-}
-
 /* An answer without a question changes nothing. */
 static void answer_ignored(void) {
     pthread_mutex_lock(&runtime);
@@ -96,11 +87,10 @@ int main(void) {
     eventually(!showing());
     choose_row(7); assert(!full);
     /* Alerts is CFW's list screen. Nothing is drawn over it, and Back returns to the menu. */
-    choose_row(2); assert(!full && native && !strcmp(title, "Alerts") && !*note && !strcmp(list[0], "Exhaust: Off"));
-    assert(count == 31 && !strcmp(list[30], "More sensors"));
+    choose_row(2); assert(!full && native && !strcmp(title, "Alerts") && !*note && !strcmp(list[0], "Boost: Off"));
+    assert(count == 17 && !strcmp(list[16], "Since regen: Off"));
     for (int i = 0; i < 20; ++i) tick();
     assert(!showing() && !full && native && renderers == 1);
-    choose_row(30); assert(native && !strcmp(list[count - 1], "First sensors"));
     back_list(); assert(MENU_ONLY);
     /* A sensor closes the list first, then the drawn setup opens. Leaving it ends on the menu. */
     choose_row(2); int coolant = row_of("Coolant: Off");
@@ -172,27 +162,16 @@ int main(void) {
     eventually(MENU_ONLY);
     restart_app(); open_app(); for (int i = 0; i < 20; ++i) tick();
     assert(MENU_ONLY); choose_row(0); assert(full); eventually(DASH_PAGE);
+    /* Nothing on a dashboard can be chosen, and nothing about it is kept on the disk. */
     snprintf(places, sizeof places, "%s/dashboards", data);
     assert(BOOST_DIAL_LIT && access(places, F_OK));
-    engine_on_dial(); assert(full);
-    eventually(saved(",Engine\n\n\n"));
-    restart_app(); open_app(); choose_row(0); eventually(DASH_PAGE && !BOOST_DIAL_LIT);
-    write_places("Nonsense,Engine\n");
-    restart_app(); open_app(); choose_row(0); eventually(DASH_PAGE && !BOOST_DIAL_LIT);
-    reset_page(); eventually(saved("\n\n\n"));
-    restart_app(); open_app(); choose_row(0); eventually(DASH_PAGE && BOOST_DIAL_LIT);
-    write_places("");
+    press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1); for (int i = 0; i < 10; ++i) tick();
+    assert(full && DASH_PAGE && BOOST_DIAL_LIT && access(places, F_OK));
+    /* An arrangement that an earlier version saved is not read and not removed. */
+    write_places(",Engine\n\n\n");
     restart_app(); open_app(); choose_row(0); eventually(DASH_PAGE && BOOST_DIAL_LIT);
     eventually(renderer_folders(data) == 1);
-    assert(!chmod(data, 0500));
-    engine_on_dial(); for (int i = 0; i < 10; ++i) tick();
-    press_key(CICFW_KEY_BACK, 1); assert(MENU_ROWS && !strcmp(label, "Dashboards could not be saved"));
-    assert(!chmod(data, 0700));
-    choose_row(0); assert(full); eventually(DASH_PAGE && !BOOST_DIAL_LIT);
-    reset_page(); eventually(saved("\n\n\n"));
-    press_key(CICFW_KEY_BACK, 1); assert(MENU_ONLY);
-    choose_row(0); assert(full); eventually(DASH_PAGE);
-    assert(!unlink(places));
+    assert(saved(",Engine\n\n\n") && !unlink(places));
     /* Shutdown with the overlay open closes it. */
     shutdown_app(data);
     puts("Adapter and renderer lifecycle passed");

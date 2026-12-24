@@ -127,9 +127,10 @@ int main(void) {
     assert(sources == 1);
     /* Coolant alert: setup by hand, then a rising value. */
     press_key(CICFW_KEY_BACK, 1); choose_row(2);
-    /* Exhaust, Intake, Boost, Engine, Coolant, Manifold, Ambient: what this car has */
-    assert(native && count == 7 && !strcmp(list[4], "Coolant: Off"));
-    choose_row(4); eventually(showing() && pixel(700, 114, 0xff7a2f));
+    /* The reader calls it a DDE: the diesel sensors that this car has, and no others. */
+    assert(native && count == 5 && !strcmp(list[0], "Boost: Off") && !strcmp(list[1], "Exhaust: Off"));
+    assert(!strcmp(list[2], "Coolant: Off") && !strcmp(list[3], "Intake: Off") && !strcmp(list[4], "Manifold: Off"));
+    choose_row(2); eventually(showing() && pixel(700, 114, 0xff7a2f));
     press_key(CICFW_KEY_PUSH, 1);   /* maximum on, at 92 */
     press_key(CICFW_KEY_CW, 2); press_key(CICFW_KEY_PUSH, 1);
     press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1);
@@ -169,7 +170,7 @@ int main(void) {
     choose_row(0); answer(1); choose_row(0);
     eventually(sources == before + 1 && pixel(182, 305, 0xf04a3a) && showing());
     /* Set an alert, leave, and open the menu again: it warns without another push. */
-    press_key(CICFW_KEY_BACK, 1); choose_row(2); choose_row(4);
+    press_key(CICFW_KEY_BACK, 1); choose_row(2); choose_row(2);
     press_key(CICFW_KEY_PUSH, 1);
     press_key(CICFW_KEY_CW, 2); press_key(CICFW_KEY_PUSH, 1);
     test_keep_ms = 1500;

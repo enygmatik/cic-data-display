@@ -55,8 +55,6 @@ struct App {
     pthread_t reader;           /* the source thread, the only one that calls refresh */
     int loaded;
     int unsaved;                /* service mode could not be written to the disk */
-    unsigned char tried_places[MAX_DASHBOARDS][MAX_PLACES];
-    int places_unsaved;
     int refused;                /* a screen was chosen that this CFW cannot show */
     int then;                   /* the BMW list is closing to make room for a drawn screen */
     int labelled;               /* the BMW status label holds our text */
@@ -170,13 +168,16 @@ static int menu_changed(struct App *app) {
 void app_publish(struct App *app, const struct DashboardFrame *frame, unsigned capabilities,
                  const char *identity) {
     pthread_mutex_lock(&app->lock);
-    int changed = app->ui.capabilities != capabilities && identity;
+    int changed = 0;
     if (identity) {
+        int engine = app->ui.engine;
         if (strcmp(identity, app->identity)) {
             if (*app->identity) ui_new_session(&app->ui);
             snprintf(app->identity, sizeof app->identity, "%s", identity);
         }
-        app->ui.capabilities = capabilities;
+        changed = app->ui.capabilities != capabilities;
+        ui_identify(&app->ui, identity, capabilities);
+        changed |= app->ui.engine != engine;
     }
     if (ui_sample(&app->ui, frame) || changed) ++app->revision;
     int redraw = menu_changed(app);
@@ -223,57 +224,13 @@ static int save_service(struct App *app, int on) {
     return !close(fd) && ok;
 }
 
-static void load_places(struct App *app, char text[UI_ARRANGEMENT]) {
-    char path[400];
-    int fd = data_file(app, "dashboards", path, sizeof path) ? open(path, O_RDONLY) : -1;
-    ssize_t n = fd < 0 ? 0 : read(fd, text, UI_ARRANGEMENT - 1);
-    if (fd >= 0) close(fd);
-    text[n > 0 ? n : 0] = 0;
-}
-
-/* Written beside the file and moved over it, so that a power cut leaves the old or the new one. */
-static int save_places(struct App *app, const char *text, int length) {
-    char path[400], fresh[400];
-    if (!data_file(app, "dashboards", path, sizeof path) || !data_file(app, "dashboards.new", fresh, sizeof fresh)) return 0;
-    if (!data_folder(app->data)) return 0;
-    int fd = open(fresh, O_WRONLY | O_CREAT | O_TRUNC, 0600);
-    if (fd < 0) return 0;
-    int ok = write(fd, text, (size_t)length) == length && !fsync(fd);
-    if (close(fd) || !ok || rename(fresh, path)) return 0;
-    /* The new name is in the folder. Ask for that to be written too; not every file system can. */
-    int folder = open(app->data, O_RDONLY);
-    if (folder >= 0) {
-        fsync(folder);
-        close(folder);
-    }
-    return 1;
-}
-
-static void keep_places(struct App *app) {
-    char text[UI_ARRANGEMENT];
-    pthread_mutex_lock(&app->lock);
-    int changed = app->loaded && memcmp(app->tried_places, app->ui.places, sizeof app->tried_places);
-    int length = changed ? ui_arrangement(&app->ui, text) : 0;
-    if (changed) memcpy(app->tried_places, app->ui.places, sizeof app->tried_places);
-    pthread_mutex_unlock(&app->lock);
-    if (!changed) return;
-    int saved = save_places(app, text, length);
-    pthread_mutex_lock(&app->lock);
-    app->places_unsaved = !saved;
-    pthread_mutex_unlock(&app->lock);
-}
-
 static void *source_thread(void *arg) {
     struct App *app = arg;
     unsigned done = 0;
-    char places[UI_ARRANGEMENT];
     int stored = load_service(app);
-    load_places(app, places);
     pthread_mutex_lock(&app->lock);
     app->reader = pthread_self();
     app->loaded = 1;
-    ui_arrange(&app->ui, places);
-    memcpy(app->tried_places, app->ui.places, sizeof app->tried_places);
     ui_service(&app->ui, stored);
     ++app->revision;
     pthread_mutex_unlock(&app->lock);
@@ -428,7 +385,6 @@ static void *renderer_thread(void *arg) {
             continue;
         }
         if (r.ready) show(app, &r);
-        keep_places(app);
         pause_ms(10);
     }
     stop_child(r.pid);
@@ -494,7 +450,6 @@ static void status(struct App *app) {
     const char *text = app->failed ? "Display failed. See the CFW log" :
                        app->refused ? "This screen needs a newer CFW" :
                        app->unsaved ? "Service mode could not be saved" :
-                       app->places_unsaved ? "Dashboards could not be saved" :
                        app->ui.service ? "Service mode is on" : NULL;
     if (text || app->labelled) app->host->set_message(app->ctx, text);
     app->labelled = text != NULL;

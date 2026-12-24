@@ -316,30 +316,24 @@ static const char *reading(char *row, int i, struct Reading r, enum TemperatureU
 
 enum { GROUP = 316, GROUP_HALF = 38 };
 
+/* An open panel is opaque from the end of the dimmed part to the right edge. */
+static int under_panel(const struct Ui *ui, float left) { return ui->popup && left >= 450; }
+
 static void cell(const struct Ui *ui, int i, float left, float middle, int peak) {
     char row[CICFW_ROW_MAX];
     const struct DashboardFrame *f = peak ? &ui->peaks : &ui->now;
+    if (under_panel(ui, left)) return;
     int level = peak ? 0 : ui_level(ui, i);
     const char *unit = reading(row, i, f->sensors[i], f->unit);
     unsigned ink = level ? WHITE : TEXT;
     if (level) rect(left, middle - GROUP_HALF, GROUP, 2 * GROUP_HALF, solid(level > 0 ? RED : BLUE, 1));
-    icon(i, left + 14, middle - 33.6f, 1.4f, level ? WHITE : 0xdfe9ff);
-    text(DASH_FONT, left + 102, middle + 15, row, 42, 0, ink);
-    text(DASH_FONT, left + 112 + text_width(DASH_FONT, row, 42), middle + 15, unit, 24, 0, ink);
-}
-
-/* An open panel is opaque from the end of the dimmed part to the right edge. */
-static int under_panel(const struct Ui *ui, float left) { return ui->popup && left >= 450; }
-
-static void spot(const struct Ui *ui, int shows, float left, float middle, int peak, int framed) {
-    if (under_panel(ui, left)) return;
-    if (shows == UI_EMPTY) frame(left, middle - GROUP_HALF, GROUP, 2 * GROUP_HALF, 1.5f, 0x4a5563);
-    else cell(ui, shows, left, middle, peak);
-    if (framed) frame(left, middle - GROUP_HALF, GROUP, 2 * GROUP_HALF, 4, ORANGE);
+    icon(i, left + 14, middle - 30, 1.25f, level ? WHITE : 0xdfe9ff);
+    text(DASH_FONT, left + 94, middle + 15, row, 42, 0, ink);
+    text(DASH_FONT, left + 104 + text_width(DASH_FONT, row, 42), middle + 15, unit, 24, 0, ink);
 }
 
 static void helper(const struct Ui *ui, int peak) {
-    char page[4] = {(char)('1' + ui->page), '/', (char)('0' + MAX_DASHBOARDS), 0};
+    char page[4] = {(char)('1' + ui->page), '/', (char)('0' + ui_pages(ui)), 0};
     struct Paint rim = {0, 414, 0, 58, 0, 1, 3, {{0, 0xffffff}, {.45f, 0x7d8894}, {1, 0xd4dde6}}, 0};
     struct Paint knob = {38, 431, 0, 0, 24, 1, 3, {{0, 0x5d6570}, {.5f, 0x1b1f26}, {1, 0x050608}}, 0};
     rect(38, 418, 112, 50, solid(0x07090d, 1));
@@ -355,10 +349,12 @@ static void helper(const struct Ui *ui, int peak) {
         stroke(head, 3, 3.5f, 0);
         fill(solid(0xf3f7fb, 1));
     }
-    const float left[3][2] = {{70, 443}, {80, 435}, {80, 451}}, right[3][2] = {{144, 443}, {134, 451}, {134, 435}};
-    polygon(left, 3, 0);
-    polygon(right, 3, 0);
-    fill(solid(ORANGE, 1));
+    if (ui_pages(ui) > 1) {
+        const float left[3][2] = {{70, 443}, {80, 435}, {80, 451}}, right[3][2] = {{144, 443}, {134, 451}, {134, 435}};
+        polygon(left, 3, 0);
+        polygon(right, 3, 0);
+        fill(solid(ORANGE, 1));
+    }
     text(DASH_FONT, 107, 454, page, 31, 1, ORANGE);
 }
 
@@ -383,12 +379,10 @@ enum { LEFT_COLUMN = 162, RIGHT_COLUMN = 802, ABOVE_HINT = 416 };
 
 static void grid(const struct Ui *ui, int peak) {
     int list[MAX_PLACES], n = ui_places(ui, ui->page, list);
-    if (peak) {
-        int kept = 0;
-        for (int i = 0; i < n; ++i) if (list[i] != UI_EMPTY) list[kept++] = list[i];
-        n = kept;
+    if (!n) {
+        text(DASH_FONT, WIDTH / 2, 252, "No supported sensors", 36, 1, TEXT);
+        return;
     }
-    if (!n) return;
     int rows = (n + 1) / 2;
     float h = (float)(peak ? HEIGHT : ABOVE_HINT) / (float)rows;
     for (int i = 1; i < rows + !peak; ++i) {
@@ -397,7 +391,7 @@ static void grid(const struct Ui *ui, int peak) {
     }
     for (int i = 0; i < n; ++i) {
         float x = i == n - 1 && !(i % 2) ? (WIDTH - GROUP) / 2 : i % 2 ? RIGHT_COLUMN : LEFT_COLUMN;
-        spot(ui, list[i], x, ((float)(i / 2) + .5f) * h, peak, !peak && i == ui->focus);
+        cell(ui, list[i], x, ((float)(i / 2) + .5f) * h, peak);
     }
 }
 
@@ -417,15 +411,16 @@ static void spoke(float at, float inner, float outer, float width, unsigned rgb)
     fill(solid(rgb, 1));
 }
 
-static void dial(const struct Ui *ui, int sensor, int framed) {
-    const struct Dial *scale = ui_dial(sensor);
+static void dial(const struct Ui *ui, int sensor) {
+    const struct Dial *scale = ui_dial(sensor, ui->now.unit);
     struct Reading r = ui->now.sensors[sensor];
+    int value = sensor == COOLANT_C ? display_temperature(r.value, ui->now.unit) : r.value;
     char row[CICFW_ROW_MAX];
     int level = ui_level(ui, sensor);
     const float cx = 320, cy = 57 + 127 * 1.68f, zoom = 1.68f, rim = 91 * zoom;
     struct Paint off = {cx, cy, 0, 0, rim, 1, 3, {{.86f, 0x2a0d16}, {.95f, 0x5c1a22}, {1, 0x47141c}}, 0};
     struct Paint lit = {cx, cy, 0, 0, rim, 1, 3, {{.86f, 0xc92a1f}, {.93f, 0xf04a3a}, {1, 0xff7566}}, 0};
-    float at = r.valid ? (float)r.value / (float)scale->full : 0, line[41][2], size = 22;
+    float at = r.valid ? (float)(value - scale->from) / (float)(scale->full - scale->from) : 0, line[41][2], size = 22;
     if (at < 0) at = 0;
     if (at > 1) at = 1;
     place(cx, cy, zoom);
@@ -460,12 +455,9 @@ static void dial(const struct Ui *ui, int sensor, int framed) {
     reading(row, sensor, r, ui->now.unit);
     if (level) rect(264, 322, 112, 54, solid(level > 0 ? RED : BLUE, 1));
     text(DASH_FONT, 320, 364, row, 44, 1, level ? WHITE : TEXT);
-    if (framed) frame(148, 98, 344, 288, 4, ORANGE);
 }
 
 static void dashboard(const struct Ui *ui, int peak) {
-    static const float main_page[MAX_PLACES][2] = {{LEFT_COLUMN, 44}, [DIAL_PLACE] = {0, 0}, {LEFT_COLUMN, 436}, {RIGHT_COLUMN, 44},
-                                                   {RIGHT_COLUMN, 175}, {RIGHT_COLUMN, 305}, {RIGHT_COLUMN, 436}};
     struct Paint navy = {0, 0, WIDTH, 144 * .375f, 0, 1, 3, {{0, 0x2b3454}, {.57f, 0x1e2540}, {1, 0x151a2f}}, 0};
     static unsigned char *cache;
     static int cached_width, cached_height;
@@ -478,15 +470,18 @@ static void dashboard(const struct Ui *ui, int peak) {
         cached_width = view.width;
         cached_height = view.height;
     }
-    if (ui->page || peak) grid(ui, peak);
+    if (ui->page || peak || !ui_dialled(ui)) grid(ui, peak);
     else {
-        int shows[MAX_PLACES], n = ui_places(ui, 0, shows);
+        int shows[MAX_PLACES], n = ui_places(ui, 0, shows), right = n - 3;
+        float step = right > 1 ? 392.f / (float)(right - 1) : 0;
         divider(8, 86);
         divider(8, 392);
-        for (int i = 0; i < 3; ++i) divider(648, (float)(109 + i * 131));
-        for (int i = 0; i < n; ++i) {
-            if (i == DIAL_PLACE) dial(ui, shows[i], i == ui->focus);
-            else spot(ui, shows[i], main_page[i][0], main_page[i][1], 0, i == ui->focus);
+        dial(ui, shows[0]);
+        if (n > 1) cell(ui, shows[1], LEFT_COLUMN, 44, 0);
+        if (n > 2) cell(ui, shows[2], LEFT_COLUMN, 436, 0);
+        for (int i = 0; i < right; ++i) {
+            if (i) divider(648, (float)(int)(44.5f + ((float)i - .5f) * step));
+            cell(ui, shows[3 + i], RIGHT_COLUMN, right > 1 ? (float)(int)(44.5f + (float)i * step) : 240, 0);
         }
     }
     helper(ui, peak);
@@ -498,7 +493,6 @@ struct Row {
     const char *label;
     char value[CICFW_ROW_MAX];
     int boxed, check, off, info;    /* check: 0 none, 1 clear, 2 set */
-    int ticked;
 };
 
 static void arc_line(float from, float mid, float to, float width, struct Paint paint) {
@@ -559,7 +553,6 @@ static void panel_row(const struct Row *r, int slot, int focused, int editing) {
         }
     } else if (r->value[0])
         text(PANEL_FONT, RIGHT - 24, y + 38, r->value, 32, 2, strcmp(r->value, "Off") ? WHITE : 0x94a1b0);
-    if (r->ticked) tick(RIGHT - 62, y + 28, ink, 5);
     if (!focused) return;
     frame(LEFT, y + 1, editing ? 306 : RIGHT - LEFT, ROW - 3, editing ? 2 : 4, editing ? 0x9a5631 : ORANGE);
     connector(y + ROW / 2, LEFT);
@@ -579,9 +572,7 @@ static void knob(void) {
     fill(solid(0xcdd6df, 1));
 }
 
-/* Everything right of the curve. rows holds the visible slots only. */
-static void panel(const char *title, const char *clock, const struct Row *rows,
-                  int shown, int start, int count, int focus, int editing) {
+static void panel(const char *title, const char *clock, const struct Row *rows, int shown, int focus, int editing) {
     struct Paint arc = {0, -4, 0, 488, 0, 1, 4, {{0, 0x4f7396}, {.45f, 0xeaf7ff}, {.62f, 0xb9dcf3}, {1, 0x4f7396}}, 0};
     view.side = 1;
     rect(340, 0, WIDTH - 340, HEIGHT, fade(0, HEIGHT, 0x191e27, 0x465162));
@@ -595,11 +586,7 @@ static void panel(const char *title, const char *clock, const struct Row *rows,
     arc_line(362, 440, 378, 9, arc);
     for (int i = 1; i < SHOWN; ++i)
         rect(425, (float)(FIRST + i * ROW - 1), RIGHT - 425, 2, solid(0x8b99aa, .3f));
-    for (int i = 0; i < shown; ++i) panel_row(&rows[i], i, start + i == focus && !rows[i].info, editing);
-    if (count > SHOWN) {
-        rect(RIGHT + 6, 65, 5, 410, solid(0x10151c, 1));
-        rect(RIGHT + 6, 65 + 410 * (float)start / (float)count, 5, 410 * (float)SHOWN / (float)count, solid(0xc4d6e6, 1));
-    }
+    for (int i = 0; i < shown; ++i) panel_row(&rows[i], i, i == focus && !rows[i].info, editing);
     knob();
 }
 
@@ -658,31 +645,13 @@ static void editor(const struct Ui *ui, const char *clock) {
     rows[UI_MIN_ON].check = 1 + d->has_min;
     rows[UI_NOTIFY].check = 1 + (d->alert && d->has_max);
     parent("Alerts", names, n, current);
-    panel(signals[ui->sensor].name, clock, rows, UI_FIELDS, 0, UI_FIELDS, ui->focus, ui->editing);
+    panel(signals[ui->sensor].name, clock, rows, UI_FIELDS, ui->focus, ui->editing);
 }
 
 static void dim(void) {
     view.side = -1;
     rect(0, 0, 450, HEIGHT, solid(0x05070b, .58f));
     view.side = 0;
-}
-
-static void picker(const struct Ui *ui, const char *clock) {
-    static const char *const groups[] = {"Engine", "Performance", "Diagnostics"};
-    int list[UI_PICKER_ROWS], cursor, shows, count = ui_picker(ui, list, &cursor, &shows);
-    struct Row rows[SHOWN];
-    if (!count) return;
-    int start = cursor / SHOWN * SHOWN, n = count - start < SHOWN ? count - start : SHOWN;
-    memset(rows, 0, sizeof rows);
-    for (int i = 0; i < n; ++i) {
-        int row = list[start + i];
-        rows[i].label = row == UI_EMPTY ? "Empty" : row == UI_RESET ? "Reset this page" :
-                        row <= UI_HEADING ? groups[UI_HEADING - row] : signals[row].name;
-        rows[i].info = rows[i].off = row <= UI_HEADING;
-        rows[i].ticked = row == shows;
-    }
-    dim();
-    panel(shows == UI_EMPTY ? "Empty" : signals[shows].name, clock, rows, n, start, count, cursor, 0);
 }
 
 static void popup(const struct Ui *ui, const char *clock) {
@@ -702,7 +671,7 @@ static void popup(const struct Ui *ui, const char *clock) {
         rows[1].label = "OK";
     }
     dim();
-    panel(title, clock, rows, n, 0, n, focus, 0);
+    panel(title, clock, rows, n, focus, 0);
 }
 
 /* A quadratic curve as a line, for small marks. */
@@ -791,13 +760,7 @@ static void warning(const struct Ui *ui) {
 }
 
 void draw_ui(const struct Ui *ui, const char *clock, unsigned char *bgra, int width, int height) {
-    static struct Ui behind;
     if (width <= 0 || height <= 0 || width > MAX_WIDTH) return;
-    if (ui->popup == UI_PICKER) {
-        behind = *ui;
-        behind.now = ui->held;
-        ui = &behind;
-    }
     memset(&view, 0, sizeof view);
     view.bgra = bgra;
     view.width = width;
@@ -817,8 +780,7 @@ void draw_ui(const struct Ui *ui, const char *clock, unsigned char *bgra, int wi
     if (ui->screen == UI_DASH || ui->screen == UI_PEAKS) dashboard(ui, ui->screen == UI_PEAKS);
     else if (ui->screen == UI_EDITOR) editor(ui, clock);
     else rect(0, 0, WIDTH, HEIGHT, fade(0, HEIGHT, 0x3a4452, 0xa4b1c1));
-    if (ui->popup == UI_PICKER) picker(ui, clock);
-    else if (ui->popup) popup(ui, clock);
+    if (ui->popup) popup(ui, clock);
 }
 
 static struct Area join(struct Area a, struct Area b) {

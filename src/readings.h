@@ -12,7 +12,7 @@ enum Sensor {
 };
 struct Signal {
     const char *name;
-    int id, page;
+    int id;
     const char *unit;
     int decimals, min, max;
     unsigned lifetime;

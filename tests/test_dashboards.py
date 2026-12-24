@@ -15,7 +15,6 @@ class Dashboards(unittest.TestCase):
         self.assertEqual(set(SIGNALS), set(range(34)))
         values = preview.formatted("", [])
         self.assertEqual(list(values), [s.name for s in CATALOG])
-        self.assertEqual([sum(s.page == p for s in CATALOG) for p in range(3)], [6, 10, 18])
 
     def test_history_and_expiry(self):
         peaks = {}

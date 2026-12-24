@@ -11,7 +11,7 @@ const {screen, caption, prev, next} = controls, first = screen.src;
 assert.match(caption.textContent, /^1\/\d+ · Dash: Engine$/);
 assert.match(first, /^data:image\/png;base64,/);
 next.onclick();
-assert.match(caption.textContent, /Performance/);
+assert.match(caption.textContent, /Air and fuel/);
 assert.notEqual(screen.src, first);
 document.key({key: 'ArrowLeft', preventDefault() {}});
 assert.equal(screen.src, first);

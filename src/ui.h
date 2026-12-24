@@ -10,18 +10,16 @@ struct Limit {
     unsigned char has_min, has_max, alert;
 };
 enum UiScreen { UI_MENU, UI_DASH, UI_PEAKS, UI_ALERTS, UI_EDITOR, UI_SETTINGS };
-enum UiPopup { UI_NONE, UI_ALERT, UI_OPTIONS, UI_INVALID, UI_SERVICE, UI_PICKER };
+enum UiPopup { UI_NONE, UI_ALERT, UI_OPTIONS, UI_INVALID, UI_SERVICE };
 enum UiKey { UI_TURN, UI_PUSH, UI_BACK, UI_RIGHT, UI_LEFT };
 enum UiField { UI_MAX_AT, UI_MAX_ON, UI_MIN_AT, UI_MIN_ON, UI_NOTIFY, UI_SAVE, UI_CANCEL, UI_FIELDS };
 
-/* A dashboard page is a row of places. The second place of the first page is the dial. */
-enum { MAX_PLACES = 7, DIAL_PLACE = 1 };
-/* What a place shows or a picker row offers, besides a sensor. A heading is UI_HEADING minus its page. */
-enum { UI_EMPTY = -1, UI_RESET = -2, UI_HEADING = -3 };
-enum { UI_PICKER_ROWS = SENSOR_COUNT + MAX_DASHBOARDS + 2, UI_ARRANGEMENT = 1024 };
-/* A sensor that reads well on the dial, with the reading at the end of its scale. */
+/* What the engine is decides which sensors the app shows. See groups.def */
+enum Engine { ENGINE_UNKNOWN, ENGINE_DIESEL, ENGINE_TURBO, ENGINE_ASPIRATED };
+enum { MAX_PLACES = 7 };
+/* The scale of the dial for a sensor, in the reading's fixed point and in the unit shown. */
 struct Dial {
-    int sensor, full;
+    int from, full;
     const char *numbers[5], *unit;
 };
 
@@ -33,9 +31,7 @@ struct Ui {
     int screen, page, focus, sensor;
     int editing, before;
     int popup, alert_sensor;
-    unsigned char places[MAX_DASHBOARDS][MAX_PLACES];   /* 0: the page's own sensor. See ui.c */
-    int choice;         /* the picker: the row it is on */
-    struct DashboardFrame held;     /* the readings drawn behind the picker */
+    int engine;         /* enum Engine. Unknown until the reader names the controller */
     int menu_alert;     /* sensor + 1 behind the first row of a BMW list, or 0 */
     int listed;         /* sensors in the Alerts list as last given to CFW, from focus on */
     int recorded;       /* a log viewed on the computer: show every sensor. Never set in the car */
@@ -60,16 +56,14 @@ void ui_select(struct Ui *, int row);
 void ui_answer(struct Ui *, int off);        /* the service question: turn it off, or keep it on */
 unsigned ui_requested(const struct Ui *);
 
-int ui_supported(const struct Ui *, int sensor);
-int ui_visible(const struct Ui *, int sensors[SENSOR_COUNT]);       /* every sensor the car has */
-/* The places of a page in the order the frame visits them: a sensor or UI_EMPTY. */
+/* The reader named the controller: its text, and the signals it provides. */
+void ui_identify(struct Ui *, const char *identity, unsigned capabilities);
+int ui_pages(const struct Ui *);            /* at least the Engine page */
+/* The sensors of a page in order. On the Engine page the dial's sensor comes first, if it has a dial. */
 int ui_places(const struct Ui *, int page, int shows[MAX_PLACES]);
-/* The rows of the open picker, the row it is on, and what its place shows now. */
-int ui_picker(const struct Ui *, int rows[UI_PICKER_ROWS], int *cursor, int *shows);
-const struct Dial *ui_dial(int sensor);     /* NULL for a sensor the dial cannot show */
-/* The arrangement as text, for a file: a line per page and a comma between places. */
-int ui_arrangement(const struct Ui *, char text[UI_ARRANGEMENT]);
-void ui_arrange(struct Ui *, const char *text);
+int ui_dialled(const struct Ui *);
+int ui_visible(const struct Ui *, int sensors[SENSOR_COUNT]);       /* every sensor Alerts offers, page by page */
+const struct Dial *ui_dial(int sensor, enum TemperatureUnit);
 int ui_level(const struct Ui *, int sensor);    /* -1 below, 1 above, 0 otherwise */
 int ui_enabled(const struct Ui *, int field);
 int ui_step(int sensor);

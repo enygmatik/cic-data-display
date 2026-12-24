@@ -1,9 +1,9 @@
 /* Host-only: saves screens drawn by the firmware renderer as PPM files.
- *   screens [--fahrenheit] DIR                 every screen, with test values
- *   screens [--fahrenheit] DIR CURRENT PEAKS   the last instant and maxima of a recording
+ *   screens [--fahrenheit] DIR                                 every screen, with test values
+ *   screens [--fahrenheit] [--engine TEXT] DIR CURRENT PEAKS   the last instant and maxima of a recording
+ * TEXT is the engine as the reader names it, such as "DME / MSV70 N52". Without it the pages are a diesel's.
  * Prints one "file<TAB>caption" line per screen. */
 #include "draw.h"
-#include "pick.h"
 #include "values.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,11 +36,6 @@ static void coolant(int value) {
     f.sensors[COOLANT_C].value = value;
     ui_sample(&ui, &f);
 }
-static void pick(int choice) {
-    if (test_pick(&ui, choice, 0)) return;
-    fprintf(stderr, "the sensor list has no row %d\n", choice);
-    exit(1);
-}
 static int load(const char *path, struct DashboardFrame *f) {
     FILE *in = fopen(path, "r");
     int sensor, value, got = EOF;
@@ -51,51 +46,62 @@ static int load(const char *path, struct DashboardFrame *f) {
     if (in) fclose(in);
     return in && got == EOF ? 0 : -1;
 }
-static void pages(const char *const captions[3]) {
-    for (int i = 0; i < 3; ++i) { shot(captions[i]); key(UI_RIGHT, 0); }
+static void pages(const char *what) {
+    static const char *const names[MAX_DASHBOARDS] = {"Engine", "Air and fuel", "Filter"};
+    for (int i = 0, n = ui_pages(&ui); i < n; ++i) {
+        char caption[80];
+        snprintf(caption, sizeof caption, "%s: %s", what, names[i]);
+        shot(caption);
+        key(UI_RIGHT, 0);
+    }
+}
+static void begin(const struct DashboardFrame *frame) {
+    memset(&ui, 0, sizeof ui);
+    ui.recorded = 1;
+    ui_select(&ui, 0);
+    ui_sample(&ui, frame);
 }
 
 int main(int argc, char **argv) {
-    static const char *const live[] = {"Dash: Engine", "Dash: Performance", "Dash: Diagnostics"};
-    static const char *const peaks[] = {"Session peaks: Engine", "Session peaks: Performance", "Session peaks: Diagnostics"};
+    const char *engine = NULL;
     struct DashboardFrame frame;
     memset(&frame, 0, sizeof frame);
     if (argc > 1 && !strcmp(argv[1], "--fahrenheit")) { frame.unit = FAHRENHEIT; --argc; ++argv; }
+    if (argc > 2 && !strcmp(argv[1], "--engine")) { engine = argv[2]; argc -= 2; argv += 2; }
     if (argc != 2 && argc != 4) return 2;
     folder = argv[1];
-    ui.recorded = 1;
-    ui_select(&ui, 0);
     if (argc == 4) {
         if (load(argv[3], &frame)) return 2;
-        ui_sample(&ui, &frame);
+        begin(&frame);
+        if (engine) ui_identify(&ui, engine, ~0u);
         memset(frame.sensors, 0, sizeof frame.sensors);
         if (load(argv[2], &frame)) return 2;
         ui_sample(&ui, &frame);
-        pages(live);
+        pages("Dash");
         key(UI_BACK, 0); ui_select(&ui, 1);
-        pages(peaks);
+        pages("Session peaks");
         return 0;
     }
     test_frame(&frame);
-    ui_sample(&ui, &frame);
-    pages(live);
-    key(UI_TURN, 3); shot("Dash: turning moves the frame");
-    key(UI_PUSH, 0); shot("Dash: Push opens the sensors for the framed place");
-    key(UI_TURN, 8); shot("Sensor list: the next eight rows");
-    pick(OIL_C); key(UI_TURN, 1); key(UI_PUSH, 0); pick(UI_EMPTY);
-    shot("Dash: Oil in Intake's place, and an emptied place");
-    key(UI_TURN, -3); key(UI_PUSH, 0); shot("Dash: the dial has its own short list");
-    pick(ENGINE_RPM); shot("Dash: the dial with Engine");
-    key(UI_PUSH, 0); pick(UI_RESET);
+    begin(&frame);
+    pages("Dash");
+    ui_identify(&ui, "DME / MSD80 N54", ~0u);
+    pages("Petrol turbo");
+    ui_identify(&ui, "DME / MSV70 N52", ~0u);
+    pages("Naturally aspirated");
+    ui.recorded = 0;
+    ui_identify(&ui, "DME / ME9N62 N62", sensor_inputs(ENGINE_RPM) | sensor_inputs(COOLANT_C) | sensor_inputs(INTAKE_C) | sensor_inputs(AIRFLOW));
+    pages("An engine with few sensors");
+    begin(&frame);
     frame.sensors[EXHAUST_C].value = 612; frame.sensors[ENGINE_RPM].value = 4120;
     ui_sample(&ui, &frame);
     test_frame(&frame);
     ui_sample(&ui, &frame);
     key(UI_BACK, 0); ui_select(&ui, 1);
-    pages(peaks);
-    key(UI_PUSH, 0); shot("Session peaks: Push opens Options");
+    pages("Session peaks");
+    key(UI_PUSH, 0); shot("Session peaks, Push: Options");
     key(UI_BACK, 0); key(UI_BACK, 0); ui_select(&ui, 2);
-    ui_rows(&ui, rows, SENSOR_COUNT + 1); ui_select(&ui, COOLANT_C);        /* Alerts is a BMW list */
+    ui_rows(&ui, rows, SENSOR_COUNT + 1); ui_select(&ui, 2);
     key(UI_PUSH, 0);                                                        /* maximum on */
     key(UI_TURN, 1); key(UI_PUSH, 0); key(UI_TURN, 1); key(UI_PUSH, 0);     /* minimum and alert on */
     key(UI_TURN, -2); key(UI_PUSH, 0); key(UI_TURN, -12); key(UI_PUSH, 0);  /* minimum 80 */

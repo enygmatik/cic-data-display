@@ -4,7 +4,6 @@
 #include <stdio.h>
 #include <string.h>
 #include "ui.h"
-#include "pick.h"
 #include "values.h"
 
 static struct Ui ui;
@@ -32,10 +31,10 @@ static void fresh(void) {
 static void limit(int sensor, int min, int max, int alert) {
     ui.limits[sensor] = (struct Limit){min, max, min != -999, max != -999, (unsigned char)alert};
 }
-static int count;       /* rows of the last list, with as much room as CFW gives */
+static int count, room = 32;    /* rows of the last list, and how many CFW takes */
 static const char *row(int n) {
     static char rows[32][CICFW_ROW_MAX];
-    count = ui_rows(&ui, rows, 32);
+    count = ui_rows(&ui, rows, room);
     return n < count ? rows[n] : "";
 }
 static void leave_list(void) { assert(ui_list(&ui)); ui.screen = UI_MENU; }    /* Back: CFW shows the menu again */
@@ -44,28 +43,43 @@ static int place(int page, int n) {
     placed = ui_places(&ui, page, places);
     return n < placed ? places[n] : -99;
 }
-static int picker[UI_PICKER_ROWS], cursor, shows, listed;
-static int chosen(void) {
-    listed = ui_picker(&ui, picker, &cursor, &shows);
-    return listed ? picker[cursor] : -99;
+/* The row of a sensor in Alerts, or -1. */
+static int offered(int sensor) {
+    int list[SENSOR_COUNT], n = ui_visible(&ui, list);
+    for (int i = 0; i < n; ++i) if (list[i] == sensor) return i;
+    return -1;
 }
-static void pick(int choice) { assert(test_pick(&ui, choice, clock_ms)); }
+/* Controllers as the reader names them, with the signals they provide. */
+#define BITS(...) bits((const int[]){__VA_ARGS__, -1})
+static unsigned bits(const int *list) {
+    unsigned mask = 0;
+    while (*list >= 0) mask |= 1u << *list++;
+    return mask;
+}
+#define N57 "DDE / D73N57B0 N57", 0x03ffffffu
+#define N55 "DME / MEVD172 N55", BITS(0, 1, 2, 3, 4, 5, 9, 10, 19, 26, 27, 29)
+#define N52 "DME / MSV70 N52", BITS(0, 1, 2, 3, 5, 9, 19, 26, 27, 28, 29)
+#define N62 "DME / ME9N62 N62", BITS(0, 1, 9, 10)
+#define N63 "DME / MSD85 N63", BITS(0, 1, 2, 4, 5, 9, 10, 26, 27)
+/* A car in front of us: nothing is known until the reader names the controller. */
+static void car(void) { fresh(); ui.recorded = 0; }
+static void named(const char *identity, unsigned capabilities) { ui_identify(&ui, identity, capabilities); }
+static void shows(int page, const int *list) {
+    int n = 0;
+    while (list[n] >= 0) { assert(place(page, n) == list[n]); ++n; }
+    assert(placed == n);
+}
+#define SHOWS(page, ...) shows(page, (const int[]){__VA_ARGS__, -1})
 
 static void navigation(void) {
     fresh();
     at(UI_DASH, 0);
     key(UI_LEFT); at(UI_DASH, 0); assert(ui.page == 2);
     key(UI_RIGHT); assert(ui.page == 0);
-    turn(3); at(UI_DASH, 3); assert(ui.page == 0 && place(0, 3) == INTAKE_C && placed == 7);
-    key(UI_RIGHT); at(UI_DASH, 0); assert(ui.page == 1);
+    /* Nothing on a dashboard can be chosen: turning and pushing do nothing. */
+    turn(3); key(UI_PUSH); at(UI_DASH, 0); assert(ui.page == 0);
+    key(UI_RIGHT); turn(-2); key(UI_PUSH); at(UI_DASH, 0); assert(ui.page == 1);
     key(UI_LEFT); key(UI_LEFT); at(UI_DASH, 0); assert(ui.page == 2);
-    key(UI_RIGHT); turn(1); at(UI_DASH, 1); turn(8); at(UI_DASH, 2); turn(-3); at(UI_DASH, 6);
-    turn(1); at(UI_DASH, 0); turn(7); at(UI_DASH, 0);
-    key(UI_RIGHT); assert(place(1, 0) == TORQUE_NM && place(1, 5) == RAIL_BAR && placed == 6);
-    turn(100); at(UI_DASH, 2);
-    assert(place(0, 1) == BOOST_CENTIBAR && place(0, 2) == COOLANT_C && place(0, 4) == ENGINE_RPM && place(0, 5) == OIL_C && place(0, 6) == TORQUE_NM);
-    assert(place(2, 0) == DPF_C && place(2, 5) == SINCE_REGEN && place(2, 6) == -99 && placed == 6);
-    key(UI_PUSH); assert(ui.screen == UI_DASH && ui.popup == UI_PICKER); key(UI_BACK); at(UI_DASH, 2);
     key(UI_BACK); at(UI_MENU, 0); assert(!ui_fullscreen(&ui));
     assert(!strcmp(row(0), "Dashboards") && !strcmp(row(1), "Session peaks") && !strcmp(row(2), "Alerts") && !strcmp(row(3), "Settings") && !*row(4));
     ui_select(&ui, 9); at(UI_MENU, 0);
@@ -73,17 +87,19 @@ static void navigation(void) {
     key(UI_BACK); at(UI_MENU, 0);
     ui_select(&ui, 1); at(UI_PEAKS, 0); key(UI_BACK); at(UI_MENU, 0);
     /* Alerts is a BMW list. The keys are not ours, and a list longer than CFW takes continues. */
-    char expected[CICFW_ROW_MAX];
     ui_select(&ui, 2); at(UI_ALERTS, 0);
     assert(ui_list(&ui) && !ui_fullscreen(&ui) && !strcmp(ui_title(&ui), "Alerts"));
     turn(3); key(UI_PUSH); key(UI_BACK); at(UI_ALERTS, 0);
-    snprintf(expected, sizeof expected, "%s: Off", signals[0].name);
-    assert(SENSOR_COUNT == 34 && !strcmp(row(0), expected) && count == 32 && !strcmp(row(31), "More sensors"));
-    ui_select(&ui, 31); at(UI_ALERTS, 31);
-    snprintf(expected, sizeof expected, "%s: Off", signals[31].name);
-    assert(!strcmp(row(0), expected) && count == 4 && !strcmp(row(3), "First sensors"));
-    ui_select(&ui, 9); at(UI_ALERTS, 31);
+    assert(!strcmp(row(0), "Boost: Off") && count == 17 && !strcmp(row(16), "Since regen: Off"));
+    room = 8;
+    assert(!strcmp(row(0), "Boost: Off") && count == 8 && !strcmp(row(7), "More sensors"));
+    ui_select(&ui, 7); at(UI_ALERTS, 7);
+    assert(!strcmp(row(0), "Target MAP: Off") && count == 8 && !strcmp(row(7), "More sensors"));
+    ui_select(&ui, 7); at(UI_ALERTS, 14);
+    assert(!strcmp(row(0), "Ash: Off") && count == 4 && !strcmp(row(3), "First sensors"));
+    ui_select(&ui, 9); at(UI_ALERTS, 14);
     ui_select(&ui, 3); at(UI_ALERTS, 0);
+    room = 32;
     leave_list(); at(UI_MENU, 0);
     ui_select(&ui, 0); at(UI_DASH, 0);
 }
@@ -94,9 +110,10 @@ static void peaks(void) {
     assert(ui.peaks.sensors[ENGINE_RPM].value == 4120 && !ui.now.sensors[ENGINE_RPM].valid);
     feed(CORR2, -50, 1); assert(ui.peaks.sensors[CORR2].value == -32);
     limit(COOLANT_C, 80, 100, 1);
-    key(UI_RIGHT); key(UI_PUSH); pick(OIL_C); assert(place(1, 0) == OIL_C);
     key(UI_BACK); ui_select(&ui, 1); turn(1); at(UI_PEAKS, 0); assert(ui.page == 0);
-    key(UI_RIGHT); at(UI_PEAKS, 0); assert(ui.page == 1 && place(1, 0) == OIL_C && ui.peaks.sensors[OIL_C].value == 99);
+    /* The same pages as the dashboards, with the dial's sensor among the readings. */
+    assert(place(0, 0) == BOOST_CENTIBAR && ui.peaks.sensors[OIL_C].value == 99);
+    key(UI_RIGHT); at(UI_PEAKS, 0); assert(ui.page == 1);
     key(UI_LEFT); key(UI_LEFT); assert(ui.page == 2); key(UI_LEFT);
     key(UI_PUSH); turn(1); assert(ui.popup == UI_OPTIONS && ui.page == 1 && ui.peaks.sensors[ENGINE_RPM].valid);
     key(UI_BACK); assert(!ui.popup && ui.page == 1); key(UI_PUSH);
@@ -112,8 +129,9 @@ static void peaks(void) {
 static void open_editor(int sensor) {
     ui.screen = UI_MENU; ui.popup = 0;
     char rows[SENSOR_COUNT][CICFW_ROW_MAX];
-    ui_select(&ui, 2); assert(ui_rows(&ui, rows, SENSOR_COUNT) == SENSOR_COUNT);
-    ui_select(&ui, sensor); assert(ui.screen == UI_EDITOR && ui.sensor == sensor && ui_fullscreen(&ui));
+    int list[SENSOR_COUNT];
+    ui_select(&ui, 2); assert(ui_rows(&ui, rows, SENSOR_COUNT) == ui_visible(&ui, list));
+    ui_select(&ui, offered(sensor)); assert(ui.screen == UI_EDITOR && ui.sensor == sensor && ui_fullscreen(&ui));
 }
 
 static void editor(void) {
@@ -133,11 +151,15 @@ static void editor(void) {
     key(UI_PUSH); at(UI_EDITOR, UI_SAVE); assert(!ui.limits[COOLANT_C].has_max);
     turn(-3); at(UI_EDITOR, UI_MIN_AT); key(UI_PUSH); turn(-12); key(UI_PUSH); turn(3); key(UI_PUSH);
     at(UI_MENU, 0); assert(ui.limits[COOLANT_C].min == 80 && ui.limits[COOLANT_C].max == 92);
-    ui_select(&ui, 2); assert(!strcmp(row(COOLANT_C), "Coolant: 80 °C to 92 °C"));
+    ui_select(&ui, 2); assert(!strcmp(row(offered(COOLANT_C)), "Coolant: 80 °C to 92 °C"));
     open_editor(COOLANT_C); turn(6); at(UI_EDITOR, UI_CANCEL); key(UI_PUSH); at(UI_MENU, 0);
-    for (int i = 0; i < SENSOR_COUNT; ++i) {
-        int k = signals[i].decimals == 2 ? 100 : signals[i].decimals ? 10 : 1, s = ui_step(i);
+    /* Every sensor that some engine shows can be given any limit of its range. */
+    static const char *const engines[] = {"DDE", "DME / MSD80 N54", "DME / MSV70 N52"};
+    for (int n = 0; n < 3 * SENSOR_COUNT; ++n) {
+        int i = n % SENSOR_COUNT, k = signals[i].decimals == 2 ? 100 : signals[i].decimals ? 10 : 1, s = ui_step(i);
         assert(s > 0 && (signals[i].max - signals[i].min) * k <= s * 250);
+        if (!i) named(engines[n / SENSOR_COUNT], ~0u);
+        if (offered(i) < 0) continue;
         open_editor(i);
         if (!ui.draft.has_max) key(UI_PUSH);
         ui.focus = UI_MAX_AT; key(UI_PUSH);
@@ -191,14 +213,14 @@ static void alerts(void) {
     for (int list = 2; list < 4; ++list) {
         fresh(); limit(COOLANT_C, -999, 100, 1); key(UI_BACK); ui_select(&ui, list); feed(COOLANT_C, 101, 1);
         assert(!ui.popup && ui_list(&ui) && !strcmp(row(0), "! Coolant 101 °C, limit 100 °C"));
-        assert(!strcmp(row(1), list == 3 ? "Service mode: Off" : "Exhaust: Off") && count == (list == 3 ? 2 : 32));
+        assert(!strcmp(row(1), list == 3 ? "Service mode: Off" : "Boost: Off") && count == (list == 3 ? 2 : 18));
         if (list == 3) { ui_select(&ui, 1); assert(ui.service); }
         ui_select(&ui, 0); assert(ui.popup == UI_ALERT && ui.screen == UI_MENU && ui_fullscreen(&ui) && !ui_list(&ui));
         key(UI_PUSH); at(UI_MENU, 0);
     }
     fresh(); limit(COOLANT_C, -999, 100, 1); key(UI_BACK); ui_select(&ui, 2); feed(COOLANT_C, 101, 1);
-    assert(!strcmp(row(1 + COOLANT_C), "Coolant: max 100 °C, alert"));
-    ui_select(&ui, 1 + COOLANT_C); assert(ui.screen == UI_EDITOR && ui.sensor == COOLANT_C && ui.popup == UI_ALERT);
+    assert(!strcmp(row(1 + offered(COOLANT_C)), "Coolant: max 100 °C, alert"));
+    ui_select(&ui, 1 + offered(COOLANT_C)); assert(ui.screen == UI_EDITOR && ui.sensor == COOLANT_C && ui.popup == UI_ALERT);
 }
 
 static void service(void) {
@@ -231,95 +253,89 @@ static void service(void) {
 }
 
 static void polling(void) {
-    fresh(); ui.recorded = 0; ui.capabilities = 0xffffffffu;
-    assert(ui_requested(&ui) == 0x123fu);
-    key(UI_LEFT); assert(ui_requested(&ui) == 0x7e000u);
+    car(); named(N57);
+    assert(ui_requested(&ui) == 0x129eu);
+    key(UI_RIGHT); assert(ui_requested(&ui) == 0xd48u);
+    key(UI_RIGHT); assert(ui_requested(&ui) == 0x7e000u);
+    /* A limit is watched from any page, and so is the sensor whose limit is being set. */
     limit(BOOST_CENTIBAR, 0, -999, 0); assert(ui_requested(&ui) == (0x7e000u | 0x18u));
-    ui.capabilities = 0x18u; assert(ui_requested(&ui) == 0x18u);
-    assert(ui_supported(&ui, BOOST_CENTIBAR) && !ui_supported(&ui, COOLANT_C));
-    /* An identified engine that lacks a sensor leaves its place empty. The dial keeps its sensor. */
-    int list[SENSOR_COUNT]; assert(ui_visible(&ui, list) == 3 && place(0, 0) == UI_EMPTY && place(0, 1) == BOOST_CENTIBAR && placed == 7);
-    assert(place(2, 0) == UI_EMPTY && placed == 6);
-    ui.capabilities = ~0x18u; assert(place(0, 1) == BOOST_CENTIBAR && place(0, 0) == EXHAUST_C); ui.capabilities = 0x18u;
-    turn(1); key(UI_PUSH); assert(ui.popup == UI_PICKER && chosen() == UI_EMPTY && shows == UI_EMPTY);
-    key(UI_BACK); at(UI_DASH, 1); assert(ui.page == 2 && place(2, 1) == UI_EMPTY);
-    key(UI_RIGHT); at(UI_DASH, 0); assert(ui.page == 0);
-    ui.capabilities = 0; key(UI_BACK); ui_select(&ui, 2);
-    assert(!strcmp(row(0), "No supported sensors") && count == 1); ui_select(&ui, 0); at(UI_ALERTS, 0);
-    fresh(); ui.recorded = 0; ui.capabilities = 0xffffffffu;
-    key(UI_RIGHT); key(UI_PUSH); pick(OIL_C);
-    assert(place(1, 0) == OIL_C && ui_requested(&ui) == 0x804adu);
-    key(UI_LEFT); assert(ui_requested(&ui) == 0x123fu);
-    turn(5); key(UI_PUSH); pick(UI_EMPTY); assert(place(0, 5) == UI_EMPTY && ui_requested(&ui) == 0x123bu);
-    limit(OIL_C, -999, 120, 0); assert(ui_requested(&ui) == 0x123fu);
-    key(UI_LEFT); assert(ui_requested(&ui) == (0x7e000u | 4u));
-    fresh(); ui.recorded = 0; ui.capabilities = 0xffffffffu;
-    ui_arrange(&ui, "Gearbox\nBattery\n");
-    assert(place(0, 0) == EXHAUST_C && placed == 7 && place(1, 0) == TORQUE_NM && placed == 6);     /* names no sensor has */
-    key(UI_RIGHT); turn(-1); at(UI_DASH, 5);
-    ui.capabilities = 0x18u | 1u << 5; feed(COOLANT_C, 92, 1); at(UI_DASH, 5);
-    assert(place(1, 0) == TORQUE_NM && place(1, 1) == UI_EMPTY && place(1, 4) == MANIFOLD && place(1, 5) == UI_EMPTY && placed == 6);
-    /* An engine without a pedal reading: the place is empty and can be filled, and no place is lost. */
-    ui.capabilities = ~(1u << 19); turn(-3); at(UI_DASH, 2); assert(place(1, 2) == UI_EMPTY && place(1, 1) == POWER_KW);
-    key(UI_PUSH); assert(chosen() == UI_EMPTY && shows == UI_EMPTY);
-    for (int i = 0; i < listed; ++i) assert(picker[i] != PEDAL);
-    pick(CORR1); at(UI_DASH, 2); assert(place(1, 2) == CORR1);
-    ui.capabilities &= ~(1u << 20); assert(place(1, 2) == UI_EMPTY);
-    ui.capabilities |= 1u << 20; assert(place(1, 2) == CORR1);
-    /* Before the engine is known, the places show their sensors. */
-    key(UI_PUSH); pick(UI_RESET); ui.capabilities = 0; assert(place(1, 2) == PEDAL && placed == 6);
+    key(UI_BACK); open_editor(DPF_C); assert(ui_requested(&ui) == (0x129eu | 0x18u | 0x2000u));
+    /* Nothing is asked of an engine that is not known yet. */
+    car(); assert(!ui_requested(&ui));
 }
 
-static void picking(void) {
-    fresh(); turn(3); key(UI_PUSH);
-    assert(ui.popup == UI_PICKER && chosen() == INTAKE_C && shows == INTAKE_C && listed == SENSOR_COUNT + 5);
-    assert(picker[0] == UI_HEADING && picker[1] == EXHAUST_C && picker[7] == UI_HEADING - 1 && picker[8] == TORQUE_NM);
-    assert(picker[listed - 2] == UI_EMPTY && picker[listed - 1] == UI_RESET);
-    key(UI_RIGHT); key(UI_LEFT); assert(ui.popup == UI_PICKER && ui.page == 0);
-    turn(4); assert(chosen() == OIL_C); key(UI_PUSH); at(UI_DASH, 3); assert(place(0, 3) == OIL_C && place(0, 5) == OIL_C);
-    key(UI_PUSH); assert(chosen() == OIL_C && shows == OIL_C); turn(-3); assert(chosen() == BOOST_CENTIBAR);
-    key(UI_BACK); at(UI_DASH, 3); assert(place(0, 3) == OIL_C);
-    key(UI_PUSH); turn(-5); assert(chosen() == EXHAUST_C); turn(-1); assert(chosen() == UI_RESET);
-    turn(1); assert(chosen() == EXHAUST_C); turn(6); assert(chosen() == TORQUE_NM);
-    for (int i = 0; i < 2 * UI_PICKER_ROWS; ++i) { turn(i % 5 - 2 ? i % 5 - 2 : 7); assert(chosen() > UI_HEADING); }
-    pick(UI_EMPTY); at(UI_DASH, 3); assert(place(0, 3) == UI_EMPTY && placed == 7);
-    key(UI_PUSH); assert(chosen() == UI_EMPTY && shows == UI_EMPTY); key(UI_BACK);
-    key(UI_RIGHT); key(UI_PUSH); pick(COOLANT_C); turn(1); key(UI_PUSH); pick(COOLANT_C);
-    assert(place(1, 0) == COOLANT_C && place(1, 1) == COOLANT_C);
-    key(UI_LEFT); turn(4); key(UI_PUSH); pick(UI_RESET); at(UI_DASH, 4);
-    assert(place(0, 3) == INTAKE_C && place(0, 5) == OIL_C && place(1, 0) == COOLANT_C);
-    turn(-3); key(UI_PUSH); assert(chosen() == BOOST_CENTIBAR && listed == 7 && picker[0] == BOOST_CENTIBAR);
-    assert(picker[1] == ENGINE_RPM && picker[2] == TORQUE_NM && picker[3] == POWER_KW && picker[4] == PEDAL &&
-           picker[5] == RAIL_BAR && picker[6] == UI_RESET);
-    pick(ENGINE_RPM); at(UI_DASH, 1); assert(place(0, 1) == ENGINE_RPM);
-    fresh(); limit(COOLANT_C, -999, 100, 1); turn(2); key(UI_PUSH);
-    frame.sensors[COOLANT_C].value = 101; assert(!ui_sample(&ui, &frame));
-    assert(ui.popup == UI_PICKER && ui.held.sensors[COOLANT_C].value == 92 && ui.now.sensors[COOLANT_C].value == 101);
-    key(UI_BACK); assert(ui.popup == UI_ALERT); key(UI_PUSH);
-    frame.sensors[COOLANT_C].value = 102; assert(ui_sample(&ui, &frame));
-    fresh(); key(UI_PUSH); ui_service(&ui, 1); at(UI_MENU, 0);
-    fresh(); ui.recorded = 0; ui.capabilities = 0xffffffffu; turn(4); key(UI_PUSH);
-    assert(chosen() == ENGINE_RPM && shows == ENGINE_RPM && listed == SENSOR_COUNT + 5);
-    turn(2); assert(chosen() == OIL_C); ui.capabilities &= ~4u; turn(1); assert(chosen() == INTAKE_C);
-    ui.capabilities = 0x18u | 1u << 5; assert(chosen() == BOOST_CENTIBAR && listed == 8 && picker[0] == UI_HEADING && picker[2] == UI_HEADING - 1 && picker[5] == ATMOSPHERE && picker[6] == UI_EMPTY);
-    ui.capabilities = 0; feed(COOLANT_C, 92, 1); at(UI_DASH, 4); assert(place(0, 4) == ENGINE_RPM);
-    key(UI_PUSH); at(UI_DASH, 4); turn(-3); key(UI_PUSH); at(UI_DASH, 1);
-    char text[UI_ARRANGEMENT];
-    fresh(); assert(ui_arrangement(&ui, text) == 3 && !strcmp(text, "\n\n\n"));
-    turn(3); key(UI_PUSH); pick(OIL_C); key(UI_RIGHT); key(UI_PUSH); pick(UI_EMPTY); key(UI_LEFT); turn(4); key(UI_PUSH); pick(ENGINE_RPM);
-    ui_arrangement(&ui, text); assert(!strcmp(text, ",,,Oil\n-\n\n"));
-    fresh(); ui_arrange(&ui, text); assert(place(0, 3) == OIL_C && place(1, 0) == UI_EMPTY && place(0, 4) == ENGINE_RPM);
-    ui_arrange(&ui, "Oil,Coolant,-,Oi,Oils\n\n,Target rail,,,,,,,,,,,,,,,,,,Soot,Ash\nAsh\n");
-    assert(place(0, 0) == OIL_C && place(0, 1) == BOOST_CENTIBAR && place(0, 2) == UI_EMPTY && place(0, 3) == INTAKE_C && place(0, 4) == ENGINE_RPM);
-    assert(place(1, 0) == TORQUE_NM && place(2, 0) == DPF_C && place(2, 1) == TARGET_RAIL && place(2, 5) == SINCE_REGEN);     /* no twentieth place */
-    ui_arrange(&ui, "Gearbox,,,,,,,Oil\n"); assert(place(0, 0) == EXHAUST_C && place(0, 6) == TORQUE_NM);
-    ui_arrange(&ui, "-,-\n"); assert(place(0, 0) == UI_EMPTY && place(0, 1) == BOOST_CENTIBAR && place(2, 1) == DPF_DROP);
-    ui_arrange(&ui, ",Rail"); assert(place(0, 0) == EXHAUST_C && place(0, 1) == RAIL_BAR);
-    ui_arrangement(&ui, text); assert(!strcmp(text, ",Rail\n\n\n"));
+static void groups(void) {
+    /* Not identified yet: the pages of a diesel, and no limits to set. */
+    car();
+    SHOWS(0, BOOST_CENTIBAR, EXHAUST_C, COOLANT_C, OIL_C, INTAKE_C, RAIL_BAR);
+    assert(ui_pages(&ui) == 3 && ui_dialled(&ui));
+    key(UI_BACK); ui_select(&ui, 2);
+    assert(!strcmp(row(0), "No supported sensors") && count == 1); ui_select(&ui, 0); at(UI_ALERTS, 0);
+    /* A diesel. No diesel controller reports lambda. */
+    car(); named(N57);
+    assert(ui.engine == ENGINE_DIESEL && ui_pages(&ui) == 3);
+    SHOWS(0, BOOST_CENTIBAR, EXHAUST_C, COOLANT_C, OIL_C, INTAKE_C, RAIL_BAR);
+    SHOWS(1, MANIFOLD, TARGET_MAP, TARGET_RAIL, AIRFLOW, INJECTION);
+    SHOWS(2, DPF_C, DPF_DROP, SOOT, ASH, REGEN, SINCE_REGEN);
+    key(UI_BACK); ui_select(&ui, 2);
+    static const char *const rows[] = {"Boost", "Exhaust", "Coolant", "Oil", "Intake", "Rail", "Manifold", "Target MAP", "Target rail",
+                                       "Airflow", "Injection", "DPF inlet", "DPF delta", "Soot", "Ash", "Regeneration", "Since regen"};
+    for (int i = 0; i < 17; ++i) assert(!strncmp(row(i), rows[i], strlen(rows[i])) && row(i)[strlen(rows[i])] == ':');
+    assert(count == 17 && offered(ENGINE_RPM) < 0 && offered(LAMBDA1) < 0);
+    car(); named("DDE / D73N57B0 N57", 0x03ffffffu | 1u << 27);
+    SHOWS(0, BOOST_CENTIBAR, EXHAUST_C, COOLANT_C, OIL_C, INTAKE_C, RAIL_BAR, LAMBDA1);
+    /* A turbocharged petrol engine: two pages, and tilting goes round them. */
+    car(); named(N55);
+    assert(ui.engine == ENGINE_TURBO && ui_pages(&ui) == 2);
+    SHOWS(0, BOOST_CENTIBAR, COOLANT_C, OIL_C, INTAKE_C, LAMBDA1, ADVANCE, AIRFLOW);
+    SHOWS(1, MANIFOLD);
+    key(UI_RIGHT); assert(ui.page == 1); key(UI_RIGHT); assert(ui.page == 0); key(UI_LEFT); assert(ui.page == 1);
+    /* Without a turbocharger the dial shows ignition. A sensor the engine lacks gives its place to the next. */
+    car(); named(N52);
+    assert(ui.engine == ENGINE_ASPIRATED && ui_pages(&ui) == 2);
+    SHOWS(0, ADVANCE, OIL_C, COOLANT_C, INTAKE_C, LAMBDA1, MANIFOLD);
+    SHOWS(1, LAMBDA2);
+    car(); named(N62);
+    assert(ui.engine == ENGINE_ASPIRATED && ui_pages(&ui) == 1 && ui_dialled(&ui));
+    SHOWS(0, COOLANT_C, INTAKE_C, AIRFLOW);
+    key(UI_RIGHT); assert(ui.page == 0); key(UI_LEFT); assert(ui.page == 0);
+    car(); named(N63);
+    assert(ui.engine == ENGINE_TURBO && ui_pages(&ui) == 1);
+    SHOWS(0, COOLANT_C, OIL_C, INTAKE_C, LAMBDA1, ADVANCE, AIRFLOW);
+    /* Nothing to show: one page without places, and no dial. */
+    car(); named("DME / MSV70 N52", 1u);
+    assert(ui_pages(&ui) == 1 && !ui_dialled(&ui) && place(0, 0) == -99 && !placed);
+    car(); named("DME / MSV70 N52", BITS(2, 9));
+    assert(!ui_dialled(&ui)); SHOWS(0, OIL_C, INTAKE_C);
+    /* The controller's name decides. */
+    static const struct { const char *identity; unsigned capabilities; int engine; } known[] = {
+        {"DME / MSD80 N53/N54", 0, ENGINE_TURBO}, {"DME / MSD80N43 N43", 0, ENGINE_ASPIRATED},
+        {"DME / MSD87 N54T", 0, ENGINE_TURBO}, {"DME / N63TU2 N63", 0, ENGINE_TURBO}, {"DME / S55 S55", 0, ENGINE_TURBO},
+        {"DME / DME_BX8 B58", 0, ENGINE_TURBO}, {"DME / N55_ALP N55", 0, ENGINE_TURBO}, {"DME / S63TU4 S63", 0, ENGINE_TURBO},
+        {"DME / S54 S54", 0, ENGINE_ASPIRATED}, {"DME / MSS60 S65", 0, ENGINE_ASPIRATED},
+        {"DDE fixture", 0, ENGINE_DIESEL}, {"DDE / D60M57A0 M57", 0, ENGINE_DIESEL},
+        {"ECU / custom", 1u << 8, ENGINE_DIESEL}, {"ECU / custom", 1u << 11, ENGINE_DIESEL},
+        {"ECU / custom", 0x0000f0ffu & ~(1u << 8), ENGINE_ASPIRATED}, {"ECU12", 1u << 12, ENGINE_ASPIRATED},
+    };
+    for (unsigned i = 0; i < sizeof known / sizeof *known; ++i) {
+        car(); named(known[i].identity, known[i].capabilities); assert(ui.engine == known[i].engine);
+    }
+    /* A page that the engine does not have is left for the first one. */
+    car(); key(UI_LEFT); assert(ui.page == 2);
+    named("DDE / D60M57A0 M57", 0x03ffffffu & ~0x7e000u); assert(ui.page == 0 && ui_pages(&ui) == 2);
+    car(); key(UI_RIGHT); named(N57); assert(ui.page == 1);
+    named(N55); assert(ui.page == 0);
+    /* Another engine: a limit on a sensor it does not show is gone, the others stay. */
+    car(); named(N57); limit(EXHAUST_C, -999, 700, 1); limit(COOLANT_C, -999, 100, 1);
+    named(N57); assert(ui.limits[EXHAUST_C].has_max);
+    named(N55); assert(!ui.limits[EXHAUST_C].has_max && ui.limits[COOLANT_C].max == 100 && offered(EXHAUST_C) < 0);
+    feed(EXHAUST_C, 900, 1); assert(!ui.popup);
+    car(); named(N57); key(UI_BACK); open_editor(EXHAUST_C); ui.popup = UI_INVALID;
+    named(N55); at(UI_MENU, 0); assert(!ui.popup);
 }
 
 int main(void) {
-    navigation(); peaks(); editor(); alerts(); service(); polling(); picking();
-    puts("UI navigation, places, peaks, limits and alerts passed");
+    navigation(); peaks(); editor(); alerts(); service(); polling(); groups();
+    puts("UI navigation, sensor groups, peaks, limits and alerts passed");
     return 0;
 }

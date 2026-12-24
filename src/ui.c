@@ -2,128 +2,117 @@
 
 static int scale(int i) { return signals[i].decimals == 2 ? 100 : signals[i].decimals ? 10 : 1; }
 
-int ui_supported(const struct Ui *ui, int i) {
-    unsigned raw = sensor_inputs(i);
-    return ui->recorded || (raw && (raw & ui->capabilities) == raw);
+/* Before the reader names the controller, the pages are those of a diesel: every signal that
+ * some diesel controller provides. */
+#define DIESEL_SIGNALS 0x03ffffffu
+
+static int provided(const struct Ui *ui, int i) {
+    unsigned raw = sensor_inputs(i), mask = !ui->engine ? DIESEL_SIGNALS : ui->recorded ? ~0u : ui->capabilities;
+    return raw && (raw & mask) == raw;
 }
 
-int ui_visible(const struct Ui *ui, int out[SENSOR_COUNT]) {
-    int n = 0;
-    for (int i = 0; i < SENSOR_COUNT; ++i) if (ui_supported(ui, i)) out[n++] = i;
-    return n;
-}
-
-const struct Dial *ui_dial(int sensor) {
+const struct Dial *ui_dial(int sensor, enum TemperatureUnit unit) {
     static const struct Dial dials[] = {
-        {BOOST_CENTIBAR, 200, {"0", "0.5", "1", "1.5", "2"}, "bar"},
-        {ENGINE_RPM, 8000, {"0", "2", "4", "6", "8"}, "RPM x1000"},
-        {TORQUE_NM, 800, {"0", "200", "400", "600", "800"}, "Nm"},
-        {POWER_KW, 4000, {"0", "100", "200", "300", "400"}, "kW"},
-        {PEDAL, 100, {"0", "25", "50", "75", "100"}, "%"},
-        {RAIL_BAR, 2000, {"0", "500", "1000", "1500", "2000"}, "bar"},
+        {0, 200, {"0", "0.5", "1", "1.5", "2"}, "bar"},
+        {-200, 600, {"-20", "0", "20", "40", "60"}, "°"},
+        {40, 120, {"40", "60", "80", "100", "120"}, "°C"},
+        {100, 260, {"100", "140", "180", "220", "260"}, "°F"},
     };
-    for (unsigned i = 0; i < sizeof dials / sizeof *dials; ++i) if (dials[i].sensor == sensor) return &dials[i];
-    return 0;
+    switch (sensor) {
+    case BOOST_CENTIBAR: return &dials[0];
+    case ADVANCE: return &dials[1];
+    case COOLANT_C: return &dials[2 + (unit == FAHRENHEIT)];
+    default: return 0;
+    }
 }
 
-enum { EMPTY = 255 };
+struct Page {
+    unsigned char engine, limit, count;
+    signed char sensors[8];
+};
+static const struct Page pages[] = {
+#define G(engine, title, limit, ...) {ENGINE_##engine, limit, sizeof((signed char[]){__VA_ARGS__}), {__VA_ARGS__}},
+#include "groups.def"
+#undef G
+};
 
-static int is_dial(int page, int slot) { return !page && slot == DIAL_PLACE; }
+static int group(const struct Ui *ui) { return ui->engine ? ui->engine : ENGINE_DIESEL; }
 
-static int delivered(int page, int slot) {
-    static const signed char own[MAX_DASHBOARDS][MAX_PLACES] = {
-        {EXHAUST_C, BOOST_CENTIBAR, COOLANT_C, INTAKE_C, ENGINE_RPM, OIL_C, TORQUE_NM},
-        {TORQUE_NM, POWER_KW, PEDAL, AIRFLOW, MANIFOLD, RAIL_BAR, -1},
-        {DPF_C, DPF_DROP, SOOT, ASH, REGEN, SINCE_REGEN, -1},
-    };
-    return slot < 0 || slot >= MAX_PLACES ? -1 : own[page][slot];
+struct Layout {
+    int count, dial, n[MAX_DASHBOARDS], shows[MAX_DASHBOARDS][MAX_PLACES];
+};
+
+static void lay_out(const struct Ui *ui, struct Layout *l) {
+    unsigned char placed[SENSOR_COUNT] = {0};
+    l->count = 0;
+    l->dial = -1;
+    for (unsigned p = 0; p < sizeof pages / sizeof *pages; ++p) {
+        const struct Page *page = &pages[p];
+        int first = !l->count, *shows = l->shows[l->count], n = 0;
+        if (page->engine != group(ui) || l->count == MAX_DASHBOARDS) continue;
+        if (first) {
+            int dial = provided(ui, page->sensors[0]) ? page->sensors[0] : COOLANT_C;
+            if (provided(ui, dial)) placed[l->dial = shows[n++] = dial] = 1;
+        }
+        for (int k = first; k < page->count && n < page->limit; ++k) {
+            int sensor = page->sensors[k];
+            if (!placed[sensor] && provided(ui, sensor)) placed[shows[n++] = sensor] = 1;
+        }
+        if (n || first) l->n[l->count++] = n;
+    }
 }
 
-static int placed(const struct Ui *ui, int page, int slot, int *shows) {
-    int own = delivered(page, slot);
-    if (own < 0) return 0;
-    int code = ui->places[page][slot];
-    *shows = code == EMPTY ? UI_EMPTY : code ? code - 1 : own;
-    if (*shows != UI_EMPTY && !is_dial(page, slot) && ui->capabilities && !ui_supported(ui, *shows)) *shows = UI_EMPTY;
-    return 1;
+int ui_pages(const struct Ui *ui) {
+    struct Layout l;
+    lay_out(ui, &l);
+    return l.count;
 }
 
-static void put(struct Ui *ui, int page, int slot, int choice) {
-    int own = delivered(page, slot);
-    if (own < 0 || (is_dial(page, slot) && (choice < 0 || !ui_dial(choice)))) return;
-    ui->places[page][slot] = (unsigned char)(choice == UI_EMPTY ? EMPTY : choice == own ? 0 : choice + 1);
+int ui_dialled(const struct Ui *ui) {
+    struct Layout l;
+    lay_out(ui, &l);
+    return l.dial >= 0;
 }
 
 int ui_places(const struct Ui *ui, int page, int shows[MAX_PLACES]) {
+    struct Layout l;
+    lay_out(ui, &l);
+    if (page < 0 || page >= l.count) return 0;
+    for (int i = 0; i < l.n[page]; ++i) shows[i] = l.shows[page][i];
+    return l.n[page];
+}
+
+int ui_visible(const struct Ui *ui, int out[SENSOR_COUNT]) {
+    struct Layout l;
     int n = 0;
-    while (n < MAX_PLACES && placed(ui, page, n, &shows[n])) ++n;
+    if (!ui->engine && !ui->recorded) return 0;
+    lay_out(ui, &l);
+    for (int page = 0; page < l.count; ++page)
+        for (int i = 0; i < l.n[page]; ++i) out[n++] = l.shows[page][i];
     return n;
 }
 
-int ui_picker(const struct Ui *ui, int rows[UI_PICKER_ROWS], int *cursor, int *shows) {
-    int n = 0, first = -1, dial = is_dial(ui->page, ui->focus);
-    if (!placed(ui, ui->page, ui->focus, shows)) return 0;
-    for (int page = 0; page < MAX_DASHBOARDS; ++page) {
-        int headed = dial;
-        for (int i = 0; i < SENSOR_COUNT; ++i) {
-            if (signals[i].page != page || !ui_supported(ui, i) || (dial && !ui_dial(i))) continue;
-            if (!headed) rows[n++] = UI_HEADING - page;
-            headed = 1;
-            if (first < 0) first = n;
-            rows[n++] = i;
-        }
-    }
-    if (first < 0) return 0;
-    if (!dial) rows[n++] = UI_EMPTY;
-    rows[n++] = UI_RESET;
-    *cursor = first;
-    for (int i = 0; i < n; ++i) if (rows[i] == ui->choice) *cursor = i;
-    return n;
+static int starts(const char *text, const char *start) {
+    while (*start && *text == *start) { ++text; ++start; }
+    return !*start;
+}
+static int word(const char *text, const char *word) {
+    while (*word && *text == *word) { ++text; ++word; }
+    return !*word && (!*text || *text == ' ');
 }
 
-static int add(char text[UI_ARRANGEMENT], int n, const char *more) {
-    while (*more && n < UI_ARRANGEMENT - 1) text[n++] = *more++;
-    return n;
-}
-
-int ui_arrangement(const struct Ui *ui, char text[UI_ARRANGEMENT]) {
-    int n = 0;
-    for (int page = 0; page < MAX_DASHBOARDS; ++page) {
-        int last = MAX_PLACES;
-        while (last && !ui->places[page][last - 1]) --last;
-        for (int slot = 0; slot < last; ++slot) {
-            int code = ui->places[page][slot];
-            if (slot) n = add(text, n, ",");
-            n = add(text, n, !code ? "" : code == EMPTY ? "-" : signals[code - 1].name);
-        }
-        n = add(text, n, "\n");
-    }
-    text[n] = 0;
-    return n;
-}
-
-static int named(const char *text, int length, const char *name) {
-    while (length && *name == *text) { ++name; ++text; --length; }
-    return !length && !*name;
-}
-
-static void as_delivered(struct Ui *ui, int page) {
-    for (int slot = 0; slot < MAX_PLACES; ++slot) ui->places[page][slot] = 0;
-}
-
-/* An entry with a name that no sensor has leaves its place as delivered. */
-void ui_arrange(struct Ui *ui, const char *text) {
-    for (int page = 0; page < MAX_DASHBOARDS; ++page) as_delivered(ui, page);
-    for (int page = 0, slot = 0; *text && page < MAX_DASHBOARDS; ++text) {
-        int length = 0;
-        while (text[length] && text[length] != ',' && text[length] != '\n') ++length;
-        if (named(text, length, "-")) put(ui, page, slot, UI_EMPTY);
-        else for (int i = 0; i < SENSOR_COUNT; ++i) if (named(text, length, signals[i].name)) put(ui, page, slot, i);
-        text += length;
-        if (!*text) break;
-        if (*text == ',') ++slot;
-        else { ++page; slot = 0; }
-    }
+/* The reader writes "DDE / D73N57B0 N57" or "DME / MSD80 N53/N54" for an engine it knows, and
+ * "ECU / name" otherwise. Petrol controllers of turbocharged engines are listed here by name. */
+static int engine_of(const char *identity, unsigned capabilities) {
+    static const char *const whole[] = {"MSD80", "DME_BX8", "S55", "N55_ALP"};
+    static const char *const start[] = {"MEVD17", "MSD85", "MSD87", "N63TU", "S63TU"};
+    if (word(identity, "DDE")) return ENGINE_DIESEL;
+    if (!starts(identity, "DME / "))
+        return capabilities & (sensor_inputs(TARGET_RAIL) | sensor_inputs(INJECTION)) ? ENGINE_DIESEL : ENGINE_ASPIRATED;
+    identity += 6;
+    for (unsigned i = 0; i < sizeof start / sizeof *start; ++i) if (starts(identity, start[i])) return ENGINE_TURBO;
+    for (unsigned i = 0; i < sizeof whole / sizeof *whole; ++i) if (word(identity, whole[i])) return ENGINE_TURBO;
+    return ENGINE_ASPIRATED;
 }
 
 int ui_level(const struct Ui *ui, int i) {
@@ -167,9 +156,20 @@ static void show(struct Ui *ui, int screen, int focus) {
     ui->editing = 0;
 }
 
-static void close_picker_without_sensors(struct Ui *ui) {
-    int rows[UI_PICKER_ROWS], cursor, shows;
-    if (ui->popup == UI_PICKER && !ui_picker(ui, rows, &cursor, &shows)) ui->popup = UI_NONE;
+void ui_identify(struct Ui *ui, const char *identity, unsigned capabilities) {
+    int before = ui->engine, group_before = group(ui), list[SENSOR_COUNT];
+    unsigned char kept[SENSOR_COUNT] = {0};
+    ui->capabilities = capabilities;
+    ui->engine = engine_of(identity, capabilities);
+    if (group(ui) != group_before || ui->page >= ui_pages(ui)) ui->page = 0;
+    if (ui->engine == before) return;
+    for (int n = ui_visible(ui, list); n--;) kept[list[n]] = 1;
+    for (int i = 0; i < SENSOR_COUNT; ++i) if (!kept[i]) ui->limits[i] = (struct Limit){0};
+    if (ui->screen == UI_EDITOR && !kept[ui->sensor]) {
+        show(ui, UI_MENU, 0);
+        if (ui->popup == UI_INVALID) ui->popup = UI_NONE;
+    }
+    announce(ui);
 }
 
 static void clear(struct DashboardFrame *f) {
@@ -204,9 +204,8 @@ int ui_sample(struct Ui *ui, const struct DashboardFrame *f) {
         }
         if (!ui->limits[i].has_max || r.value <= ui->limits[i].max) ui->acknowledged[i] = 0;
     }
-    close_picker_without_sensors(ui);
     announce(ui);
-    return popup != ui->popup || (changed && popup != UI_PICKER);
+    return popup != ui->popup || changed;
 }
 
 /* A round step giving at most 250 detents across the range. */
@@ -269,25 +268,6 @@ void ui_answer(struct Ui *ui, int off) {
     if (off) ui->service = 0;
 }
 
-static void open_picker(struct Ui *ui) {
-    int rows[UI_PICKER_ROWS], shows[MAX_PLACES], cursor;
-    ui_places(ui, ui->page, shows);
-    ui->choice = shows[ui->focus];
-    if (!ui_picker(ui, rows, &cursor, shows)) return;
-    ui->held = ui->now;
-    ui->popup = UI_PICKER;
-}
-
-static void pick(struct Ui *ui, int steps, int push, int back) {
-    int rows[UI_PICKER_ROWS], cursor, shows, n = ui_picker(ui, rows, &cursor, &shows);
-    for (int way = steps > 0 ? 1 : -1; steps; steps -= way)
-        do cursor = (cursor + way + n) % n; while (rows[cursor] <= UI_HEADING);
-    ui->choice = rows[cursor];
-    if (push && ui->choice == UI_RESET) as_delivered(ui, ui->page);
-    else if (push) put(ui, ui->page, ui->focus, ui->choice);
-    if (push || back) ui->popup = UI_NONE;
-}
-
 static void answer(struct Ui *ui, int push, uint32_t now) {
     int popup = ui->popup;
     ui->popup = UI_NONE;
@@ -305,24 +285,13 @@ void ui_key(struct Ui *ui, enum UiKey key, int steps, uint32_t now) {
     if (key != UI_TURN) steps = 0;
     if (steps > 32) steps = 32;
     if (steps < -32) steps = -32;
-    close_picker_without_sensors(ui);
-    if (ui->popup == UI_PICKER) {
-        pick(ui, steps, push, back);
-    } else if (ui->popup) {
+    if (ui->popup) {
         if (push || back) answer(ui, push, now);
     } else if (ui->screen == UI_DASH || ui->screen == UI_PEAKS) {
-        int shows[MAX_PLACES], n = ui_places(ui, ui->page, shows), tilt = (key == UI_RIGHT) - (key == UI_LEFT);
-        if (tilt) {
-            ui->page = (ui->page + tilt + MAX_DASHBOARDS) % MAX_DASHBOARDS;
-            ui->focus = 0;
-        } else if (back) {
-            show(ui, UI_MENU, 0);
-        } else if (ui->screen == UI_PEAKS) {
-            if (push) ui->popup = UI_OPTIONS;
-        } else {
-            ui->focus = ((ui->focus + steps) % n + n) % n;
-            if (push) open_picker(ui);
-        }
+        int n = ui_pages(ui), tilt = (key == UI_RIGHT) - (key == UI_LEFT);
+        if (tilt) ui->page = (ui->page + tilt + n) % n;
+        else if (back) show(ui, UI_MENU, 0);
+        else if (push && ui->screen == UI_PEAKS) ui->popup = UI_OPTIONS;
     } else if (ui->screen == UI_EDITOR && ui->editing) {
         int *value = ui->focus == UI_MAX_AT ? &ui->draft.max : &ui->draft.min;
         if (steps) *value = turned(ui->sensor, *value, steps);
@@ -421,9 +390,8 @@ void ui_select(struct Ui *ui, int row) {
 
 unsigned ui_requested(const struct Ui *ui) {
     unsigned mask = 0;
-    int sensor;
-    for (int slot = 0; placed(ui, ui->page, slot, &sensor); ++slot)
-        if (sensor != UI_EMPTY) mask |= sensor_inputs(sensor);
+    int shows[MAX_PLACES];
+    for (int n = ui_places(ui, ui->page, shows); n--;) mask |= sensor_inputs(shows[n]);
     for (int i = 0; i < SENSOR_COUNT; ++i)
         if (ui->limits[i].has_min || ui->limits[i].has_max || (ui->screen == UI_EDITOR && i == ui->sensor))
             mask |= sensor_inputs(i);

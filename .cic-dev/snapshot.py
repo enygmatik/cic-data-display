@@ -9,7 +9,6 @@ from typing import NamedTuple
 class Signal(NamedTuple):
     name: str
     wire: int
-    page: int
     unit: str
     decimals: int
     low: int
@@ -20,9 +19,9 @@ class Signal(NamedTuple):
 def definitions():
     for line in (Path(__file__).resolve().parents[1] / "src/signals.def").read_text().splitlines():
         if line.startswith("S("):
-            _, name, wire, page, unit, digits, low, high, ttl = next(
+            _, name, wire, unit, digits, low, high, ttl = next(
                 csv.reader([line[2:-1]], skipinitialspace=True))
-            yield Signal(name, int(wire), int(page), unit, int(digits), int(low), int(high), int(ttl))
+            yield Signal(name, int(wire), unit, int(digits), int(low), int(high), int(ttl))
 
 
 CATALOG = list(definitions())
