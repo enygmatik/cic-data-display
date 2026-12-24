@@ -1,5 +1,5 @@
-#include "app.h"
-#include "telemetry.h"
+#include "adapters/cfw/app.h"
+#include "adapters/reader/telemetry.h"
 #include <n57/core.h>
 #include <errno.h>
 #include <stdio.h>

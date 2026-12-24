@@ -1,4 +1,4 @@
-#include "ui.h"
+#include "core/ui.h"
 
 /* Before the reader names the controller, the pages are those of a diesel: every signal that
  * some diesel controller provides. */
@@ -16,7 +16,7 @@ struct Page {
 };
 static const struct Page pages[] = {
 #define G(engine, title, limit, ...) {title, ENGINE_##engine, limit, sizeof((signed char[]){__VA_ARGS__}), {__VA_ARGS__}},
-#include "groups.def"
+#include "core/groups.def"
 #undef G
 };
 

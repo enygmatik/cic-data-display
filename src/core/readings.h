@@ -6,7 +6,7 @@ enum TemperatureUnit { CELSIUS, FAHRENHEIT };
 enum { MAX_DASHBOARDS = 3 };
 enum Sensor {
 #define S(symbol, ...) symbol,
-#include "signals.def"
+#include "core/signals.def"
 #undef S
     SENSOR_COUNT
 };

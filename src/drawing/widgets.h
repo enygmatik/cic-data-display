@@ -1,6 +1,6 @@
 #ifndef CIC_WIDGETS_H
 #define CIC_WIDGETS_H
-#include "canvas.h"
+#include "drawing/canvas.h"
 
 struct Format {
     int decimals;

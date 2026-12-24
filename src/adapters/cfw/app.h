@@ -1,6 +1,6 @@
 #ifndef CIC_APP_H
 #define CIC_APP_H
-#include "ui.h"
+#include "core/ui.h"
 #include <sys/types.h>
 
 struct App;

@@ -1,6 +1,6 @@
-#include "draw.h"
-#include "gauges.h"
-#include "widgets.h"
+#include "drawing/draw.h"
+#include "drawing/gauges.h"
+#include "drawing/widgets.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>

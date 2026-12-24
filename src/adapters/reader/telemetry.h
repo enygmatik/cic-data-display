@@ -1,7 +1,7 @@
 #ifndef CIC_TELEMETRY_H
 #define CIC_TELEMETRY_H
 
-#include "readings.h"
+#include "core/readings.h"
 #include <stddef.h>
 
 struct Measurement {

@@ -1,6 +1,6 @@
 #ifndef CIC_UI_H
 #define CIC_UI_H
-#include "readings.h"
+#include "core/readings.h"
 
 struct Limit {
     int min, max;

@@ -3,8 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "draw.h"
-#include "gauges.h"
+#include "drawing/draw.h"
+#include "drawing/gauges.h"
 #include "values.h"
 
 static struct Ui ui;

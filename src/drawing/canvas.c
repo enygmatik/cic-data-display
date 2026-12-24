@@ -1,5 +1,5 @@
-#include "canvas.h"
-#include "assets.h"
+#include "drawing/canvas.h"
+#include "drawing/assets.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>

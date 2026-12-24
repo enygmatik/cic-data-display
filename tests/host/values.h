@@ -1,6 +1,6 @@
 #ifndef TEST_VALUES_H
 #define TEST_VALUES_H
-#include "readings.h"
+#include "core/readings.h"
 
 static inline void test_frame(struct DashboardFrame *frame) {
     static const int values[SENSOR_COUNT] = {

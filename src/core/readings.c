@@ -1,4 +1,4 @@
-#include "readings.h"
+#include "core/readings.h"
 
 int display_temperature(int celsius, enum TemperatureUnit unit) {
     if (unit != FAHRENHEIT) return celsius;
@@ -8,7 +8,7 @@ int display_temperature(int celsius, enum TemperatureUnit unit) {
 
 const struct Signal signals[SENSOR_COUNT] = {
 #define S(symbol, ...) [symbol] = {__VA_ARGS__},
-#include "signals.def"
+#include "core/signals.def"
 #undef S
 };
 

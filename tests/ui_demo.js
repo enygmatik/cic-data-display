@@ -82,17 +82,17 @@ press('do', 'restart'); press('do', 'disk'); push(); push(); at('Dash: Engine, 1
 assert.equal(cells(), 'Boost,Exhaust,Coolant,Intake,Lambda 1,Ignition,Oil'); press('engine', 'diesel');
 
 const pattern = /^S\((\w+), "([^"]*)", -?\d+, "([^"]*)", (\d), (-?\d+), (-?\d+),/gm;
-const catalog = [...read('src/signals.def').matchAll(pattern)].map(m => [m[2], m[3], ...m.slice(4, 7).map(Number)]);
+const catalog = [...read('src/core/signals.def').matchAll(pattern)].map(m => [m[2], m[3], ...m.slice(4, 7).map(Number)]);
 assert(catalog.length > 20);
 assert.deepEqual(Array.from(context.sensors, s => [s.name, s.unit, s.decimals, s.min, s.max].join('|')), catalog.map(c => c.join('|')));
 
-const names = Object.fromEntries([...read('src/signals.def').matchAll(pattern)].map(m => [m[1], m[2]]));
+const names = Object.fromEntries([...read('src/core/signals.def').matchAll(pattern)].map(m => [m[1], m[2]]));
 const groups = {};
-for (const [, engine, title, limit, sensors] of read('src/groups.def').matchAll(/^G\((\w+), "([^"]*)", (\d), ([^)]*)\)/gm))
+for (const [, engine, title, limit, sensors] of read('src/core/groups.def').matchAll(/^G\((\w+), "([^"]*)", (\d), ([^)]*)\)/gm))
   (groups[engine.toLowerCase()] ??= []).push([title, +limit, sensors.split(', ').map(symbol => names[symbol] ?? assert.fail(symbol))]);
 assert.deepEqual(JSON.parse(JSON.stringify(context.groups)), groups);
 assert.deepEqual(Object.keys(groups), ['diesel', 'turbo', 'aspirated']);
-const scales = Object.fromEntries([...read('src/dials.def').matchAll(/^D\((\w+), (-?\d+), (-?\d+)\)/gm)].map(m => [names[m[1]], {min: +m[2], max: +m[3]}]));
+const scales = Object.fromEntries([...read('src/drawing/dials.def').matchAll(/^D\((\w+), (-?\d+), (-?\d+)\)/gm)].map(m => [names[m[1]], {min: +m[2], max: +m[3]}]));
 assert.deepEqual(JSON.parse(JSON.stringify(context.dials)), scales);
 assert.deepEqual(Object.keys(scales), ['Boost', 'Ignition']);
 const face = () => [...parts.screen.innerHTML.matchAll(/font-size="20" y="6\.7">([^<]*)</g)].map(m => m[1]).join(' ');
@@ -106,8 +106,8 @@ assert(Math.abs(pointer() - (150 + 240 * (reading('Ignition') + 20) / 80)) < 1e-
 press('engine', 'diesel');
 
 const absent = ['No supported sensors', 'More sensors', 'First sensors', 'Display failed. See the CFW log', 'This screen needs a newer CFW'];
-const app = read('src/app.c'), label = app.match(/static void status\([\s\S]*?\n}/)[0] + app.match(/static void present\([\s\S]*?\n}/)[0];
-const texts = [read('src/ui.c'), read('src/draw.c'), label].join('\n').replace(/^#.*$/gm, '').match(/"(?:[^"\\\n]|\\.)*"/g)
+const app = read('src/adapters/cfw/app.c'), label = app.match(/static void status\([\s\S]*?\n}/)[0] + app.match(/static void present\([\s\S]*?\n}/)[0];
+const texts = [read('src/core/ui.c'), read('src/drawing/draw.c'), label].join('\n').replace(/^#.*$/gm, '').match(/"(?:[^"\\\n]|\\.)*"/g)
   .map(t => t.slice(1, -1)).filter(t => /^[A-Z][a-z]/.test(t));
 assert(texts.length > 25);
 for (const text of new Set(texts)) assert.notEqual(script.includes(text), absent.includes(text), `demo and app differ: "${text}"`);

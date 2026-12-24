@@ -45,7 +45,7 @@ const CAR_HAS={diesel:n=>!['Ignition','Lambda 1','Lambda 2','Wastegate','Fuel su
  turbo:n=>['Boost','Coolant','Oil','Manifold','Ambient','Intake','Airflow','Ignition','Lambda 1'].includes(n),
  aspirated:n=>['Coolant','Oil','Manifold','Intake','Ignition','Lambda 1','Lambda 2'].includes(n)};
 let engine='diesel';
-// The ends of each dial's scale, in the fixed point of the reading, as in src/dials.def
+// The ends of each dial's scale, in the fixed point of the reading, as in src/drawing/dials.def
 const DIALS={Boost:{min:0,max:350},Ignition:{min:-200,max:600}};
 // The step between two numbers of a face: the smallest of 1, 2, 5, 10... that crosses the scale in four steps or fewer.
 function dialStep(min,max){let step=1;for(let turn=0;step*4<max-min;turn++)step=turn%3===1?step/2*5:step*2;return step}
@@ -131,7 +131,7 @@ function root(list){let rings='';for(let i=0;i<19;i++)rings+=`<ellipse cx="150" 
  return panel('<rect width="450" height="480" fill="url(#skin)"/>'+rings,{exit:'Vehicle information',menu:'CIC Data Display',alerts:'Alerts',settings:'Settings'}[mode],list,focus)}
 function icon(s,x,y,k){return`<g transform="translate(${x} ${y}) scale(${k})">${s.icon}</g>`}
 // A reading is its icon, value and unit in one line. The readings of a column start on one vertical line:
-// the widest is centered and the others start where it starts, as in src/draw.c
+// the widest is centered and the others start where it starts, as in src/drawing/draw.c
 const GROUP=316,HALF=38,ICON=80,wide=t=>[...t].reduce((w,c)=>w+(c==='.'?.278:c==='-'?.333:c>='0'&&c<='9'?.556:.75),0)*42;
 const parts=(s,peak)=>{const t=fmt(s,peak?peaks[s.name]:val(s)).split(' ');return[t[0],t.slice(1).join(' ')]};
 function inset(sensors,peak){const widest=Math.max(...sensors.map(s=>{const[v,unit]=parts(s,peak);return ICON+wide(v)+(unit?10+wide(unit)*24/42:0)}));

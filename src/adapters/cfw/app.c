@@ -1,7 +1,7 @@
 /* Alerts, Settings and the service question are CFW's BMW screens (0.9.1). They only open from a
  * press or an answer, and CFW shows nothing drawn while its list screen is open. */
-#include "app.h"
-#include "transport.h"
+#include "adapters/cfw/app.h"
+#include "ports/transport.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>

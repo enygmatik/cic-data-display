@@ -1,5 +1,5 @@
-#include "draw.h"
-#include "transport.h"
+#include "drawing/draw.h"
+#include "ports/transport.h"
 #include <cicfw/gfx.h>
 #include <dlfcn.h>
 #include <fcntl.h>

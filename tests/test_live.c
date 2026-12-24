@@ -1,6 +1,6 @@
 #include "host/cfw.h"
-#include "telemetry.h"
-#include "ui.h"
+#include "adapters/reader/telemetry.h"
+#include "core/ui.h"
 #include <dirent.h>
 
 static int receive(struct Telemetry *t, const char *msg, uint32_t now) {

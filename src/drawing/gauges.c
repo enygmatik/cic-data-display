@@ -1,9 +1,9 @@
-#include "gauges.h"
-#include "widgets.h"
+#include "drawing/gauges.h"
+#include "drawing/widgets.h"
 
 static const struct Scale { int sensor, min, max; } scales[] = {
 #define D(sensor, min, max) {sensor, min, max},
-#include "dials.def"
+#include "drawing/dials.def"
 #undef D
 };
 

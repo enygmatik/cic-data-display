@@ -3,11 +3,11 @@ set -eu
 export PATH="/opt/qnx6-sh4/bin:$PATH"
 cd /out
 trap 'rm -f module.tmp renderer.tmp collector.tmp' EXIT
-flags="-std=gnu99 -Wall -Wextra -Werror -fno-stack-protector -isystem /sdk"
+flags="-std=gnu99 -Wall -Wextra -Werror -fno-stack-protector -isystem /sdk -I/src"
 qnx6-sh4-gcc --version > report.txt
 qnx6-sh4-gcc $flags -Os -fPIC -fvisibility=hidden -ffreestanding -nostdlib -shared \
     -Wl,-soname,cic_data_display.so,-z,defs,--hash-style=sysv \
-    -I/monitor/include /src/app.c /src/live.c /src/telemetry.c /src/ui.c /src/readings.c \
+    -I/monitor/include /src/adapters/cfw/app.c /src/adapters/reader/live.c /src/adapters/reader/telemetry.c /src/core/ui.c /src/core/readings.c \
     -lsocket -lc -lgcc -o module.tmp
 qnx6-sh4-readelf -h -d --dyn-syms -W module.tmp >> report.txt
 check() { grep -Eq "$1" "$2" || { echo "Missing in $2: $1" >&2; exit 1; }; }
@@ -23,7 +23,7 @@ check 'Machine:.*SuperH' report.txt
 check 'Type:.*DYN' report.txt
 check 'FUNC +GLOBAL +DEFAULT +[0-9]+ +cicfw_module_query$' report.txt
 libraries report.txt 'c|socket'
-qnx6-sh4-gcc $flags -O2 /src/renderer.c /src/draw.c /src/gauges.c /src/widgets.c /src/canvas.c /src/ui.c /src/readings.c \
+qnx6-sh4-gcc $flags -O2 /src/adapters/renderer/renderer.c /src/drawing/draw.c /src/drawing/gauges.c /src/drawing/widgets.c /src/drawing/canvas.c /src/core/ui.c /src/core/readings.c \
     -Wl,--hash-style=sysv -lsocket -lm -o renderer.tmp
 qnx6-sh4-readelf -h -l -d --dyn-syms -W renderer.tmp > renderer.txt
 check 'Machine:.*SuperH' renderer.txt

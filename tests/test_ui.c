@@ -2,7 +2,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-#include "ui.h"
+#include "core/ui.h"
 #include "values.h"
 
 static struct Ui ui;

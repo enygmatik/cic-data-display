@@ -18,7 +18,7 @@ class Signal(NamedTuple):
 
 
 def definitions():
-    for line in (Path(__file__).resolve().parents[1] / "src/signals.def").read_text().splitlines():
+    for line in (Path(__file__).resolve().parents[1] / "src/core/signals.def").read_text().splitlines():
         if line.startswith("S("):
             _, name, wire, unit, digits, low, high, ttl = next(
                 csv.reader([line[2:-1]], skipinitialspace=True))
