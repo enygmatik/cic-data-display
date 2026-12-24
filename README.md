@@ -48,7 +48,7 @@ Each time the menu opens, the app reads the engine for up to a minute, so a warn
 
 All limits start off. They are your own choices, not vehicle recommendations. Peaks and limits last until the head unit restarts.
 
-The menu, **Alerts** and **Settings** are BMW lists, and the service mode question is a BMW popup. These come from CFW 0.9.1 or newer; an older CFW shows *This screen needs a newer CFW*. A separate program draws the other screens in the CIC style, following the [UI demo](docs/ui/ui-demo.html). `out/preview.html` and `out/preview-f.html` show every screen, drawn by the same C code as the head unit, in Celsius and Fahrenheit. Their numbers are fixed test values from `tests/`, which are not part of the app. Text uses [PT Sans](licenses/PTSans-OFL.txt) and [Arimo](licenses/Arimo-OFL.txt), stored as outlines in `src/assets.h` by `.cic-dev/assets.py`.
+The menu, **Alerts** and **Settings** are BMW lists, and the service mode question is a BMW popup. These come from CFW 0.9.1 or newer; an older CFW shows *This screen needs a newer CFW*. A separate program draws the other screens in the CIC style, following the [UI demo](docs/ui/ui-demo.html). `out/preview.html` and `out/preview-f.html` show every screen, drawn by the same C code as the head unit, in Celsius and Fahrenheit. Their numbers are fixed test values from `tests/`, which are not part of the app. Text uses [PT Sans](licenses/PTSans-OFL.txt) and [Arimo](licenses/Arimo-OFL.txt), stored as outlines in `src/drawing/assets.h` by `.cic-dev/assets.py`.
 
 ### UI demo
 
@@ -56,18 +56,23 @@ Open `docs/ui/ui-demo.html` in a browser to try the screens and the app logic wi
 
 The app currently shows Celsius. Behavior on the head unit is unverified. See the [bench checks](docs/bench.md).
 
-| Source | Role |
+The code follows ports and adapters: a core without I/O, and one adapter for each outside system. See the [architecture](docs/architecture.md).
+
+| Source in `src/` | Role |
 | --- | --- |
-| `src/signals.def`, `src/readings.c` | Every sensor: its name, the reader's number for it, unit, range and lifetime, and how a reading is written |
-| `src/groups.def` | The sensors of each engine type, page by page, and the page titles |
-| `src/ui.c` | Navigation, engine type, pages, peaks, limits and alerts, without I/O |
-| `src/app.c` | CFW module adapter and worker threads |
-| `src/live.c`, `src/telemetry.c` | Starts the engine reader and tells it what to read; checks its readings and calculates boost |
-| `src/renderer.c`, `src/draw.c` | Separate drawing program: the screens, which place components |
-| `src/dials.def`, `src/gauges.c` | The dials of the app and the scale of each |
-| `src/widgets.c` | Components that draw what they are handed: the dial, a sensor's reading, the knob |
-| `src/canvas.c` | Shapes, text and icons, and the rasterizer under them |
-| `src/transport.h` | What the module and the drawing program send each other |
+| `core/signals.def`, `core/readings.c` | Every sensor: its name, the reader's number for it, unit, range and lifetime, and how a reading is written |
+| `core/groups.def` | The sensors of each engine type, page by page, and the page titles |
+| `core/ui.c` | Navigation, engine type, pages, peaks, limits and alerts, without I/O |
+| `ports/source.h` | What the module and the reader of engine data ask of each other |
+| `ports/transport.h` | What the module and the drawing program send each other |
+| `adapters/cfw/module.c` | The CFW callbacks |
+| `adapters/cfw/session.c`, `adapters/cfw/screen.c` | The two workers: one runs the engine reader, one runs the drawing program |
+| `adapters/reader/live.c`, `adapters/reader/telemetry.c` | Starts the engine reader and tells it what to read; checks its readings and calculates boost |
+| `adapters/os/os.c` | Time, child processes and channels |
+| `adapters/renderer/renderer.c`, `drawing/draw.c` | Separate drawing program: the screens, which place components |
+| `drawing/dials.def`, `drawing/gauges.c` | The dials of the app and the scale of each |
+| `drawing/widgets.c` | Components that draw what they are handed: the dial, a sensor's reading, the knob |
+| `drawing/canvas.c` | Shapes, text and icons, and the rasterizer under them |
 
 | Tool in `.cic-dev/` | Role |
 | --- | --- |
@@ -75,7 +80,7 @@ The app currently shows Celsius. Behavior on the head unit is unverified. See th
 | `live_build.py` | `make usb`: downloads and checks the pinned sources, builds and fills `usb/` |
 | `preview.py`, `preview.html` | `make preview` and `make snapshot`: the screens as a page for the browser |
 | `snapshot.py`, `engines.py` | Reads a recorded session, and the offline list of engine controllers |
-| `assets.py`, `sensors.py` | Writes `src/assets.h` from the sensor icons and the two fonts |
+| `assets.py`, `sensors.py` | Writes `src/drawing/assets.h` from the sensor icons and the two fonts |
 
 `tests/` has the tests, and in `tests/host/` the stand-ins for CFW, the graphics library and the engine reader that let the app run on a computer.
 
