@@ -5,7 +5,7 @@
 
 #define ORANGE 0xff7a2fu
 #define DASH_PAGE (pixel(182, 305, 0xf04a3a) && showing())      /* lit part of the boost dial */
-#define BOOST_DIAL_LIT pixel(243, 150, 0xf04a3a)
+#define BOOST_DIAL_LIT pixel(185, 226, 0xf04a3a)        /* a fifth along its arc: 0.84 of 3.5 bar reaches it */
 #define SECOND_PAGE pixel(98, 436, ORANGE)      /* the 2 of "2/3" in the page hint */
 #define LIST_PAGE (pixel(700, 166, ORANGE) || pixel(700, 63, ORANGE) || pixel(700, 114, ORANGE))
 

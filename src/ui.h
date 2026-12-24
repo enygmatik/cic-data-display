@@ -17,11 +17,6 @@ enum UiField { UI_MAX_AT, UI_MAX_ON, UI_MIN_AT, UI_MIN_ON, UI_NOTIFY, UI_SAVE, U
 /* What the engine is decides which sensors the app shows. See groups.def */
 enum Engine { ENGINE_UNKNOWN, ENGINE_DIESEL, ENGINE_TURBO, ENGINE_ASPIRATED };
 enum { MAX_PLACES = 7 };
-/* The scale of the dial for a sensor, in the reading's fixed point and in the unit shown. */
-struct DialScale {
-    int from, full;
-    const char *numbers[5], *unit;
-};
 
 /* Plain data. Also the complete snapshot sent to the renderer. */
 struct Ui {
@@ -59,10 +54,9 @@ unsigned ui_requested(const struct Ui *);
 /* The reader named the controller: its text, and the signals it provides. */
 void ui_identify(struct Ui *, const char *identity, unsigned capabilities);
 int ui_pages(const struct Ui *);            /* at least the Engine page */
-/* The sensors of a page in order. On the Engine page the dial's sensor comes first, if it has a dial. */
+/* The sensors of a page in order. On the Engine page the dial's sensor comes first. See dials.def */
 int ui_places(const struct Ui *, int page, int shows[MAX_PLACES]);
 int ui_visible(const struct Ui *, int sensors[SENSOR_COUNT]);       /* every sensor Alerts offers, page by page */
-const struct DialScale *ui_dial(int sensor);
 int ui_level(const struct Ui *, int sensor);    /* -1 below, 1 above, 0 otherwise */
 int ui_enabled(const struct Ui *, int field);
 int ui_step(int sensor);

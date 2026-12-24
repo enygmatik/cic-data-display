@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "draw.h"
+#include "gauges.h"
 #include "values.h"
 
 static struct Ui ui;
@@ -150,6 +151,7 @@ static void engine(const char *identity, unsigned capabilities) {
     ui_sample(&ui, &ui.now);
 }
 static void advance(int tenths) { ui.now.sensors[ADVANCE].value = tenths; shot(); }
+static void boost(int centibar) { ui.now.sensors[BOOST_CENTIBAR].value = centibar; shot(); }
 #define LIT 0xf04a3a
 #define UNLIT 0x5c1a22
 /* The dial runs from 182,305 over the top to 458,305. 265,138 is just before its middle, 375,138 just after. */
@@ -162,6 +164,18 @@ static void dials(void) {
     advance(-350); assert(near(182, 305, UNLIT) && near(196, 342, 0xff6a55));
     advance(690); assert(near(458, 305, LIT) && near(444, 342, 0xff6a55));
     ui.now.sensors[ADVANCE].valid = 0; shot(); assert(near(182, 305, UNLIT));
+    /* Boost runs from 0 to 3.5 bar. 214,175 is three tenths along the arc. */
+    engine("DDE", ~0u);
+    boost(84); assert(near(182, 305, LIT) && near(214, 175, UNLIT) && near(458, 305, UNLIT));
+    boost(175); assert(near(265, 138, LIT) && near(375, 138, UNLIT));
+    boost(390); assert(near(375, 138, LIT) && near(458, 305, LIT) && near(444, 342, 0xff6a55));
+    /* Every engine type has a dial for the first sensor of its Engine page. */
+    static const char *const types[] = {"DDE", "DME / MSD80 N54", "DME / MSV70 N52"};
+    for (int e = 0; e < 3; ++e) {
+        int shows[MAX_PLACES];
+        engine(types[e], ~0u);
+        assert(ui_places(&ui, 0, shows) && has_dial(shows[0]) && !has_dial(shows[1]));
+    }
     /* Its limit colors the value under the dial, as it does a reading. */
     engine("DDE", ~0u); ui.limits[BOOST_CENTIBAR] = (struct Limit){0, 50, 0, 1, 0};
     ui_sample(&ui, &ui.now); shot(); assert(near(270, 330, 0xc4281a) && near(370, 370, 0xc4281a));

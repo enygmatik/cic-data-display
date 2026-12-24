@@ -14,7 +14,7 @@ setup:
 HOST_FLAGS = -Wall -Wextra -Werror -DHOST_TEST -Isrc -Itests/host -Itests
 HEADERS = $(wildcard src/*.h src/*.def tests/host/*.h tests/host/*/*.h) Makefile
 SHARED = src/ui.c src/readings.c
-DRAWING = src/draw.c src/widgets.c src/canvas.c
+DRAWING = src/draw.c src/gauges.c src/widgets.c src/canvas.c
 BINARIES = out/test_rows out/test_ui out/test_widgets out/test_draw out/test_app out/test_live out/frame out/screens
 
 out/%:

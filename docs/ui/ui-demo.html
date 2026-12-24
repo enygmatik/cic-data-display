@@ -45,8 +45,10 @@ const CAR_HAS={diesel:n=>!['Ignition','Lambda 1','Lambda 2','Throttle','Wastegat
  turbo:n=>['Boost','Engine','Coolant','Oil','Manifold','Ambient','Torque','Power','Intake','Airflow','Pedal','Ignition','Lambda 1','Throttle'].includes(n),
  aspirated:n=>['Engine','Coolant','Oil','Manifold','Torque','Power','Intake','Pedal','Ignition','Lambda 1','Lambda 2','Throttle'].includes(n)};
 let engine='diesel';
-const dialScale=(from,end,numbers,unit)=>({from,end,numbers,unit});
-const DIALS={Boost:dialScale(0,2,['0','0.5','1','1.5','2'],'bar'),Ignition:dialScale(-20,60,['-20','0','20','40','60'],'°')};
+// The ends of each dial's scale, in the fixed point of the reading, as in src/dials.def
+const DIALS={Boost:{min:0,max:350},Ignition:{min:-200,max:600}};
+// The step between two numbers of a face: the smallest of 1, 2, 5, 10... that crosses the scale in four steps or fewer.
+function dialStep(min,max){let step=1;for(let turn=0;step*4<max-min;turn++)step=turn%3===1?step/2*5:step*2;return step}
 const has=s=>CAR_HAS[engine](s.name);
 function layout(){const used=new Set,pages=[];
  for(const[title,limit,names]of GROUPS[engine]){const first=!pages.length,list=[];
@@ -132,13 +134,13 @@ const GROUP=316,HALF=38,wide=t=>[...t].reduce((w,c)=>w+(c==='.'?.278:c==='-'?.33
 function cell(s,x,y,peak){const c=peak?"":color(s),ink=c?'#fff':'#dbe7ff',t=fmt(s,peak?peaks[s.name]:val(s)).split(' ');
  return`<g role="img" aria-label="${s.name}: ${t.join(' ')}">${c?`<rect x="${x}" y="${y-HALF}" width="${GROUP}" height="${2*HALF}" fill="${c}"/>`:''}${icon(s,x+14,y-30,1.25)}
  ${T(x+94,y+15,t[0],42,ink)}${T(x+104+wide(t[0]),y+15,t.slice(1).join(' '),24,ink)}</g>`}
-function dial(s){const{from,end,numbers,unit}=DIALS[s.name],v=val(s),at=v===null?0:Math.max(0,Math.min(1,(v-from)/(end-from))),c=color(s);
+function dial(s){const{min,max}=DIALS[s.name],unit=s.unit,one=10**s.decimals,step=dialStep(min,max),v=val(s),at=v===null?0:Math.max(0,Math.min(1,(v*one-min)/(max-min))),c=color(s);
  const P=(r,t)=>{const a=(150+240*t)*Math.PI/180;return(r*Math.cos(a)).toFixed(2)+' '+(r*Math.sin(a)).toFixed(2)};
  const sector=(f,t,fill)=>`<path fill="url(#${fill})" d="M${P(91,f)}A91 91 0 0 1 ${P(91,t)}L${P(79,t)}A79 79 0 0 0 ${P(79,f)}Z"/>`;
  let o=`<g text-anchor="middle" fill="#dbe7ff" transform="translate(320 270.4) scale(1.68)" role="img" aria-label="${s.name}: ${fmt(s,v)}"><path d="M-66.7 38.5A77 77 0 1 1 66.7 38.5" fill="none" stroke="#8291b8" stroke-opacity=".55" stroke-width="1"/>`;
  for(let i=0;i<48;i++){const f=(i+.08)/48,t=(i+.92)/48;o+=sector(f,t,'off');if(at>f)o+=sector(f,Math.min(t,at),'lit')}
- for(let i=0;i<9;i++){o+=`<path transform="rotate(${150+30*i})" d="M78 0H93" stroke="#f4f7ff" stroke-width="3.4"/>`;
-  if(i%2===0)o+=`<text transform="translate(${P(60,i/8)})" font-size="20" y="6.7">${numbers[i/2]}</text>`}
+ for(let k=Math.ceil(2*min/step);k*step<=2*max;k++){const t=(k*step-2*min)/(2*(max-min));o+=`<path transform="rotate(${+(150+240*t).toFixed(2)})" d="M78 0H93" stroke="#f4f7ff" stroke-width="3.4"/>`;
+  if(k%2===0)o+=`<text transform="translate(${P(60,t)})" font-size="20" y="6.7">${+(k*step/2/one).toFixed(s.decimals)}</text>`}
  if(v!==null)o+=`<g transform="rotate(${150+240*at})" class="marker"><path stroke="#7a130c" stroke-width="7" d="M74 0H97"/><path stroke="#ff6a55" stroke-width="4" d="M74 0H97"/></g>`;
  o+=`<text y="-5" font-size="17" fill="#9fb0d0">${s.name}</text><text y="17" font-size="${unit.length>4?15:22}">${unit}</text></g>`;
  if(c)o+=`<rect x="264" y="322" width="112" height="54" rx="4" fill="${c}"/>`;o+=T(320,364,fmt(s,v).split(' ')[0],44,c?'#fff':'#dbe7ff','text-anchor="middle"');

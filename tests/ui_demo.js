@@ -110,14 +110,15 @@ for (const [, engine, title, limit, sensors] of read('src/groups.def').matchAll(
   (groups[engine.toLowerCase()] ??= []).push([title, +limit, sensors.split(', ').map(symbol => names[symbol] ?? assert.fail(symbol))]);
 assert.deepEqual(JSON.parse(JSON.stringify(context.groups)), groups);
 assert.deepEqual(Object.keys(groups), ['diesel', 'turbo', 'aspirated']);
-const found = [...read('src/ui.c').matchAll(/\{(-?\d+), (-?\d+), \{([^}]*)\}, "([^"]*)"\}/g)];
-const scales = found.map(m => [m[3].replace(/"/g, ''), m[4]].join('|'));
-assert.deepEqual(Object.values(context.dials).map(d => [d.numbers.join(', '), d.unit].join('|')), scales);
-// The app's scale is in fixed point. The demo's has the same ends, which are the first and last number shown.
-Object.values(context.dials).forEach((d, i) => {
-  assert.equal(+found[i][1] * d.end, +found[i][2] * d.from);
-  assert.deepEqual([d.numbers[0], d.numbers[4]], [String(d.from), String(d.end)]);
-});
+const scales = Object.fromEntries([...read('src/dials.def').matchAll(/^D\((\w+), (-?\d+), (-?\d+)\)/gm)].map(m => [names[m[1]], {min: +m[2], max: +m[3]}]));
+assert.deepEqual(JSON.parse(JSON.stringify(context.dials)), scales);
+assert.deepEqual(Object.keys(scales), ['Boost', 'Ignition']);
+// The face comes from the two ends of a scale, by the rule of the app's dial.
+const face = () => [...parts.screen.innerHTML.matchAll(/font-size="20" y="6\.7">([^<]*)</g)].map(m => m[1]).join(' ');
+const ticks = () => parts.screen.innerHTML.split('d="M78 0H93"').length - 1;
+press('go', 'dash'); assert.equal(face(), '0 1 2 3'); assert.equal(ticks(), 8);
+press('engine', 'aspirated'); press('go', 'dash'); assert.equal(face(), '-20 0 20 40 60'); assert.equal(ticks(), 9);
+press('engine', 'diesel');
 
 // Same texts as the app. These few belong to states the demo does not have.
 const absent = ['No supported sensors', 'More sensors', 'First sensors', 'Display failed. See the CFW log', 'This screen needs a newer CFW'];

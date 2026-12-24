@@ -24,7 +24,7 @@ check 'Machine:.*SuperH' report.txt
 check 'Type:.*DYN' report.txt
 check 'FUNC +GLOBAL +DEFAULT +[0-9]+ +cicfw_module_query$' report.txt
 libraries report.txt 'c|socket'
-qnx6-sh4-gcc $flags -O2 /src/renderer.c /src/draw.c /src/widgets.c /src/canvas.c /src/ui.c /src/readings.c \
+qnx6-sh4-gcc $flags -O2 /src/renderer.c /src/draw.c /src/gauges.c /src/widgets.c /src/canvas.c /src/ui.c /src/readings.c \
     -Wl,--hash-style=sysv -lsocket -lm -o renderer.tmp
 qnx6-sh4-readelf -h -l -d --dyn-syms -W renderer.tmp > renderer.txt
 check 'Machine:.*SuperH' renderer.txt

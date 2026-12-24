@@ -11,12 +11,6 @@ static int provided(const struct Ui *ui, int i) {
     return raw && (raw & mask) == raw;
 }
 
-const struct DialScale *ui_dial(int sensor) {
-    static const struct DialScale boost = {0, 200, {"0", "0.5", "1", "1.5", "2"}, "bar"};
-    static const struct DialScale advance = {-200, 600, {"-20", "0", "20", "40", "60"}, "°"};
-    return sensor == BOOST_CENTIBAR ? &boost : sensor == ADVANCE ? &advance : 0;
-}
-
 struct Page {
     unsigned char engine, limit, count;
     signed char sensors[8];

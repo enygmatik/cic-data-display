@@ -1,5 +1,6 @@
 /* Approved screens from docs/ui/ui-demo.html, in a 1280 x 480 space. */
 #include "draw.h"
+#include "gauges.h"
 #include "widgets.h"
 #include <math.h>
 #include <stdlib.h>
@@ -69,14 +70,6 @@ static void grid(const struct Ui *ui, int peak) {
     }
 }
 
-static void dial_of(const struct Ui *ui, int sensor) {
-    const struct DialScale *scale = ui_dial(sensor);
-    struct Reading r = ui->now.sensors[sensor];
-    struct Dial d = {signals[sensor].name, r.value, r.valid, scale->from, scale->full,
-                     {signals[sensor].decimals, scale->unit}, ui_level(ui, sensor), 320, 57 + 127 * 1.68f, 1};
-    dial(&d);
-}
-
 static void dashboard(const struct Ui *ui, int peak) {
     struct Paint navy = {0, 0, WIDTH, 144 * .375f, 0, 1, 3, {{0, 0x2b3454}, {.57f, 0x1e2540}, {1, 0x151a2f}}, 0};
     static unsigned char *cache;
@@ -99,7 +92,7 @@ static void dashboard(const struct Ui *ui, int peak) {
         ui_places(ui, 0, shows);
         divider(8, 86);
         divider(8, 392);
-        dial_of(ui, shows[0]);
+        sensor_dial(ui, shows[0], 320, 57 + 127 * 1.68f, 1);
         cell(ui, shows[1], LEFT_COLUMN, 44, 0);
         cell(ui, shows[2], LEFT_COLUMN, 436, 0);
         for (int i = 0; i < 4; ++i) {
