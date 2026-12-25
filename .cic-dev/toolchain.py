@@ -1,51 +1,18 @@
 """Compile the app for the CIC with the pinned Linux ARM64 compiler image."""
 import argparse
-import hashlib
-import json
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 import subprocess
 import tempfile
-import zipfile
 
-ROOT = Path(__file__).resolve().parents[1]
+import deps
+
+ROOT = deps.ROOT
 DEV = ROOT / ".cic-dev"
-IMAGE = (DEV / "image.txt").read_text().strip()
-LOCAL = ROOT / ".local"
+IMAGE = deps.lock()["toolchain"]["image"]
 LIB = "cic_data_display.so"
 RENDERER = "renderer"
 COLLECTOR = "n57-collect"
-
-
-def sha(data):
-    return hashlib.sha256(data).hexdigest()
-
-
-def read_sdk(path, expected):
-    with path.open("rb") as stream:
-        digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    if digest != expected:
-        raise ValueError("SDK archive does not match the approved SHA-256")
-    with zipfile.ZipFile(path) as kit:
-        inventories = [n for n in kit.namelist() if PurePosixPath(n).name == "sdk.json"]
-        if len(inventories) != 1:
-            raise ValueError("Expected one sdk.json in CFW-sdk.zip")
-        json.loads(kit.read(inventories[0]))
-        headers = {}
-        for member in kit.infolist():
-            name = PurePosixPath(member.filename)
-            if name.suffix != ".h" or "include" not in name.parts:
-                continue
-            if name.is_absolute() or ".." in name.parts:
-                raise ValueError("Unsafe SDK path")
-            rel = PurePosixPath(*name.parts[name.parts.index("include") + 1:])
-            if rel in headers:
-                raise ValueError(f"Duplicate SDK header: {rel}")
-            headers[rel] = kit.read(member)
-        for name in ("cicfw/module.h", "cicfw/gfx.h"):
-            if PurePosixPath(name) not in headers:
-                raise ValueError(f"SDK missing include/{name}")
-    return headers
 
 
 def docker(*args):
@@ -59,22 +26,21 @@ def check_image():
         raise ValueError(f"Expected linux/arm64, found {arch}")
 
 
-def build(monitor, archive, digest):
+def build(sdk_headers, reader_files, collector_sources):
     out = ROOT / "out/target"
     out.mkdir(parents=True, exist_ok=True)
     for name in (LIB, RENDERER, COLLECTOR, "report.txt", "renderer.txt", "collector.txt"):
         (out / name).unlink(missing_ok=True)
-    headers = read_sdk(archive, digest)
     check_image()
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
-        include = Path(tmp)
-        for name, data in headers.items():
-            dst = include / name
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.write_bytes(data)
+        sdk, reader = Path(tmp) / "sdk", Path(tmp) / "reader"
+        for folder, files in ((sdk, sdk_headers), (reader, reader_files)):
+            for name, data in files.items():
+                deps.save(folder / name, data)
         docker("run", "--rm", "--platform", "linux/arm64", "--network", "none",
                "--cap-drop", "ALL", "--user", f"{os.getuid()}:{os.getgid()}",
-               "-v", f"{ROOT / 'src'}:/src:ro", "-v", f"{include}:/sdk:ro", "-v", f"{monitor}:/monitor:ro",
+               "-v", f"{ROOT / 'src'}:/src:ro", "-v", f"{sdk}:/sdk:ro", "-v", f"{reader}:/reader:ro",
+               "-e", "READER_SOURCES=" + " ".join(collector_sources),
                "-v", f"{DEV}:/tools:ro", "-v", f"{out}:/out",
                "--entrypoint", "/bin/sh", IMAGE, "/tools/compile.sh")
     return out

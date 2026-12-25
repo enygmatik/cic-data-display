@@ -1,21 +1,40 @@
 PYTHON ?= $(shell command -v python3.13 || command -v python3)
 DEV := .cic-dev
-.PHONY: help setup test preview demo usb snapshot identify engines
+.PHONY: help setup test preview demo usb snapshot identify engines deps-check deps-bump
 .NOTPARALLEL:
 
 help:
 	@echo "For the car: make setup (once), then make usb"
 	@echo "On the computer: make test preview demo | make snapshot LOG=session.csv | make engines"
+	@echo "Dependencies: make deps-check | make deps-bump CFW=0.9.5 | make deps-bump READER=0.5.10"
 
 setup:
 	$(PYTHON) $(DEV)/toolchain.py setup
 
-HOST_FLAGS = -Wall -Wextra -Werror -DHOST_TEST -Isrc -Itests/host
-HEADERS = $(shell find src tests/host -name '*.h' -o -name '*.def') Makefile
+SDK = .local/sdk
+READER_DIR = .local/reader
+READY = .local/ready
+$(READY): dependencies.lock.json NOTICE.md $(DEV)/deps.py
+	$(PYTHON) $(DEV)/deps.py unpack
+$(READER_DIR)/%: $(READY) ;
+
+HOST_FLAGS = -Wall -Wextra -Werror -DHOST_TEST -Isrc -Itests/host -isystem $(READER_DIR)/include -isystem $(SDK)/include
+HEADERS := $(shell find src tests/host -name '*.h' -o -name '*.def') $(READY) Makefile
 SHARED = src/core/ui.c src/core/readings.c
 MODULE = src/adapters/cfw/module.c src/adapters/cfw/session.c src/adapters/cfw/screen.c
 DRAWING = src/drawing/draw.c src/drawing/widgets.c src/drawing/canvas.c
-BINARIES = out/test_rows out/test_ui out/test_widgets out/test_draw out/test_app out/test_live out/frame out/screens
+READER_SOURCES = $(addprefix $(READER_DIR)/,$(shell $(PYTHON) $(DEV)/deps.py sources))
+BINARIES = out/test_rows out/test_ui out/test_widgets out/test_draw out/test_app out/test_live out/frame out/screens \
+	out/reader_control out/reader_engines out/reader_collect
+
+out/reader_%:
+	@mkdir -p out
+	$(CC) -std=gnu99 -Os -I$(READER_DIR)/include -DN57_PRODUCTION $(filter %.c,$^) $(EXTRA) -lm -o $@
+
+out/reader_control: $(addprefix $(READER_DIR)/,tests/test_control.c src/control.c) $(HEADERS)
+out/reader_engines: $(addprefix $(READER_DIR)/,tests/test_engines.c src/profile.c src/core.c) $(HEADERS)
+out/reader_collect: EXTRA = $(READER_SOURCES)
+out/reader_collect: $(HEADERS)
 
 out/%:
 	@mkdir -p out
@@ -51,12 +70,15 @@ test: $(BINARIES)
 	out/test_draw
 	out/test_app
 	out/test_live
+	out/reader_control
+	out/reader_engines
+	out/reader_collect; test $$? -eq 64
 	$(PYTHON) -m unittest discover -s tests -v
 
 preview: out/screens
 	$(PYTHON) $(DEV)/preview.py
 
-demo: preview
+demo: preview $(READY)
 	node tests/ui_demo.js
 	node tests/native_components.js
 	node tests/navigation.js out/preview.html
@@ -70,3 +92,9 @@ engines:
 
 usb: test
 	$(PYTHON) $(DEV)/live_build.py
+
+deps-check:
+	$(PYTHON) $(DEV)/deps.py check
+
+deps-bump:
+	$(PYTHON) $(DEV)/deps.py bump --cfw "$(CFW)" --reader "$(READER)"

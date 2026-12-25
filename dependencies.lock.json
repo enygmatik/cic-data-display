@@ -1,0 +1,80 @@
+{
+  "cfw": {
+    "project": "josemalm32/cic-plugin-framework",
+    "version": "0.9.2",
+    "revision": "dfc0380717a4cff4a57212db3a09d8d3bc3f446c",
+    "framework_abi": 4,
+    "module_abi": 1,
+    "gfx_abi": 1,
+    "installer": {
+      "file": "CFW-0.9.2-usb.zip",
+      "url": "https://github.com/josemalm32/cic-plugin-framework/releases/download/v0.9.2/CFW-0.9.2-usb.zip",
+      "sha256": "153c846ee962ef5a66b8d1ae96a5a3132a1c3aae09ff72f00cb624b490bbe220",
+      "files": [
+        "CFW/CFW.manifest",
+        "CFW/CFW.so",
+        "CFW/CFW.xml",
+        "CFW/LVGL-LICENCE.txt",
+        "CFW/cfwsplash",
+        "CFW/cfwtool",
+        "CFW/libcicfw-gfx.so",
+        "CFW/pkg.sh",
+        "CFW/runtime.so",
+        "CFW/slot.manifest",
+        "CFW/slot.xml",
+        "CFW/slots.sh",
+        "LEEME.TXT",
+        "copie_scr.sh"
+      ]
+    },
+    "sdk": {
+      "file": "CFW-sdk.zip",
+      "url": "https://github.com/josemalm32/cic-plugin-framework/releases/download/v0.9.2/CFW-sdk.zip",
+      "sha256": "62b8251b3ea6b3df83a5fd35d07df5e5b833d26ef78137da5ec1296673783926",
+      "headers": {
+        "cicfw/gfx.h": "45ec95833d910fb3088c6b251a7a9d4b3556bbc1b0f014adda1b7babb070aadd",
+        "cicfw/module.h": "885f0d9e93f59620e37fa08c1acb808f8fcacc38ccaf13cd90f877954c82caeb"
+      }
+    }
+  },
+  "reader": {
+    "project": "josemalm32/cic-live-monitor",
+    "version": "0.5.7",
+    "commit": "9366ddc1aa4a412f42cf3953f8c55cc4a1beb554",
+    "sources": [
+      "src/core.c",
+      "src/control.c",
+      "src/ipc.c",
+      "src/storage.c",
+      "src/profile.c",
+      "src/transport.c",
+      "src/moip.c",
+      "src/collector.c"
+    ],
+    "files": {
+      "LICENSE.md": "c0ea4a896d2c8c394b29f9427589996db826cd501c512279ff0ed3ef48fabbe5",
+      "NOTICE.md": "a1b6d482b2ff81cf5a8094519e98c44b8c9cc3018eb03f8b6b03fe9884931ed1",
+      "include/n57/control.h": "31a60518fc8563a679ba9d034ae7f2818465bd9dc9106c4ec2e111b4b330331a",
+      "include/n57/core.h": "ebc4870151ead003c6381d585e1958d16a42825aa844922853dd7c75e1b9c1b9",
+      "include/n57/diag.h": "e62d00faaf288c0e4f43173aa5bfe3e7174a797201606c95577c8053b97d9958",
+      "include/n57/ipc.h": "90042de883e5bad8b984b3c4a8dcc6fd8059322133bdebe9df1fcf254a8292ae",
+      "include/n57/storage.h": "49bd9a00fd92be7f9689a33991d8e9ed182023ac117f4075093102ec82a795a9",
+      "profiles/ef.inc": "ddea9097dc10a00ed0fc448cd58efc0d3f042f256983ac62c3367a8eb5c836b7",
+      "src/collector.c": "2e70de3d3f0e9641945e99ba379551a1452d10c7c3c960723391c0a72828b54c",
+      "src/control.c": "1fd8a4fce9ad9ab986483e61262ac13742237ca4fd71e81bbb8573b9b870e434",
+      "src/core.c": "37ad2c39946a3426400fddcffd68005181a169e69c926fa75a12ac47a9fbd31d",
+      "src/engine.h": "e42c1f21dd9cb9eaf96ca6e7a37afb6270d158204c421280ab79be92ca36612a",
+      "src/freeze.h": "bc42b82bd2bd5db6acd39621b682ac0d3e0ba2cdea932b2f17651dad78af711c",
+      "src/ipc.c": "0b3fc3dd4b2168cb24abd87b9599597c653c23a1a750cce0fffbd086789ced25",
+      "src/moip.c": "1c4335d2bb8f22e1f9f6ef030f2bd0f8f0f23011459540b9e41aff158ee84b87",
+      "src/profile.c": "2cca555a3978af07c2f4d015a0f028c02beaf576e7cf3cf1754654b92304592e",
+      "src/storage.c": "2a79c7f05e1737c2681b12b07ae221e2fd720961e13d06d98bc4154f9cd3d2f1",
+      "src/transport.c": "be7964bdfaa615f19fa7c72fd934b1021f070a395de2d8f2e134c9565853ae99",
+      "tests/test_control.c": "f69619c87571c000eada7517d519a9bf2bd8d2a339b3927c9f42d12762a56850",
+      "tests/test_engines.c": "ee1a831cc013598e7915214a80a39448246da568a135ec73cbc81207bf251c1a"
+    }
+  },
+  "toolchain": {
+    "image": "ghcr.io/ubis/qnx6-sh4-toolchain@sha256:7f0a7a81aabbf777a7d829a18177228f7a3bbf904709452489b8d0a1579726df"
+  }
+}

@@ -47,6 +47,8 @@ flowchart TB
 
 Every include of a project file is written from `src/`, such as `#include "core/ui.h"`, so the layer shows at the include.
 
+`<cicfw/…>` and `<n57/core.h>` come from the SDK and the engine reader that `dependencies.lock.json` pins. The tests on the computer use the same headers.
+
 `tests/test_layers.py` holds this table and fails `make test`, with the file and line, when an include breaks it or a file sits outside these folders. `make test` also compiles the core with `src/` as its only include path, which fails if the core needs a header of CFW or of the engine reader.
 
 ## The core

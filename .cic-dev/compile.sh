@@ -7,7 +7,7 @@ flags="-std=gnu99 -Wall -Wextra -Werror -fno-stack-protector -isystem /sdk -I/sr
 qnx6-sh4-gcc --version > report.txt
 qnx6-sh4-gcc $flags -Os -fPIC -fvisibility=hidden -ffreestanding -nostdlib -shared \
     -Wl,-soname,cic_data_display.so,-z,defs,--hash-style=sysv \
-    -I/monitor/include /src/adapters/cfw/module.c /src/adapters/cfw/session.c /src/adapters/cfw/screen.c /src/adapters/os/os.c /src/adapters/reader/live.c /src/adapters/reader/telemetry.c /src/core/ui.c /src/core/readings.c \
+    -I/reader/include /src/adapters/cfw/module.c /src/adapters/cfw/session.c /src/adapters/cfw/screen.c /src/adapters/os/os.c /src/adapters/reader/live.c /src/adapters/reader/telemetry.c /src/core/ui.c /src/core/readings.c \
     -lsocket -lc -lgcc -o module.tmp
 qnx6-sh4-readelf -h -d --dyn-syms -W module.tmp >> report.txt
 check() { grep -Eq "$1" "$2" || { echo "Missing in $2: $1" >&2; exit 1; }; }
@@ -33,9 +33,9 @@ qnx6-sh4-readelf -h -l -d --dyn-syms -W renderer.tmp > renderer.txt
 check 'Machine:.*SuperH' renderer.txt
 check 'Type:.*EXEC' renderer.txt
 libraries renderer.txt 'c|m|socket'
-cd /monitor
+cd /reader
 qnx6-sh4-gcc -std=gnu99 -Os -fno-stack-protector -Iinclude -D_QNX_SOURCE -DN57_PRODUCTION \
-    src/core.c src/control.c src/ipc.c src/storage.c src/profile.c src/transport.c src/moip.c src/collector.c \
+    $READER_SOURCES \
     -Wl,--hash-style=sysv -lm -lsocket -o /out/collector.tmp
 cd /out
 qnx6-sh4-readelf -h -d -W collector.tmp > collector.txt

@@ -22,7 +22,7 @@ All four M57 and M57N2 profiles are included. They have no regeneration status o
 
 ## Build
 
-`make usb` compiles the app and the reader from pinned sources and packs CFW 0.9.2. The addresses and digests are in `.cic-dev/live_build.py`. Compare changes before moving a pin. Nothing downloaded is checked into this project, and `usb/` must not go through CI.
+`make usb` compiles the app and the reader from pinned sources and packs CFW 0.9.2. The versions and digests are in `dependencies.lock.json`, see [Dependencies](../README.md#dependencies). Compare changes before moving a pin. Nothing downloaded is checked into this project, and `usb/` must not go through CI.
 
 ### Public and private builds of the reader
 

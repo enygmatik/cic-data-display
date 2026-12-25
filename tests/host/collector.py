@@ -27,7 +27,7 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM, fileno=fd if fd >= 0 else 
         now = (time.clock_gettime_ns(time.CLOCK_MONOTONIC) // 1_000_000) & 0xffffffff
         values = {1: 105 if os.path.exists("out/hot") else 92, 3: 1720, 4: 1000, 9: 40, 12: 300}
         messages = ["T ECU identificada / valores de solo lectura", "CAP 121b 0 1 DDE fixture"]
-        messages += [f"S {i} {v} {now} 71" for i, v in values.items() if mask >> i & 1 and 0x121b >> i & 1]
+        messages += [f"S {i} {v} {now} 1" for i, v in values.items() if mask >> i & 1 and 0x121b >> i & 1]
         if os.path.exists("out/mute"):
             messages = ["T Sin respuesta de la ECU / poner contacto", "I ECU"]
         for message in messages:

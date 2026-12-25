@@ -29,7 +29,7 @@ assert.equal(catalog.length, 45, 'the catalog has an entry the framework does no
 assert.equal(catalog.filter(r => r.kind === 'menu').length, 12);
 assert.equal(catalog.filter(r => r.kind === 'screen' || r.kind === 'control').length, 33);
 
-const calls = new Set(read('tests/host/cicfw/module.h').match(/\w+/g));
+const calls = new Set(read('.local/sdk/include/cicfw/module.h').match(/\w+/g));
 for (const r of catalog) {
   assert(r.purpose, `no purpose: ${key(r)}`);
   assert(['app', 'lab', 'firmware'].includes(r.status), `no support label: ${key(r)}`);
