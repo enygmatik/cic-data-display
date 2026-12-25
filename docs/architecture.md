@@ -68,7 +68,7 @@ A port is a header of functions. Each has one implementation per program, chosen
 
 | Adapter | Talks to | Files |
 | --- | --- | --- |
-| `adapters/cfw` | CFW: its callbacks, list screens and popups | `module.c` has the callbacks. `session.c` has the state the workers share and the worker that runs the engine reader. `screen.c` has the worker that runs the renderer. `app.h` is private to the folder |
+| `adapters/cfw` | CFW: its callbacks, list screens and popups | `module.c` has the callbacks. `session.c` has the state the workers share and the worker that runs the engine reader. That worker also keeps Service mode and the alert limits in the app's data folder. `screen.c` has the worker that runs the renderer. `app.h` is private to the folder |
 | `adapters/reader` | The engine reader, a child process, over a local socket | `live.c` starts it and tells it what to read. `telemetry.c` checks its readings and calculates boost |
 | `adapters/renderer` | CFW's graphics library and the module's socket | `renderer.c` |
 | `adapters/os` | The operating system | `os.c` |

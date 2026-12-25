@@ -33,6 +33,10 @@ No part of the graphical app has run on a head unit. These points come from read
 | Turn on Service mode, then look for `n57-collect` | Gone within a few seconds, and the row changes from *Stopping engine reading...* to *Engine reading is stopped* by itself |
 | Restart the CIC with Service mode on and open the app | *Service mode is on* above or below the menu. No `n57-collect`. Dashboards asks whether to turn it off, in a BMW popup. |
 | Use an OBD scanner with Service mode on | Connects and reads as it does without the app |
+| Set a limit in Alerts, restart the CIC and open Alerts | The row shows the same limit. Repeat after a night with the car locked. |
+| Set a maximum below the current reading with **Alert above maximum** on, restart the CIC and open the app | The warning is the first row of the menu within a few seconds, without opening Alerts |
+| Open Alerts on several starts, cold and warm | The same rows every time. If a sensor is missing on one start, its limit is gone for good: note the controller name from the CFW log. |
+| Save a limit and switch the ignition off at once | After the next start the row shows the new limit or the one before, never *Off* by mistake and never another value |
 
 ## BMW screens for Settings, Alerts and the service question
 
