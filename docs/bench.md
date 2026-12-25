@@ -1,6 +1,6 @@
 # Bench checks still to do
 
-No part of the graphical app has run on a head unit. These points come from reading the framework source or from our own choices, and only a CIC can confirm them. Test with the car parked first. Record the CFW version, firmware and screen size with each result.
+No part of the graphical app has run on a head unit. These points come from reading the framework source or from our own choices, and only a CIC can confirm them. Test with the car parked first. Record the CFW version, firmware and screen size with each result. The [installation guide](install.md) covers the first test, and [screens and controls](screens.md) what each screen should do.
 
 | Check | Expected |
 | --- | --- |
@@ -11,7 +11,7 @@ No part of the graphical app has run on a head unit. These points come from read
 | Press MENU on a dashboard, then open the app again | Same as above |
 | Reverse camera, PDC and a phone call over each screen | The overlay disappears at once and returns to the same place |
 | Tilt right and tilt left on a dashboard and on Session peaks | The next and the previous page, going round. **Tilt left has never been handled by this app.** If it does not arrive, note it: tilt right alone still reaches every page. |
-| The first dashboard, once the engine is recognized | The pages of this engine type, as in the table of the README: boost on the dial for a diesel or a petrol turbo, ignition for a petrol engine without one. Note the controller name from the CFW log if the pages are those of another type. |
+| The first dashboard, once the engine is recognized | The pages of this engine type, as in the [table of dashboards](screens.md#dashboards): boost on the dial for a diesel or a petrol turbo, ignition for a petrol engine without one. Note the controller name from the CFW log if the pages are those of another type. |
 | The first dashboard in the seconds before the engine is recognized | The pages of a diesel with `--`, then the pages of this engine. On a petrol engine, note whether the change is disturbing. |
 | Turn and push on a dashboard | Nothing changes, and nothing flickers. The CFW log has a `screen:` line with drawing and sending times every five seconds: note them. |
 | A petrol engine: tilt right until the first page returns | Two pages, or one, and the hint counts them: `1/2`, `2/2`. With one page the hint has no arrows. |

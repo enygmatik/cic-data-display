@@ -37,7 +37,7 @@ Absolute manifold pressure and target pressure are not relative boost. Pressure 
 
 ## Engine coverage
 
-The offline catalog includes 59 KWP and 19 UDS identities of selected primary engine controllers at address 12 hex. A matching entry is a candidate for evaluation. It does not establish that the vehicle has CIC High, the correct CFW runtime, a working diagnostic route or every listed sensor.
+The offline catalog includes 59 KWP and 19 UDS identities of selected primary engine controllers at address 12 hex. Looking one up needs no VIN and no connection to the car. The catalog does not restrict the app: the engine reader has [its own, larger set of profiles](engine-data.md#engine-coverage). A matching entry is a candidate for evaluation. It does not establish that the vehicle has CIC High, the correct CFW runtime, a working diagnostic route or every listed sensor.
 
 | Candidate groups | Potential dashboard readings from recorded data |
 | --- | --- |
@@ -46,7 +46,7 @@ The offline catalog includes 59 KWP and 19 UDS identities of selected primary en
 | N43, N46, N51, N52, shared N53/N54 MSD80, selected N63 and S63 | Coolant, oil and intake |
 | S65 with MSS60 | Oil and intake |
 
-Availability depends on individual recordings. Relative boost uses signal 32 when available. Otherwise it subtracts fresh atmospheric pressure from fresh manifold pressure with a matching, nonempty source tag. The catalog treats pressure coverage as a candidate only when a turbo profile has manifold and atmospheric pressure signals. Shared N53/N54 controllers use the smaller common set. Manifold pressure alone never fills the boost gauge. Gearbox temperature and battery voltage need independent sources, and the app has no sensor for them.
+Availability depends on individual recordings. Relative boost uses signal 32 when available. Otherwise it subtracts fresh atmospheric pressure from fresh manifold pressure with a matching, nonempty source tag. The catalog treats pressure coverage as a candidate only when a turbo profile has manifold and atmospheric pressure signals. Shared N53/N54 controllers use the smaller common set. Manifold pressure alone never fills the boost gauge.
 
 ### Selecting a controller
 

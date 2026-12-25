@@ -4,6 +4,8 @@ The app follows **ports and adapters**. A core holds the logic and does no I/O. 
 
 The app is two programs. The plugin module runs inside the head unit's software and holds the state. The renderer is a separate program that draws what the module sends it.
 
+See [development](development.md) for the build, the tests and the tools, and [engine data](engine-data.md) for what the reader adapter does with the car.
+
 ## Layers
 
 An arrow means "may include".
@@ -47,7 +49,7 @@ flowchart TB
 
 Every include of a project file is written from `src/`, such as `#include "core/ui.h"`, so the layer shows at the include.
 
-`<cicfw/…>` and `<n57/core.h>` come from the SDK and the engine reader that `dependencies.lock.json` pins. The tests on the computer use the same headers.
+`<cicfw/…>` and `<n57/core.h>` come from the SDK and the engine reader that `dependencies.lock.json` pins, see [dependencies](dependencies.md). The tests on the computer use the same headers.
 
 `tests/test_layers.py` holds this table and fails `make test`, with the file and line, when an include breaks it or a file sits outside these folders. `make test` also compiles the core with `src/` as its only include path, which fails if the core needs a header of CFW or of the engine reader.
 
@@ -55,7 +57,13 @@ Every include of a project file is written from `src/`, such as `#include "core/
 
 `src/core/ui.c` is a state machine over `struct Ui`. An adapter hands it an event: a key, a chosen row, an answer, a frame of readings. It changes the state and returns. It never calls an adapter. `struct Ui` is plain data, and the module sends it whole to the renderer.
 
-`src/core/readings.c` has the table of sensors from `signals.def` and writes a reading as text.
+`src/core/readings.c` has the table of sensors from `signals.def` and writes a reading as text. `signals.def` gives every sensor its name, the reader's number for it, its unit, range and lifetime. `src/core/groups.def` has the sensors of each engine type, page by page, and the page titles.
+
+## The drawing
+
+`src/drawing/` draws into a buffer in memory and knows nothing of CFW. `draw.c` has the screens, which place components, and the scale of each dial. `widgets.c` has the components, which draw what they are handed: the dial, a sensor's reading, the knob. `canvas.c` has shapes, text and icons, and the rasterizer under them.
+
+Text uses [PT Sans](../licenses/PTSans-OFL.txt) and [Arimo](../licenses/Arimo-OFL.txt), stored as outlines in `assets.h` by `.cic-dev/assets.py`. The screens follow the [UI demo](ui/ui-demo.html), see [development](development.md#ui-demo).
 
 ## The ports
 
