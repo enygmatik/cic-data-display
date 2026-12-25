@@ -43,6 +43,7 @@ static void reload(const char *path, const char *text) {
     restart_with(path, text);
     choose_row(0); eventually(DASH_PAGE);
     press_key(CICFW_KEY_BACK, 1); choose_row(2); assert(native);
+    eventually(strcmp(list[0], "No supported sensors"));
 }
 static void answer_ignored(void) {
     pthread_mutex_lock(&runtime);
