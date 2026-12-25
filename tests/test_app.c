@@ -25,6 +25,25 @@ static int renderer_folders(const char *data) {
     if (d) closedir(d);
     return n;
 }
+static int file_is(const char *path, const char *text) {
+    char found[256] = "";
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    size_t n = fread(found, 1, sizeof found - 1, f);
+    fclose(f);
+    return n == strlen(text) && !memcmp(found, text, n);
+}
+static void restart_with(const char *path, const char *text) {
+    FILE *f = fopen(path, "w");
+    assert(f && fputs(text, f) >= 0 && !fclose(f));
+    restart_app(); open_app();
+}
+/* Start again with this limits file, and open Alerts once the engine is known. */
+static void reload(const char *path, const char *text) {
+    restart_with(path, text);
+    choose_row(0); eventually(DASH_PAGE);
+    press_key(CICFW_KEY_BACK, 1); choose_row(2); assert(native);
+}
 static void answer_ignored(void) {
     pthread_mutex_lock(&runtime);
     module->event(self, CICFW_MOD_EV_ACTION, CICFW_HMI_POPUP_YES, NULL);
@@ -76,6 +95,8 @@ int main(void) {
     press_key(CICFW_KEY_PUSH, 1); press_key(CICFW_KEY_CW, 3); press_key(CICFW_KEY_PUSH, 1);
     assert(MENU_ONLY); eventually(!showing());
     choose_row(2); assert(native && row_of("Coolant: max 92 °C") == coolant);
+    char limits[64]; snprintf(limits, sizeof limits, "%s/limits", data);
+    eventually(file_is(limits, "limits 1\n1 max 92\n"));
     choose_row(coolant); eventually(showing() && LIST_PAGE); press_key(CICFW_KEY_BACK, 1); assert(MENU_ONLY); eventually(!showing());
     choose_row(1); eventually(showing() && !LIST_PAGE); assert(!SECOND_PAGE);
     press_key(CICFW_KEY_RIGHT, 1); eventually(SECOND_PAGE);
@@ -132,8 +153,37 @@ int main(void) {
     assert(!chmod(data, 0700));
     choose_row(3); choose_row(0); back_list();
     eventually(MENU_ONLY);
+    /* A limit that cannot be saved still works, and the menu says so until a save succeeds. */
+    assert(!chmod(data, 0500));
+    choose_row(2); choose_row(coolant);
+    press_key(CICFW_KEY_PUSH, 1); press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1);
+    press_key(CICFW_KEY_CW, 4); press_key(CICFW_KEY_PUSH, 1);
+    eventually(MENU_ROWS && !strcmp(label, "Alerts could not be saved"));
+    choose_row(2); assert(row_of("Coolant: max 93 °C") == coolant && file_is(limits, "limits 1\n1 max 92\n"));
+    assert(!chmod(data, 0700));
+    choose_row(coolant);
+    press_key(CICFW_KEY_PUSH, 1); press_key(CICFW_KEY_CCW, 1); press_key(CICFW_KEY_PUSH, 1);
+    press_key(CICFW_KEY_CW, 4); press_key(CICFW_KEY_PUSH, 1);
+    eventually(MENU_ONLY);
     restart_app(); open_app(); for (int i = 0; i < 20; ++i) tick();
     assert(MENU_ONLY); choose_row(0); assert(full); eventually(DASH_PAGE);
+    /* The limit is there after a restart, and an alert warns on the menu without being set again. */
+    press_key(CICFW_KEY_BACK, 1); choose_row(2); assert(native && row_of("Coolant: max 92 °C") == coolant);
+    restart_with(limits, "limits 1\n1 max 80 alert\n");
+    eventually(!strncmp(list[0], "! Coolant 92 °C, limit 80 °C", 30));
+    /* A sensor this app does not have is left out, and the file is written again without it. */
+    reload(limits, "limits 1\n99 max 5\n1 max 92\n");
+    assert(row_of("Coolant: max 92 °C") == coolant && row_of("Boost: Off") == 0);
+    eventually(file_is(limits, "limits 1\n1 max 92\n"));
+    choose_row(coolant);
+    press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1); press_key(CICFW_KEY_CW, 2); press_key(CICFW_KEY_PUSH, 1);
+    assert(MENU_ONLY); eventually(access(limits, F_OK));
+    /* A file of another version, or with a line that cannot be read, counts as no limits. */
+    reload(limits, "limits 2\n1 max 92\n");
+    assert(row_of("Coolant: Off") == coolant && !*label); eventually(access(limits, F_OK));
+    reload(limits, "limits 1\n1 max 92\n1 max\n");
+    assert(row_of("Coolant: Off") == coolant && !*label); eventually(access(limits, F_OK));
+    back_list(); choose_row(0); assert(full); eventually(DASH_PAGE);
     eventually(renderer_folders(data) == 1);
     shutdown_app(data);
     puts("Adapter and renderer lifecycle passed");

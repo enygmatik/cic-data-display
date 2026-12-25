@@ -152,11 +152,11 @@ int main(void) {
     assert(sources == before && !running(data));
     choose_row(0); answer(1); choose_row(0);
     eventually(sources == before + 1 && pixel(182, 305, 0xf04a3a) && showing());
-    press_key(CICFW_KEY_BACK, 1); choose_row(2); choose_row(2);
-    press_key(CICFW_KEY_PUSH, 1);
-    press_key(CICFW_KEY_CW, 2); press_key(CICFW_KEY_PUSH, 1);
+    /* The limit from before the restart is still there. Saving it again changes nothing. */
+    press_key(CICFW_KEY_BACK, 1); choose_row(2); assert(!strcmp(list[2], "Coolant: max 92 °C, alert"));
+    choose_row(2); press_key(CICFW_KEY_CW, 4);
     test_keep_ms = 1500;
-    press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1); assert(!full); eventually(!running(data));
+    press_key(CICFW_KEY_PUSH, 1); assert(!full); eventually(!running(data));
     before = sources;
     hot = fopen("out/hot", "w"); assert(hot); fclose(hot);
     for (int i = 0; i < 20; ++i) tick();
@@ -169,6 +169,12 @@ int main(void) {
     }
     assert(refreshes > before && !running(data));
     unlink("out/hot");
+    /* Without a limit there is no file, and the folder can go. */
+    char limits[64]; snprintf(limits, sizeof limits, "%s/limits", data);
+    assert(!access(limits, F_OK));
+    open_app(); eventually(!list_has("! Coolant")); choose_row(2); choose_row(2);
+    press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1); press_key(CICFW_KEY_CW, 2); press_key(CICFW_KEY_PUSH, 1);
+    assert(!full); eventually(access(limits, F_OK));
     shutdown_app(data);
     puts("Telemetry, alerts and live lifecycle passed");
     return 0;

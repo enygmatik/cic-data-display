@@ -2,6 +2,7 @@
 #include "adapters/os/os.h"
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,7 +27,12 @@ static int wanted(const struct App *app) {
            (app->front == SHOWN || (app->front == MENU && app->generation && app_recent(app)));
 }
 
+static void keep_limits(struct App *app);
+
+/* The reader asks this on every round, on the reader worker. Limits changed since are saved here,
+ * because that worker is busy with the reader for as long as a session lasts. */
 struct Need app_need(struct App *app) {
+    keep_limits(app);
     pthread_mutex_lock(&app->lock);
     struct Need need = {wanted(app), app->ui.page, ui_requested(&app->ui)};
     pthread_mutex_unlock(&app->lock);
@@ -100,11 +106,135 @@ static int save_service(struct App *app, int on) {
     return !close(fd) && ok;
 }
 
+/* The limits file is "limits 1", then a line for each sensor with a limit: the reader's number of
+ * the sensor, then "min <value>", "max <value>" and "alert" as they apply. Change the 1 when a
+ * stored value comes to mean something else; a file of another version counts as no limits. */
+#define LIMITS_HEAD "limits 1\n"
+enum { STORED_MAX = 64 };
+struct Stored {
+    int id;
+    struct Limit limit;
+};
+
+static int number(const char **text, int *value) {
+    char *end;
+    long n = strtol(*text, &end, 10);
+    if (end == *text || n < INT_MIN || n > INT_MAX) return 0;
+    *value = (int)n;
+    *text = end;
+    return 1;
+}
+
+static int stored_line(const char *line, struct Stored *out) {
+    memset(out, 0, sizeof *out);
+    if (!number(&line, &out->id)) return 0;
+    while (*line == ' ') {
+        struct Limit *l = &out->limit;
+        ++line;
+        if (!strncmp(line, "min ", 4) && !l->has_min && !l->has_max && !l->alert) {
+            line += 4;
+            if (!number(&line, &l->min)) return 0;
+            l->has_min = 1;
+        } else if (!strncmp(line, "max ", 4) && !l->has_max && !l->alert) {
+            line += 4;
+            if (!number(&line, &l->max)) return 0;
+            l->has_max = 1;
+        } else if (!strncmp(line, "alert", 5) && !l->alert) {
+            line += 5;
+            l->alert = 1;
+        } else {
+            return 0;
+        }
+    }
+    return !*line;
+}
+
+/* The number of limits read, or -1 for a file that cannot be read or is not in this format. */
+static int load_limits(struct App *app, struct Stored list[STORED_MAX]) {
+    char path[400], line[ROW_MAX];
+    int n = 0;
+    if (!data_file(app, "limits", path, sizeof path)) return 0;
+    FILE *f = fopen(path, "r");
+    if (!f) return errno == ENOENT ? 0 : -1;
+    if (!fgets(line, sizeof line, f) || strcmp(line, LIMITS_HEAD)) n = -1;
+    while (n >= 0 && fgets(line, sizeof line, f)) {
+        size_t length = strlen(line);
+        if (!length || line[length - 1] != '\n' || n == STORED_MAX) { n = -1; break; }
+        line[length - 1] = 0;
+        if (!stored_line(line, &list[n++])) n = -1;
+    }
+    if (ferror(f)) n = -1;
+    fclose(f);
+    return n;
+}
+
+/* The new file replaces the old one in one step, so that switching the car off during a save
+ * leaves one of the two. Without limits there is no file. */
+static int save_limits(struct App *app, const struct Limit *limits) {
+    char path[400], fresh[400];
+    int any = 0;
+    if (!data_file(app, "limits", path, sizeof path) || !data_file(app, "limits.new", fresh, sizeof fresh)) return 0;
+    for (int i = 0; i < SENSOR_COUNT; ++i) any |= limits[i].has_min || limits[i].has_max;
+    if (!any) return !unlink(path) || errno == ENOENT;
+    if (!os_data_folder(app->data)) return 0;
+    FILE *f = fopen(fresh, "w");
+    if (!f) return 0;
+    fputs(LIMITS_HEAD, f);
+    for (int i = 0; i < SENSOR_COUNT; ++i) {
+        const struct Limit *l = &limits[i];
+        if (!l->has_min && !l->has_max) continue;
+        fprintf(f, "%d", signals[i].id);
+        if (l->has_min) fprintf(f, " min %d", l->min);
+        if (l->has_max) fprintf(f, " max %d", l->max);
+        fputs(l->alert && l->has_max ? " alert\n" : "\n", f);
+    }
+    int ok = !ferror(f) && !fflush(f) && !fsync(fileno(f));
+    ok = !fclose(f) && ok;
+    ok = ok && !rename(fresh, path);
+    if (!ok) unlink(fresh);
+    return ok;
+}
+
+/* A value behind a limit that is off does not count: the editor leaves it as it was. */
+static int limits_changed(const struct App *app) {
+    if (!app->loaded) return 0;
+    if (app->rewrite) return 1;
+    for (int i = 0; i < SENSOR_COUNT; ++i) {
+        const struct Limit *a = &app->ui.limits[i], *b = &app->written[i];
+        if (a->has_min != b->has_min || a->has_max != b->has_max || a->alert != b->alert ||
+            (a->has_min && a->min != b->min) || (a->has_max && a->max != b->max)) return 1;
+    }
+    return 0;
+}
+
+/* Only the reader worker comes here, without the lock. A save that failed is not tried again
+ * until a limit changes: the status label says so, and the limits work until the CIC restarts. */
+static void keep_limits(struct App *app) {
+    struct Limit limits[SENSOR_COUNT];
+    pthread_mutex_lock(&app->lock);
+    int changed = limits_changed(app);
+    memcpy(limits, app->ui.limits, sizeof limits);
+    pthread_mutex_unlock(&app->lock);
+    if (!changed) return;
+    int saved = save_limits(app, limits);
+    pthread_mutex_lock(&app->lock);
+    memcpy(app->written, limits, sizeof limits);
+    app->rewrite = 0;
+    int redraw = app->limits_unsaved == saved && !app->closed;
+    app->limits_unsaved = !saved;
+    pthread_mutex_unlock(&app->lock);
+    if (redraw) app->refresh(app->ctx);
+}
+
 void *app_source_thread(void *arg) {
     struct App *app = arg;
     unsigned done = 0;
-    int stored = load_service(app);
+    struct Stored list[STORED_MAX];
+    int stored = load_service(app), found = load_limits(app, list);
     pthread_mutex_lock(&app->lock);
+    app->rewrite = found < 0;
+    for (int i = 0; i < found; ++i) app->rewrite |= !ui_restore(&app->ui, list[i].id, list[i].limit);
+    memcpy(app->written, app->ui.limits, sizeof app->written);
     app->reader = pthread_self();
     app->loaded = 1;
     ui_service(&app->ui, stored);
@@ -113,11 +243,17 @@ void *app_source_thread(void *arg) {
     if (stored) app->refresh(app->ctx);
     for (;;) {
         pthread_mutex_lock(&app->lock);
-        while (!app->closed && app->ui.service == stored && (!wanted(app) || app->generation == done))
+        while (!app->closed && app->ui.service == stored && !limits_changed(app) &&
+               (!wanted(app) || app->generation == done))
             pthread_cond_wait(&app->wake, &app->lock);
         int closed = app->closed, service = app->ui.service, change = service != stored;
-        if (!closed && !change) app->ui.reading = 1;
+        int limits = limits_changed(app);
+        if (!closed && !change && !limits) app->ui.reading = 1;
         pthread_mutex_unlock(&app->lock);
+        if (limits) {
+            keep_limits(app);
+            continue;
+        }
         if (change) {
             int saved = save_service(app, service);
             stored = service;

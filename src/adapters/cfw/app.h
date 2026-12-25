@@ -26,6 +26,9 @@ struct App {
     pthread_t reader;
     int loaded;
     int unsaved;
+    struct Limit written[SENSOR_COUNT];     /* the limits the file holds, as far as the reader worker knows */
+    int rewrite;                            /* the file had more in it than was loaded */
+    int limits_unsaved;
     int refused;
     int enter_pending;
     int labelled;

@@ -81,6 +81,19 @@ press('engine', 'turbo'); press('do', 'disk'); press('go', 'dash'); down(1); pus
 press('do', 'restart'); press('do', 'disk'); push(); push(); at('Dash: Engine, 1 of 2');
 assert.equal(cells(), 'Boost,Exhaust,Coolant,Intake,Lambda 1,Ignition,Oil'); press('engine', 'diesel');
 
+// Limits stay after a restart, unless they could not be saved or a different engine dropped them.
+const WARNING = '! Exhaust 328 °C, limit 305 °C';
+press('go', 'alerts'); up(40); down(1); push(); at('Alert setup'); push(); up(1); push(); up(5); push();
+down(3); push(); down(1); push(); at('Main menu'); shows(WARNING);
+press('do', 'restart'); at('BMW menu'); push(); at('Main menu'); shows(WARNING);
+up(5); push(); at('Alert'); push(); at('Main menu'); hides(WARNING);
+press('do', 'disk'); up(5); down(2); push(); at('Alerts'); up(40); down(1); push(); at('Alert setup');
+down(1); push(); down(2); push(); at('Main menu'); status(/Alerts could not be saved/);
+up(5); down(2); push(); at('Alerts'); up(40); shows('Exhaust: Off');
+press('do', 'restart'); push(); at('Main menu'); shows(WARNING); assert.doesNotMatch(parts.status.textContent, /could not be saved/);
+press('do', 'disk'); press('engine', 'turbo'); press('do', 'restart'); press('engine', 'diesel'); push(); at('Main menu'); hides(WARNING);
+up(5); down(2); push(); at('Alerts'); up(40); shows('Exhaust: Off'); shows('Coolant: 80 °C to 100 °C, alert');
+
 const pattern = /^S\((\w+), "([^"]*)", -?\d+, "([^"]*)", (\d), (-?\d+), (-?\d+),/gm;
 const catalog = [...read('src/core/signals.def').matchAll(pattern)].map(m => [m[2], m[3], ...m.slice(4, 7).map(Number)]);
 assert(catalog.length > 20);

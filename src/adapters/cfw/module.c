@@ -76,6 +76,7 @@ static void status(struct App *app) {
     const char *text = app->failed ? "Display failed. See the CFW log" :
                        app->refused ? "This screen needs a newer CFW" :
                        app->unsaved ? "Service mode could not be saved" :
+                       app->limits_unsaved ? "Alerts could not be saved" :
                        app->ui.service ? "Service mode is on" : NULL;
     if (text || app->labelled) app->host->set_message(app->ctx, text);
     app->labelled = text != NULL;
