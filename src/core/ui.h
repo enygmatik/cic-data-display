@@ -37,6 +37,7 @@ void ui_new_session(struct Ui *);
 int ui_sample(struct Ui *, const struct DashboardFrame *);
 void ui_suspend(struct Ui *);
 void ui_service(struct Ui *, int on);
+int ui_restore(struct Ui *, int id, struct Limit);
 void ui_home(struct Ui *);
 void ui_key(struct Ui *, enum UiKey, int steps, uint32_t now);
 int ui_fullscreen(const struct Ui *);

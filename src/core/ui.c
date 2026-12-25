@@ -241,6 +241,23 @@ static void push_editor(struct Ui *ui) {
     }
 }
 
+/* A limit read back from storage, under the rules of the editor. The reader's number names the
+ * sensor, so that a limit stays with its sensor when the table of sensors changes. */
+int ui_restore(struct Ui *ui, int id, struct Limit l) {
+    for (int i = 0; i < SENSOR_COUNT; ++i) {
+        int low = signals[i].min * sensor_scale(i), high = signals[i].max * sensor_scale(i);
+        if (signals[i].id != id) continue;
+        if (!l.has_min && !l.has_max) return 0;
+        if (l.has_min && (l.min < low || l.min > high)) return 0;
+        if (l.has_max && (l.max < low || l.max > high)) return 0;
+        if (l.has_min && l.has_max && l.min >= l.max) return 0;
+        ui->limits[i] = (struct Limit){l.has_min ? l.min : 0, l.has_max ? l.max : 0, !!l.has_min, !!l.has_max,
+                                       l.alert && l.has_max};
+        return 1;
+    }
+    return 0;
+}
+
 void ui_service(struct Ui *ui, int on) {
     ui->service = on;
     if (!on || !ui_fullscreen(ui)) return;

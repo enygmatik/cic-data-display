@@ -313,8 +313,31 @@ static void groups(void) {
     named(N55); at(UI_MENU, 0); assert(!ui.popup);
 }
 
+/* Limits read back from storage name their sensor by the reader's number. */
+static void stored(void) {
+    car();
+    assert(ui_restore(&ui, 1, (struct Limit){0, 100, 0, 1, 1}));
+    assert(ui.limits[COOLANT_C].max == 100 && ui.limits[COOLANT_C].has_max && !ui.limits[COOLANT_C].has_min);
+    named(N57); feed(COOLANT_C, 101, 1); assert(ui_level(&ui, COOLANT_C) == 1 && ui.popup == UI_ALERT);
+    car();
+    assert(ui_restore(&ui, 12, (struct Limit){100, 650, 1, 1, 0}));
+    assert(ui.limits[EXHAUST_C].min == 100 && ui.limits[EXHAUST_C].max == 650 && ui.limits[EXHAUST_C].has_min && !ui.limits[EXHAUST_C].alert);
+    named(N55); assert(!ui.limits[EXHAUST_C].has_max && !ui.limits[EXHAUST_C].has_min);
+    car();
+    struct Limit none[SENSOR_COUNT];
+    memcpy(none, ui.limits, sizeof none);
+    assert(!ui_restore(&ui, 99, (struct Limit){0, 100, 0, 1, 0}));       /* no such sensor */
+    assert(!ui_restore(&ui, 1, (struct Limit){0, 151, 0, 1, 0}));        /* above the range of coolant */
+    assert(!ui_restore(&ui, 1, (struct Limit){-51, 0, 1, 0, 0}));
+    assert(!ui_restore(&ui, 1, (struct Limit){90, 90, 1, 1, 0}));
+    assert(!ui_restore(&ui, 1, (struct Limit){80, 90, 0, 0, 1}));
+    assert(!memcmp(none, ui.limits, sizeof none));
+    assert(ui_restore(&ui, 1, (struct Limit){80, 0, 1, 0, 1}) && ui.limits[COOLANT_C].min == 80 && !ui.limits[COOLANT_C].alert);
+    assert(ui_restore(&ui, 32, (struct Limit){0, 250, 0, 1, 1}) && ui.limits[BOOST_CENTIBAR].max == 250);
+}
+
 int main(void) {
-    navigation(); peaks(); editor(); alerts(); service(); polling(); groups();
+    navigation(); peaks(); editor(); alerts(); service(); polling(); groups(); stored();
     puts("UI navigation, sensor groups, peaks, limits and alerts passed");
     return 0;
 }
