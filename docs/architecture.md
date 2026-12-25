@@ -1,6 +1,6 @@
 # Architecture
 
-The app follows **ports and adapters**. A core holds the logic and does no I/O. Each outside system has one adapter, and the adapters meet the core and each other only through the core's functions and two small port headers. The outside systems are the CIC Plugin Framework (CFW), the engine reader and the screen.
+The app follows **ports and adapters**. A core holds the logic and does no I/O. Each outside system has one adapter, and the adapters meet the core and each other only through the core's functions and two small port headers. The two adapters in the module also share the helpers of `adapters/os`. The outside systems are the CIC Plugin Framework (CFW), the engine reader and the screen.
 
 The app is two programs. The plugin module runs inside the head unit's software and holds the state. The renderer is a separate program that draws what the module sends it.
 
@@ -78,8 +78,8 @@ The module is built with hidden visibility and exports one function, `cicfw_modu
 ## Where a change goes
 
 - **A new sensor:** `src/core/signals.def`, then the page it appears on in `src/core/groups.def`, then its icon through `.cic-dev/assets.py`.
-- **A new screen or component:** the state in `src/core/ui.c`, the picture in `src/drawing/`.
-- **A new outside system:** a new folder under `src/adapters/`, a port header if another adapter must reach it, and a row in the table of `tests/test_layers.py`.
+- **A new screen or component:** the state in `src/core/ui.c`, the picture in `src/drawing/`. The renderer skips a snapshot when `draw_inputs` in `src/drawing/draw.c` gives the same result as for the last one drawn, so a screen that shows readings must keep them there. Draw the screen in `tests/test_draw.c`, which fails when `draw_inputs` clears a reading the screen shows.
+- **A new outside system:** a new folder under `src/adapters/`, a port header if another adapter must reach it, and a row in the table of `tests/test_layers.py`. If it has an SDK, add the SDK's folder to `SDK` in that test, or every adapter may include its headers. Add the new sources to the lists in `Makefile` and `.cic-dev/compile.sh`.
 
 ## Known exception
 
