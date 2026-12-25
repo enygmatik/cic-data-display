@@ -34,6 +34,8 @@ def violations(root):
             bracket, header = match.groups()
             if bracket == '"':
                 allowed = header.rsplit("/", 1)[0] in folders and (root / header).is_file()
+            elif (root / header).is_file():
+                allowed = False     # a project file is included in quotes, where its folder is checked
             elif header.startswith(SDK):
                 allowed = header in sdk
             else:
@@ -74,6 +76,8 @@ class LayerTests(unittest.TestCase):
                          ["adapters/reader/live.c:4: may not include adapters/cfw/app.h"])
         self.assertEqual(self.tree({"adapters/reader/live.c": "#include <cicfw/module.h>\n"}),
                          ["adapters/reader/live.c:1: may not include cicfw/module.h"])
+        self.assertEqual(self.tree({"adapters/reader/live.c": "#include <adapters/cfw/app.h>\n"}),
+                         ["adapters/reader/live.c:1: may not include adapters/cfw/app.h"])
 
     def test_a_file_outside_the_layers_and_an_include_not_from_src(self):
         self.assertEqual(self.tree({"extra.c": ""}), ["extra.c: not in the folder of a layer"])

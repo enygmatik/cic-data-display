@@ -73,7 +73,7 @@ A port is a header of functions. Each has one implementation per program, chosen
 
 One lock guards everything in `struct App`. A worker never holds it while it calls CFW's `refresh`, because CFW then asks for the rows on that same thread.
 
-The module is built with hidden visibility and exports one function, `cicfw_module_query`. A function shared between the files of an adapter carries the adapter's prefix, such as `app_` or `os_`.
+The module is built with hidden visibility and exports one function, `cicfw_module_query`.
 
 ## Where a change goes
 

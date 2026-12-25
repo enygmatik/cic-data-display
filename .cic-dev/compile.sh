@@ -22,6 +22,10 @@ check 'Data:.*little endian' report.txt
 check 'Machine:.*SuperH' report.txt
 check 'Type:.*DYN' report.txt
 check 'FUNC +GLOBAL +DEFAULT +[0-9]+ +cicfw_module_query$' report.txt
+if grep -E 'FUNC +GLOBAL +DEFAULT +[0-9]+ ' report.txt | grep -v ' cicfw_module_query$'; then
+    echo "Unexpected export" >&2
+    exit 1
+fi
 libraries report.txt 'c|socket'
 qnx6-sh4-gcc $flags -O2 /src/adapters/renderer/renderer.c /src/drawing/draw.c /src/drawing/gauges.c /src/drawing/widgets.c /src/drawing/canvas.c /src/core/ui.c /src/core/readings.c \
     -Wl,--hash-style=sysv -lsocket -lm -o renderer.tmp
