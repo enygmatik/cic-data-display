@@ -33,8 +33,8 @@ const el=id=>document.getElementById(id);
 const MENU=['Dashboards','Session peaks','Alerts','Settings'];
 const LINKS=['','Finding the engine...','Diagnosis not available','No answer. Ignition on?','Lost. Reconnecting...','Engine not supported','Stopped. Reopen app'];
 /* service: saved service mode. stopping: the reader is still closing. idle: a minute passed in the BMW menu.
-   kept: the limits on the disk. tried: the limits of the last save, which fails on a read-only disk. */
-let service=false,saved=false,stopping=false,idle=false,link=0,full=false,unsaved=false,kept='',tried='',lost=false;
+   onDisk: the limits on the disk. tried: the limits of the last save, which fails on a read-only disk. */
+let service=false,saved=false,stopping=false,idle=false,link=0,full=false,unsaved=false,onDisk='',tried='',limitsUnsaved=false;
 const S=M.data;const by=n=>S.find(s=>s.name===n);
 const VISIBLE=8,ROWH=52,TOP=62;
 let mode,page,focus,temp,peaks,limits,sensor,draft,edit,popup,acked,note,shown;
@@ -61,7 +61,7 @@ const reading=()=>!service&&!stopping&&!idle&&!link;
 const val=s=>!reading()||!has(s)?null:s.name==='Coolant'?temp:s.value;
 const fmt=(s,v)=>v===null?'--':(s.name==='Regeneration'?(v?'ON':'OFF'):v.toFixed(s.decimals)+(s.unit?' '+s.unit:''));
 function reset(){service=saved=stopping=idle=full=unsaved=false;link=0;mode='dash';page=focus=0;temp=92;sensor=by('Coolant');popup=edit=null;acked={};note='';
- limits=Object.fromEntries(S.map(s=>[s.name,{min:null,max:null,alert:false}]));limits.Coolant={min:80,max:100,alert:true};kept=tried=JSON.stringify(limits);lost=false;
+ limits=Object.fromEntries(S.map(s=>[s.name,{min:null,max:null,alert:false}]));limits.Coolant={min:80,max:100,alert:true};onDisk=tried=JSON.stringify(limits);limitsUnsaved=false;
  peaks=Object.fromEntries(S.map(s=>[s.name,s.value]));Object.assign(peaks,{Exhaust:612,Boost:1.42,Coolant:97})}
 const color=s=>{const l=limits[s.name],v=val(s);return v===null?'':l.min!==null&&v<l.min?'#2a74d8':l.max!==null&&v>l.max?'#c4281a':''};
 /* Only a maximum ever notifies. A minimum is color only. */
@@ -207,7 +207,7 @@ function describe(){
  return{exit:['BMW menu','You left the app. Push on Engine Data Display to open it again.'],menu:['Main menu','Push opens a section, Back leaves the app. A high value shows as the first row of every BMW list, because an app cannot open a dialog over one by itself.'],
  dash:['Dash: '+where(),'The sensors that matter for this engine. Tilt left or right changes page. Turning and pushing do nothing here. Back opens the menu.'],peaks:['Session peaks: '+where(),'Highest values since the CIC started, for the same sensors as the dashboards. Tilt changes page. Push opens Options. Back returns to the menu.'],
  settings:['Settings','A BMW list. Push switches service mode. While it is on, the app sends nothing to the car, and this stays so after a restart.'],alerts:['Alerts','A BMW list of the sensors on the dashboards. Turn to a sensor and Push to set it up. Saved limits stay after a restart.'],editor:['Alert setup','Push a value to enter it, Push a checkbox to switch it. Only the maximum can notify; below minimum is only colored blue. Back or Cancel drops changes. Leaving ends on the main menu: the app cannot open a BMW list from a drawn screen.']}[mode]}
-const label=()=>unsaved?'Service mode could not be saved':lost?'Alerts could not be saved':service?'Service mode is on':'';
+const label=()=>unsaved?'Service mode could not be saved':limitsUnsaved?'Alerts could not be saved':service?'Service mode is on':'';
 const reader=()=>stopping?'stopping':service?'stopped by service mode':idle?'stopped, a minute after the menu opened':link===6?'ended by an error':native()?'running, for up to a minute':'running';
 /* Every change goes through here, as every reading goes through ui_sample() in the app. */
 function change(f){const before=!!warned();f();
@@ -215,12 +215,12 @@ function change(f){const before=!!warned();f();
  if(popup?.kind==='alert'&&!pending(popup.sensor))popup=null;
  if(ours())focus=Math.max(0,focus+!!warned()-before);announce();keep()}
 /* The app saves the limits whenever they differ from its last save, and does not try a failed save again. */
-function keep(){const now=JSON.stringify(limits);if(now===tried)return;tried=now;lost=full;if(!full)kept=now}
+function keep(){const now=JSON.stringify(limits);if(now===tried)return;tried=now;limitsUnsaved=full;if(!full)onDisk=now}
 let timer;
 function setService(on){clearTimeout(timer);stopping=on&&!idle;service=on;unsaved=full;if(!full)saved=on;
  if(stopping)timer=setTimeout(()=>{stopping=false;render()},1500)}
-function restart(){const s=saved,f=full,l=link,t=temp,k=kept;clearTimeout(timer);reset();service=saved=s;full=f;link=l;temp=t;popup=null;idle=true;
- limits=JSON.parse(k);kept=tried=k;peaks=Object.fromEntries(S.map(x=>[x.name,null]));
+function restart(){const s=saved,f=full,l=link,t=temp,k=onDisk;clearTimeout(timer);reset();service=saved=s;full=f;link=l;temp=t;popup=null;idle=true;
+ limits=JSON.parse(k);onDisk=tried=k;peaks=Object.fromEntries(S.map(x=>[x.name,null]));
  mode='exit';focus=1;note='Peaks are gone, as on the CIC. Saved limits stay.'}
 function announce(){if(!popup&&!native()&&warned())popup=alertBox()}
 function setEngine(e){engine=e;page=0;const kept=visible();

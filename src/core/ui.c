@@ -245,8 +245,8 @@ static void push_editor(struct Ui *ui) {
  * sensor, so that a limit stays with its sensor when the table of sensors changes. */
 int ui_restore(struct Ui *ui, int id, struct Limit l) {
     for (int i = 0; i < SENSOR_COUNT; ++i) {
-        int low = signals[i].min * sensor_scale(i), high = signals[i].max * sensor_scale(i);
         if (signals[i].id != id) continue;
+        int low = signals[i].min * sensor_scale(i), high = signals[i].max * sensor_scale(i);
         if (!l.has_min && !l.has_max) return 0;
         if (l.has_min && (l.min < low || l.min > high)) return 0;
         if (l.has_max && (l.max < low || l.max > high)) return 0;

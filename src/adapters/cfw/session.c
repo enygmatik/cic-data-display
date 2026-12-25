@@ -200,7 +200,7 @@ static int limits_changed(const struct App *app) {
     if (!app->loaded) return 0;
     if (app->rewrite) return 1;
     for (int i = 0; i < SENSOR_COUNT; ++i) {
-        const struct Limit *a = &app->ui.limits[i], *b = &app->written[i];
+        const struct Limit *a = &app->ui.limits[i], *b = &app->tried[i];
         if (a->has_min != b->has_min || a->has_max != b->has_max || a->alert != b->alert ||
             (a->has_min && a->min != b->min) || (a->has_max && a->max != b->max)) return 1;
     }
@@ -218,7 +218,7 @@ static void keep_limits(struct App *app) {
     if (!changed) return;
     int saved = save_limits(app, limits);
     pthread_mutex_lock(&app->lock);
-    memcpy(app->written, limits, sizeof limits);
+    memcpy(app->tried, limits, sizeof limits);
     app->rewrite = 0;
     int redraw = app->limits_unsaved == saved && !app->closed;
     app->limits_unsaved = !saved;
@@ -234,7 +234,7 @@ void *app_source_thread(void *arg) {
     pthread_mutex_lock(&app->lock);
     app->rewrite = found < 0;
     for (int i = 0; i < found; ++i) app->rewrite |= !ui_restore(&app->ui, list[i].id, list[i].limit);
-    memcpy(app->written, app->ui.limits, sizeof app->written);
+    memcpy(app->tried, app->ui.limits, sizeof app->tried);
     app->reader = pthread_self();
     app->loaded = 1;
     ui_service(&app->ui, stored);
@@ -247,10 +247,10 @@ void *app_source_thread(void *arg) {
                (!wanted(app) || app->generation == done))
             pthread_cond_wait(&app->wake, &app->lock);
         int closed = app->closed, service = app->ui.service, change = service != stored;
-        int limits = limits_changed(app);
-        if (!closed && !change && !limits) app->ui.reading = 1;
+        int dirty = limits_changed(app);
+        if (!closed && !change && !dirty) app->ui.reading = 1;
         pthread_mutex_unlock(&app->lock);
-        if (limits) {
+        if (dirty) {
             keep_limits(app);
             continue;
         }
