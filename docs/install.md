@@ -56,14 +56,14 @@ The installer writes `CFWINSTALL.TXT` on the stick. It is normal that it lists `
 
 1. With the stick inserted, open **Settings → CFW** and set **Logging** to **On**. The logs are needed if anything goes wrong.
 2. Open **Install and manage apps**.
-3. Select **+ CIC Data Display**. The row shows *Working...* until it finishes.
+3. Select **+ Engine Data Display**. The row shows *Working...* until it finishes.
 4. Go back and choose **Restart CIC (apply changes)**, then press again to confirm.
 5. After the restart, remove the stick.
 
 ## 4. First test, parked
 
 1. Start the engine and wait until the CIC is ready.
-2. Open **Vehicle information → CIC Data Display**. The menu appears. Push the controller on **Dashboards**. If the screen then stays empty, push once more.
+2. Open **Vehicle information → Engine Data Display**. The menu appears. Push the controller on **Dashboards**. If the screen then stays empty, push once more.
 3. Wait up to a minute. The app has to find the engine controller first. A small box at the bottom says what it is doing:
 
    | Box | Meaning |
@@ -103,7 +103,7 @@ The app only reads. It does not code, clear faults or change settings in the car
 ## Update or remove
 
 - **Update the app:** run `make usb` with a higher `version` in `plugin.ini`, prepare the stick again and insert it. CFW updates installed apps by itself.
-- **Remove the app:** **Settings → CFW → Install and manage apps → CIC Data Display → Remove**.
+- **Remove the app:** **Settings → CFW → Install and manage apps → Engine Data Display → Remove**.
 - **Remove CFW:** create an empty file `CFW/uninstall` on the stick and insert it. To delete the apps and their data too, also create an empty `CFW/uninstall_apps`. The names have no extension.
 - **The CIC restarts again and again:** this app does not start by itself, so do not open it. Remove it from the CFW menu, or remove CFW as above.
 

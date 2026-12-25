@@ -75,7 +75,7 @@ function step(s){const raw=(s.max-s.min)/250,p=10**Math.floor(Math.log10(raw));r
 const turn=(s,v,d)=>{const st=step(s);return +Math.max(s.min,Math.min(s.max,(Math.round(v/st)+d)*st)).toFixed(s.decimals)};
 /* A row: t label, box value, on checkbox, off disabled, a action. */
 function rows(){
- if(mode==='exit')return[{t:'Onboard info',a:'none'},{t:'CIC Data Display',a:'launch'}];
+ if(mode==='exit')return[{t:'Onboard info',a:'none'},{t:'Engine Data Display',a:'launch'}];
  const warn=ours()&&warned()?[{t:`! ${warned().name} ${fmt(warned(),val(warned()))}, limit ${fmt(warned(),limits[warned().name].max)}`,a:'warn'}]:[];
  if(mode==='menu')return[...warn,...MENU.map((t,a)=>({t,a}))];
  if(mode==='settings')return[...warn,{t:service?(stopping?'Service mode: On. Stopping engine reading...':'Service mode: On. Engine reading is stopped'):'Service mode: Off',a:'service'}];
@@ -128,7 +128,7 @@ function parentList(head,items,active){const st=Math.max(0,Math.min(active-3,ite
  ${items.slice(st,st+7).map((r,i)=>T(196,107+i*58,r,34,'#8995a3')+(i+st===active?`<path d="M158 ${97+i*58}l8 11 14-24" fill="none" stroke="#b9c6d3" stroke-width="4"/>`:'')).join('')}
  <path d="M0 0H30Q105 240 50 480H0Z" fill="#1b222b"/><path d="M30 -4Q105 240 50 484" fill="none" stroke="url(#darc)" stroke-width="7"/><circle cx="66" cy="268" r="38" fill="#141a22" stroke="#5a6d80" stroke-width="6"/><path d="M50 275a17 17 0 0 1 34 0M67 275l9-13" fill="none" stroke="#a9bccd" stroke-width="4"/>`}
 function root(list){let rings='';for(let i=0;i<19;i++)rings+=`<ellipse cx="150" cy="520" rx="${70+i*25}" ry="${60+i*22}" fill="none" stroke="#dcebf8" stroke-opacity=".28" stroke-width="3"/>`;
- return panel('<rect width="450" height="480" fill="url(#skin)"/>'+rings,{exit:'Vehicle information',menu:'CIC Data Display',alerts:'Alerts',settings:'Settings'}[mode],list,focus)}
+ return panel('<rect width="450" height="480" fill="url(#skin)"/>'+rings,{exit:'Vehicle information',menu:'Engine Data Display',alerts:'Alerts',settings:'Settings'}[mode],list,focus)}
 function icon(s,x,y,k){return`<g transform="translate(${x} ${y}) scale(${k})">${s.icon}</g>`}
 // A reading is its icon, value and unit in one line. The readings of a column start on one vertical line:
 // the widest is centered and the others start where it starts, as in src/drawing/draw.c
@@ -203,7 +203,7 @@ const where=()=>layout().pages[page].title+', '+(page+1)+' of '+layout().pages.l
 function describe(){
  if(popup)return{alert:['Alert','Opens by itself over any of our screens. Push or Back confirms it and returns to exactly where you were.'],options:['Peaks options','Push resets the peaks at once. Back closes.'],service:['Service mode','A BMW popup. Back keeps service mode on. After Turn off you are on the menu again: choose the screen once more.'],error:['Invalid limits','Push or Back returns to your unsaved values.']}[popup.kind];
  if(edit)return['Entering a value','Turn to change the value, Push to accept, Back to restore the old value.'];
- return{exit:['BMW menu','You left the app. Push on CIC Data Display to open it again.'],menu:['Main menu','Push opens a section, Back leaves the app. A high value shows as the first row of every BMW list, because an app cannot open a dialog over one by itself.'],
+ return{exit:['BMW menu','You left the app. Push on Engine Data Display to open it again.'],menu:['Main menu','Push opens a section, Back leaves the app. A high value shows as the first row of every BMW list, because an app cannot open a dialog over one by itself.'],
  dash:['Dash: '+where(),'The sensors that matter for this engine. Tilt left or right changes page. Turning and pushing do nothing here. Back opens the menu.'],peaks:['Session peaks: '+where(),'Highest values since the CIC started, for the same sensors as the dashboards. Tilt changes page. Push opens Options. Back returns to the menu.'],
  settings:['Settings','A BMW list. Push switches service mode. While it is on, the app sends nothing to the car, and this stays so after a restart.'],alerts:['Alerts','A BMW list of the sensors on the dashboards. Turn to a sensor and Push to set it up.'],editor:['Alert setup','Push a value to enter it, Push a checkbox to switch it. Only the maximum can notify; below minimum is only colored blue. Back or Cancel drops changes. Leaving ends on the main menu: the app cannot open a BMW list from a drawn screen.']}[mode]}
 const label=()=>unsaved?'Service mode could not be saved':service?'Service mode is on':'';

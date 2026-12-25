@@ -48,7 +48,7 @@ class UsbFolderTests(unittest.TestCase):
         self.assertTrue((self.usb / "NOTICE.md").is_file())
         manifest = (app / "plugin.ini").read_text().splitlines()
         self.assertIn("id=cic-data-display", manifest)
-        self.assertIn("name=CIC Data Display", manifest)
+        self.assertIn("name=Engine Data Display", manifest)
         for name in ("n57-collect", "renderer"):
             self.assertTrue(os.access(app / name, os.X_OK))
         for name in FILES:

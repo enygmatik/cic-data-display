@@ -1,6 +1,6 @@
 # cic-data-display
 
-A read-only display of engine data for BMW CIC High, using the [CIC Plugin Framework](https://github.com/josemalm32/cic-plugin-framework). It appears as **Vehicle information → CIC Data Display**. The readings come from the car's engine controller, see [engine data](docs/engine-data.md). The app has not run on a head unit yet.
+A read-only display of engine data for BMW CIC High, using the [CIC Plugin Framework](https://github.com/josemalm32/cic-plugin-framework). It appears as **Vehicle information → Engine Data Display**. The readings come from the car's engine controller, see [engine data](docs/engine-data.md). The app has not run on a head unit yet.
 
 ## Put it on the car
 
