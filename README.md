@@ -119,6 +119,20 @@ GitHub Actions runs the tests, for which it downloads the pinned SDK and reader,
 
 The build requires ELF32 little-endian SuperH, an exported module query and only QNX system libraries. This cannot prove that the app works on the head unit.
 
+## Releases
+
+Releases are not made in this repository, because GitHub adds the source code to every release of the repository it is made in. The stick files go to [cic-data-display-releases](https://github.com/enygmatik/cic-data-display-releases), which holds only a README and the notices. Here a version gets a tag and nothing else.
+
+```sh
+make usb                                        # tests, then builds usb/ from the current commit
+V=$(sed -n 's/^version=//p' plugin.ini)
+(cd usb && zip -q -r -X "../out/cic-data-display-$V-usb.zip" . -x '*.DS_Store')
+git tag -a "v$V" -m "Engine Data Display $V" && git push origin "v$V"
+gh release create "v$V" "out/cic-data-display-$V-usb.zip" --repo enygmatik/cic-data-display-releases --title "Engine Data Display $V" --notes "..."
+```
+
+When `NOTICE.md` or `LICENSE.md` changes, copy it to that repository too.
+
 ## Vehicle data
 
 Run `make engines` to list the 78 primary controller identities and their potential dashboard readings. The [offline ECU lookup](docs/vehicle-data.md#engine-coverage) covers selected diesel and petrol profiles, including M57N2. It does not require a VIN or a connection to the car.
