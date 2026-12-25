@@ -27,7 +27,7 @@ if grep -E 'FUNC +GLOBAL +DEFAULT +[0-9]+ ' report.txt | grep -v ' cicfw_module_
     exit 1
 fi
 libraries report.txt 'c|socket'
-qnx6-sh4-gcc $flags -O2 /src/adapters/renderer/renderer.c /src/drawing/draw.c /src/drawing/gauges.c /src/drawing/widgets.c /src/drawing/canvas.c /src/core/ui.c /src/core/readings.c \
+qnx6-sh4-gcc $flags -O2 /src/adapters/renderer/renderer.c /src/drawing/draw.c /src/drawing/widgets.c /src/drawing/canvas.c /src/core/ui.c /src/core/readings.c \
     -Wl,--hash-style=sysv -lsocket -lm -o renderer.tmp
 qnx6-sh4-readelf -h -l -d --dyn-syms -W renderer.tmp > renderer.txt
 check 'Machine:.*SuperH' renderer.txt

@@ -14,7 +14,7 @@ HOST_FLAGS = -Wall -Wextra -Werror -DHOST_TEST -Isrc -Itests/host
 HEADERS = $(shell find src tests/host -name '*.h' -o -name '*.def') Makefile
 SHARED = src/core/ui.c src/core/readings.c
 MODULE = src/adapters/cfw/module.c src/adapters/cfw/session.c src/adapters/cfw/screen.c
-DRAWING = src/drawing/draw.c src/drawing/gauges.c src/drawing/widgets.c src/drawing/canvas.c
+DRAWING = src/drawing/draw.c src/drawing/widgets.c src/drawing/canvas.c
 BINARIES = out/test_rows out/test_ui out/test_widgets out/test_draw out/test_app out/test_live out/frame out/screens
 
 out/%:

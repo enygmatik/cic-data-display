@@ -132,6 +132,14 @@ static void announce(struct Ui *ui) {
     ui->alert_sensor = i;
 }
 
+static const struct { const char *name; int screen, reads_engine; } menu[MENU_ROWS] = {
+    {"Dashboards", UI_DASH, 1}, {"Session peaks", UI_PEAKS, 1}, {"Alerts", UI_ALERTS, 1}, {"Settings", UI_SETTINGS, 0}};
+
+void ui_home(struct Ui *ui) {
+    ui->screen = UI_MENU;
+    ui->popup = UI_NONE;
+}
+
 static void show(struct Ui *ui, int screen, int focus) {
     ui->screen = screen;
     ui->focus = focus;
@@ -300,10 +308,9 @@ static int limits(char *out, int pos, const struct Ui *ui, int i) {
 
 /* CFW takes a limited number of rows. A longer Alerts list continues behind its last row. */
 int ui_rows(struct Ui *ui, char rows[][ROW_MAX], int max) {
-    static const char *const names[] = {"Dashboards", "Session peaks", "Alerts", "Settings"};
     int list[SENSOR_COUNT], n = 0, i = next_alert(ui);
     if (!rows || max <= 0) return 0;
-    ui->menu_alert = i >= 0 && max > (ui->screen == UI_MENU ? 4 : 1) ? i + 1 : 0;
+    ui->menu_alert = i >= 0 && max > (ui->screen == UI_MENU ? MENU_ROWS : 1) ? i + 1 : 0;
     if (ui->menu_alert) {
         int pos = append_text(rows[n], 0, "! ");
         pos = append_text(rows[n], pos, signals[i].name);
@@ -328,13 +335,12 @@ int ui_rows(struct Ui *ui, char rows[][ROW_MAX], int max) {
         if (!total) append_text(rows[n++], 0, "No supported sensors");
         else if (total > room) append_text(rows[n++], 0, ui->focus + ui->listed < total ? "More sensors" : "First sensors");
     } else {
-        for (int k = 0; k < 4 && n < max; ++k) append_text(rows[n++], 0, names[k]);
+        for (int k = 0; k < MENU_ROWS && n < max; ++k) append_text(rows[n++], 0, menu[k].name);
     }
     return n;
 }
 
 void ui_select(struct Ui *ui, int row) {
-    static const int screens[] = {UI_DASH, UI_PEAKS, UI_ALERTS, UI_SETTINGS};
     int list[SENSOR_COUNT];
     if (ui_fullscreen(ui)) return;
     ui->popup = UI_NONE;
@@ -357,10 +363,10 @@ void ui_select(struct Ui *ui, int row) {
         ui->sensor = list[ui->focus + row];
         ui->draft = ui->limits[ui->sensor];
         show(ui, UI_EDITOR, ui->draft.has_max ? UI_MAX_AT : UI_MAX_ON);
-    } else if (row >= 0 && row <= 3) {
+    } else if (row >= 0 && row < MENU_ROWS) {
         ui->page = 0;
-        if (ui->service && row < 3) ui->popup = UI_SERVICE;
-        else show(ui, screens[row], 0);
+        if (ui->service && menu[row].reads_engine) ui->popup = UI_SERVICE;
+        else show(ui, menu[row].screen, 0);
     }
     announce(ui);
 }

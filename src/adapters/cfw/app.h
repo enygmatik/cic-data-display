@@ -6,7 +6,6 @@
 #include <pthread.h>
 #include <stdint.h>
 
-/* Private to the CFW adapter. One lock guards everything in struct App. */
 enum Front { MENU, SHOWN, INTERRUPTED };
 
 struct App {
@@ -28,7 +27,7 @@ struct App {
     int loaded;
     int unsaved;
     int refused;
-    int then;
+    int enter_pending;
     int labelled;
     char identity[192];
     char menu[CICFW_ROW_MAX];

@@ -16,7 +16,7 @@ flowchart TB
   end
   subgraph rendererprog [Renderer program]
     rend[adapters/renderer<br/>snapshot in, CFW graphics out]
-    drawing[drawing<br/>canvas, widgets, gauges, draw]
+    drawing[drawing<br/>canvas, widgets, draw]
   end
   os[adapters/os<br/>time, child processes, channels]
   ports[ports<br/>source.h, transport.h]
@@ -60,7 +60,7 @@ Every include of a project file is written from `src/`, such as `#include "core/
 A port is a header of functions. Each has one implementation per program, chosen when the program is linked. The tests link `tests/host/source.c` in place of the reader adapter.
 
 - `src/ports/source.h` is between the CFW adapter and the reader adapter. The reader asks what to read (`app_need`) and hands over readings (`app_publish`, `app_link`). The module starts a reading session (`source_session`).
-- `src/ports/transport.h` is the message from the module to the renderer: one datagram with the whole `struct Ui`. Change `SCREEN_VERSION` whenever the layout of `struct Ui` changes.
+- `src/ports/transport.h` is the message from the module to the renderer: one datagram with the whole `struct Ui`. Change `SCREEN_VERSION` whenever the layout of `struct Ui` changes; the header fails to compile when its size does. It also names the two sockets and the arguments the renderer is started with.
 
 ## The adapters
 
@@ -71,7 +71,7 @@ A port is a header of functions. Each has one implementation per program, chosen
 | `adapters/renderer` | CFW's graphics library and the module's socket | `renderer.c` |
 | `adapters/os` | The operating system | `os.c` |
 
-One lock guards everything in `struct App`. A worker never holds it while it calls CFW's `refresh`, because CFW then asks for the rows on that same thread.
+One lock guards everything in `struct App` that changes after `start`. What `start` copies from CFW (its folders, the graphics library and CFW's functions) never changes and is read without it. A worker never holds it while it calls CFW's `refresh`, because CFW then asks for the rows on that same thread.
 
 The module is built with hidden visibility and exports one function, `cicfw_module_query`.
 
@@ -89,4 +89,4 @@ The core knows three things about the engine reader's wire format:
 - `src/core/ui.c` tells the engine type from the reader's identity text.
 - `struct Ui.capabilities` and `ui_requested` use the reader's bit mask.
 
-Moving these to the reader adapter changes `struct Ui` and with it the message to the renderer, so it has not been done.
+Moving the first and the last to the reader adapter changes `struct Ui` and with it the message to the renderer, so it has not been done. The engine type could move without that, but it is tested where it is and moving it adds to the port.

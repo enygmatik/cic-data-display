@@ -45,7 +45,7 @@ const CAR_HAS={diesel:n=>!['Ignition','Lambda 1','Lambda 2','Wastegate','Fuel su
  turbo:n=>['Boost','Coolant','Oil','Manifold','Ambient','Intake','Airflow','Ignition','Lambda 1'].includes(n),
  aspirated:n=>['Coolant','Oil','Manifold','Intake','Ignition','Lambda 1','Lambda 2'].includes(n)};
 let engine='diesel';
-// The ends of each dial's scale, in the fixed point of the reading, as in src/drawing/dials.def
+// The ends of each dial's scale, in the fixed point of the reading, as in src/drawing/draw.c
 const DIALS={Boost:{min:0,max:350},Ignition:{min:-200,max:600}};
 // The step between two numbers of a face: the smallest of 1, 2, 5, 10... that crosses the scale in four steps or fewer.
 function dialStep(min,max){let step=1;for(let turn=0;step*4<max-min;turn++)step=turn%3===1?step/2*5:step*2;return step}

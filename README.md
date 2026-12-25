@@ -69,8 +69,7 @@ The code follows ports and adapters: a core without I/O, and one adapter for eac
 | `adapters/cfw/session.c`, `adapters/cfw/screen.c` | The two workers: one runs the engine reader, one runs the drawing program |
 | `adapters/reader/live.c`, `adapters/reader/telemetry.c` | Starts the engine reader and tells it what to read; checks its readings and calculates boost |
 | `adapters/os/os.c` | Time, child processes and channels |
-| `adapters/renderer/renderer.c`, `drawing/draw.c` | Separate drawing program: the screens, which place components |
-| `drawing/dials.def`, `drawing/gauges.c` | The dials of the app and the scale of each |
+| `adapters/renderer/renderer.c`, `drawing/draw.c` | Separate drawing program: the screens, which place components, and the scale of each dial |
 | `drawing/widgets.c` | Components that draw what they are handed: the dial, a sensor's reading, the knob |
 | `drawing/canvas.c` | Shapes, text and icons, and the rasterizer under them |
 

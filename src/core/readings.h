@@ -4,7 +4,6 @@
 
 enum TemperatureUnit { CELSIUS, FAHRENHEIT };
 enum { MAX_DASHBOARDS = 3 };
-/* A row of text with its terminator. The CFW adapter checks that CFW gives a row the same length. */
 enum { ROW_MAX = 64 };
 enum Sensor {
 #define S(symbol, ...) symbol,

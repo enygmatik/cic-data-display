@@ -1,5 +1,4 @@
 #include "drawing/draw.h"
-#include "drawing/gauges.h"
 #include "drawing/widgets.h"
 #include <math.h>
 #include <stdlib.h>
@@ -12,8 +11,6 @@ static void divider(float x, float y) {
 
 static int under_panel(const struct Ui *ui, float left) { return ui->popup && left >= 450; }
 
-/* The readings of a column start on one vertical line, so the eye goes straight down the icons.
- * The widest reading is centered in the column and the others start where it starts. */
 static void column(const struct Ui *ui, const int *sensors, const float *middles, int n, float left, int peak) {
     const struct DashboardFrame *f = peak ? &ui->peaks : &ui->now;
     float widest = 0;
@@ -27,7 +24,7 @@ static void column(const struct Ui *ui, const int *sensors, const float *middles
         indicator(sensors[i], f->sensors[sensors[i]], f->unit, peak ? 0 : ui_level(ui, sensors[i]), left, middles[i], inset);
 }
 
-static void helper(const struct Ui *ui, int peak) {
+static void page_hint(const struct Ui *ui, int peak) {
     char page[4] = {(char)('1' + ui->page), '/', (char)('0' + ui_pages(ui)), 0};
     boxed(38, 418, 112, 50, 0x07090d, 1.5f, 0x4a5563);
     circle(38, 443, 31, solid(0x07090d, 1));
@@ -45,8 +42,10 @@ static void helper(const struct Ui *ui, int peak) {
 }
 
 static const char *link_text(const struct Ui *ui) {
-    static const char *const texts[] = {"", "Finding the engine...", "Diagnosis not available", "No answer. Ignition on?",
-                                        "Lost. Reconnecting...", "Engine not supported", "Stopped. Reopen app"};
+    static const char *const texts[] = {
+        [LINK_OK] = "", [LINK_SEARCHING] = "Finding the engine...", [LINK_NO_SERVICE] = "Diagnosis not available",
+        [LINK_NO_ANSWER] = "No answer. Ignition on?", [LINK_LOST] = "Lost. Reconnecting...",
+        [LINK_UNSUPPORTED] = "Engine not supported", [LINK_STOPPED] = "Stopped. Reopen app"};
     return texts[ui->link];
 }
 
@@ -60,6 +59,20 @@ static void link_box(const struct Ui *ui) {
 }
 
 enum { LEFT_COLUMN = 162, RIGHT_COLUMN = 802, ABOVE_HINT = 416 };
+
+/* The sensors that have a dial, and the ends of its scale in the fixed point of the reading. */
+static const struct Scale { int sensor, min, max; } scales[] = {{BOOST_CENTIBAR, 0, 350}, {ADVANCE, -200, 600}};
+
+static void sensor_dial(const struct Ui *ui, int sensor, float x, float y, float size) {
+    const struct Signal *s = &signals[sensor];
+    struct Reading r = ui->now.sensors[sensor];
+    for (unsigned i = 0; i < sizeof scales / sizeof *scales; ++i) {
+        if (scales[i].sensor != sensor) continue;
+        struct Dial d = {s->name, r.value, r.valid, scales[i].min, scales[i].max, {s->decimals, s->unit}, ui_level(ui, sensor), x, y, size};
+        dial(&d);
+        return;
+    }
+}
 
 static void grid(const struct Ui *ui, int peak) {
     int list[MAX_PLACES], n = ui_places(ui, ui->page, list);
@@ -112,14 +125,16 @@ static void dashboard(const struct Ui *ui, int peak) {
         }
         column(ui, &shows[3], right, 4, RIGHT_COLUMN, 0);
     }
-    helper(ui, peak);
+    page_hint(ui, peak);
     if (!peak) link_box(ui);
 }
+
+enum Check { NO_CHECK, UNCHECKED, CHECKED };
 
 struct Row {
     const char *label;
     char value[ROW_MAX];
-    int boxed, check, off, info;    /* check: 0 none, 1 clear, 2 set */
+    int boxed, check, off, info;
 };
 
 static void arc_line(float from, float mid, float to, float width, struct Paint paint) {
@@ -148,7 +163,7 @@ static void connector(float y, float x) {
     circle(px, py, 6, solid(ORANGE, 1));
 }
 
-enum { SHOWN = 8, ROW = 52, FIRST = 62, LEFT = 482, RIGHT = 1196 };
+enum { PANEL_ROWS = 8, ROW = 52, FIRST = 62, LEFT = 482, RIGHT = 1196 };
 
 static void panel_row(const struct Row *r, int slot, int focused, int editing) {
     float y = (float)(FIRST + slot * ROW), x = LEFT + 22;
@@ -156,7 +171,7 @@ static void panel_row(const struct Row *r, int slot, int focused, int editing) {
     if (focused) rect(425, y, RIGHT - 425, ROW - 2, fade(y, y + ROW - 2, 0x4b5768, 0x222935));
     if (r->check) {
         boxed(x, y + 14, 26, 26, 0x10151c, 3, ink);
-        if (r->check == 2) tick(x + 5, y + 25, ink, 5);
+        if (r->check == CHECKED) tick(x + 5, y + 25, ink, 5);
         x += 44;
     }
     text(PANEL_FONT, x, y + 38, r->label, 35, 0, ink);
@@ -186,8 +201,8 @@ static void panel(const char *title, const char *clock, const struct Row *rows, 
     text(PANEL_FONT, 462, 39, title, 33, 0, 0xe6f0fa);
     boxed(753, 9, 450, 38, 0x0d1219, 2, 0x5c6c7e);
     text(PANEL_FONT, 795, 39, clock ? clock : "--:--", 31, 0, 0xe6f0fa);
-    arc_line(362, 440, 378, 9, sheen(-4, 488, 1));
-    for (int i = 1; i < SHOWN; ++i)
+    arc_line(PANEL_TOP, PANEL_PULL, PANEL_BOTTOM, 9, sheen(-4, 488, 1));
+    for (int i = 1; i < PANEL_ROWS; ++i)
         rect(425, (float)(FIRST + i * ROW - 1), RIGHT - 425, 2, solid(0x8b99aa, .3f));
     for (int i = 0; i < shown; ++i) panel_row(&rows[i], i, i == focus && !rows[i].info, editing);
     controller();
@@ -226,7 +241,8 @@ static void value(struct Row *r, int sensor, int number, int valid, enum Tempera
 
 static void editor(const struct Ui *ui, const char *clock) {
     static const char *const labels[UI_FIELDS] = {
-        "Maximum at:", "Maximum", "Minimum at:", "Minimum", "Alert above maximum", "Save", "Cancel"};
+        [UI_MAX_AT] = "Maximum at:", [UI_MAX_ON] = "Maximum", [UI_MIN_AT] = "Minimum at:", [UI_MIN_ON] = "Minimum",
+        [UI_NOTIFY] = "Alert above maximum", [UI_SAVE] = "Save", [UI_CANCEL] = "Cancel"};
     const char *names[SENSOR_COUNT];
     const struct Limit *d = &ui->draft;
     struct Row rows[UI_FIELDS];
@@ -243,9 +259,9 @@ static void editor(const struct Ui *ui, const char *clock) {
     rows[UI_MAX_AT].boxed = rows[UI_MIN_AT].boxed = 1;
     value(&rows[UI_MAX_AT], ui->sensor, d->max, d->has_max, ui->now.unit);
     value(&rows[UI_MIN_AT], ui->sensor, d->min, d->has_min, ui->now.unit);
-    rows[UI_MAX_ON].check = 1 + d->has_max;
-    rows[UI_MIN_ON].check = 1 + d->has_min;
-    rows[UI_NOTIFY].check = 1 + (d->alert && d->has_max);
+    rows[UI_MAX_ON].check = UNCHECKED + d->has_max;
+    rows[UI_MIN_ON].check = UNCHECKED + d->has_min;
+    rows[UI_NOTIFY].check = UNCHECKED + (d->alert && d->has_max);
     parent(names, n, current);
     panel(signals[ui->sensor].name, clock, rows, UI_FIELDS, ui->focus, ui->editing);
 }
@@ -261,15 +277,15 @@ static void popup(const struct Ui *ui, const char *clock) {
     const char *title;
     int n = 2, focus = 1;
     memset(rows, 0, sizeof rows);
-    rows[0].info = 1;
     if (ui->popup == UI_OPTIONS) {
         title = "Options";
         rows[0].label = "Reset peaks";
-        rows[0].info = focus = 0;
+        focus = 0;
         n = 1;
     } else {
         title = signals[ui->sensor].name;
         rows[0].label = "Minimum must be below maximum";
+        rows[0].info = 1;
         rows[1].label = "OK";
     }
     dim();
@@ -305,7 +321,7 @@ static void warning(const struct Ui *ui) {
     const float lead[3][2] = {{128, 132}, {134, 118}, {146, 118}};
     int i = ui->alert_sensor;
     char line[ROW_MAX];
-    float strip[27][2] = {{0, 0}}, curve[49][2];
+    float strip[27][2] = {{0, 0}}, arc[49][2];
     rect(0, 0, WIDTH, HEIGHT, solid(0x11131c, 1));
     for (int k = 0; k <= 24; ++k) {
         float t = (float)k / 24;
@@ -323,10 +339,10 @@ static void warning(const struct Ui *ui) {
             float x = -70 + (float)(40 + k * 13) * cosf(angle), y = 560 + (float)(130 + k * 30) * sinf(angle);
             t = y / HEIGHT;
             if (x < 0 || y < 0 || y > HEIGHT || x > 36 + 144 * t * (1 - t)) continue;
-            curve[n][0] = x;
-            curve[n++][1] = y;
+            arc[n][0] = x;
+            arc[n++][1] = y;
         }
-        if (n > 1) stroke((const float (*)[2])curve, n, 3, 0);
+        if (n > 1) stroke((const float (*)[2])arc, n, 3, 0);
     }
     fill(solid(0x8fa3b5, .3f));
     arc_line(42, 114, 42, 9, sheen(-4, 488, 1));
@@ -350,6 +366,17 @@ static void warning(const struct Ui *ui) {
     text(PANEL_FONT, 244, 194, line, 38, 0, 0xf1f5f9);
     text(PANEL_FONT, 244, 242, "You set this limit in CIC Data Display.", 38, 0, 0xf1f5f9);
     text(PANEL_FONT, 244, 290, "It is not a BMW warning.", 38, 0, 0xf1f5f9);
+}
+
+void draw_inputs(const struct Ui *ui, struct Ui *shown) {
+    int alert = ui->popup == UI_ALERT;
+    memcpy(shown, ui, sizeof *shown);
+    for (int i = 0; i < SENSOR_COUNT; ++i) {
+        struct Reading *now = &shown->now.sensors[i], *peak = &shown->peaks.sensors[i];
+        now->stamp = peak->stamp = 0;
+        if (alert ? i != ui->alert_sensor : ui->screen != UI_DASH) memset(now, 0, sizeof *now);
+        if (alert || ui->screen != UI_PEAKS) memset(peak, 0, sizeof *peak);
+    }
 }
 
 void draw_ui(const struct Ui *ui, const char *clock, unsigned char *bgra, int width, int height) {

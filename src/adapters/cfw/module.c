@@ -9,7 +9,7 @@
 
 enum { NEEDED = CICFW_HOST_CAP_KEY | CICFW_HOST_CAP_VISIBILITY };
 enum { UNITS_MODEL = 239 };
-/* CFW's rows go straight into ui_rows. */
+enum { WORKERS = 2 };
 _Static_assert(ROW_MAX == CICFW_ROW_MAX, "the core and CFW disagree on the length of a row");
 
 static void forward(struct App *app, enum Front front) {
@@ -40,13 +40,13 @@ static int start(const CicFwHostV1 *h, void **state) {
     if (pthread_mutex_init(&app->lock, NULL)) { free(app); return -1; }
     if (pthread_cond_init(&app->wake, NULL)) { pthread_mutex_destroy(&app->lock); free(app); return -1; }
     pthread_t thread;
-    app->threads = 3;           /* two workers and this call */
+    app->threads = WORKERS + 1;
     int ok = !pthread_create(&thread, NULL, app_source_thread, app);
     if (ok) pthread_detach(thread);
     int both = ok && !pthread_create(&thread, NULL, app_screen_thread, app);
     if (both) pthread_detach(thread);
     pthread_mutex_lock(&app->lock);
-    app->threads -= 2 - ok - both;
+    app->threads -= WORKERS - ok - both;
     app->closed = !both;
     pthread_cond_broadcast(&app->wake);
     pthread_mutex_unlock(&app->lock);
@@ -112,18 +112,16 @@ static void present(struct App *app, int listed) {
         sent = OFFERS(h, hmi_screen, CICFW_HOST_CAP_HMI_SCREEN) && !h->hmi_screen(app->ctx, &screen);
     } else if (ui_fullscreen(ui) && listed) {
         /* CFW ignores enter_fullscreen under its list. Close it, and enter when the menu is back. */
-        app->then = !h->hmi_screen(app->ctx, NULL);
-        if (app->then) return;
-        ui->screen = UI_MENU;
-        ui->popup = UI_NONE;
+        app->enter_pending = !h->hmi_screen(app->ctx, NULL);
+        if (app->enter_pending) return;
+        ui_home(ui);
     } else if (ui_fullscreen(ui)) {
         enter(app);
         return;
     }
     if (!sent) {
         app->refused = !listed;
-        ui->screen = UI_MENU;
-        ui->popup = UI_NONE;
+        ui_home(ui);
     }
     forward(app, MENU);
 }
@@ -133,10 +131,9 @@ static int press(void *state, int row) {
     pthread_mutex_lock(&app->lock);
     app->refused = (app->host->capabilities & NEEDED) != NEEDED;
     if (!app->refused && app->front == MENU) {
-        if (app->then) {
-            app->then = 0;
-            app->ui.screen = UI_MENU;
-            app->ui.popup = UI_NONE;
+        if (app->enter_pending) {
+            app->enter_pending = 0;
+            ui_home(&app->ui);
         }
         int listed = ui_list(&app->ui);
         ui_select(&app->ui, row);
@@ -150,20 +147,24 @@ static int press(void *state, int row) {
 
 static void key(struct App *app, const CicFwKeyEventV1 *k) {
     int steps = k->steps > 32 ? 32 : (int)k->steps;
+    enum UiKey code;
     if (!k->pressed || app->front != SHOWN) return;
-    if (app->leaving) {         /* never trap the user if an exit was lost */
+    if (app->leaving) {     /* never trap the user if an exit was lost */
         if (k->key == CICFW_KEY_BACK) app->host->leave_fullscreen(app->ctx);
         return;
     }
+    switch (k->key) {
+    case CICFW_KEY_CW: code = UI_TURN; break;
+    case CICFW_KEY_CCW: code = UI_TURN; steps = -steps; break;
+    case CICFW_KEY_PUSH: code = UI_PUSH; break;
+    case CICFW_KEY_BACK: code = UI_BACK; break;
+    case CICFW_KEY_RIGHT: code = UI_RIGHT; break;
+    case CICFW_KEY_LEFT: code = UI_LEFT; break;
+    default: return;
+    }
     struct Ui before;
     memcpy(&before, &app->ui, sizeof before);
-    if (k->key == CICFW_KEY_CW || k->key == CICFW_KEY_CCW)
-        ui_key(&app->ui, UI_TURN, k->key == CICFW_KEY_CW ? steps : -steps, now_ms());
-    else if (k->key == CICFW_KEY_PUSH) ui_key(&app->ui, UI_PUSH, 0, now_ms());
-    else if (k->key == CICFW_KEY_BACK) ui_key(&app->ui, UI_BACK, 0, now_ms());
-    else if (k->key == CICFW_KEY_RIGHT) ui_key(&app->ui, UI_RIGHT, 0, now_ms());
-    else if (k->key == CICFW_KEY_LEFT) ui_key(&app->ui, UI_LEFT, 0, now_ms());
-    else return;
+    ui_key(&app->ui, code, steps, now_ms());
     pthread_cond_broadcast(&app->wake);
     if (memcmp(&before, &app->ui, sizeof before)) ++app->revision;
     if (ui_fullscreen(&app->ui)) return;
@@ -203,18 +204,17 @@ static int32_t event(void *state, uint32_t kind, uint32_t id, const void *parcel
     } else if (kind == CICFW_MOD_EV_VISIBILITY && id) {
         /* CFW also reports its own list screen as visible. Only a drawn screen counts. */
         ++app->revision;
-        if (app->front != SHOWN && ui_fullscreen(&app->ui) && !app->then) forward(app, SHOWN);
+        if (app->front != SHOWN && ui_fullscreen(&app->ui) && !app->enter_pending) forward(app, SHOWN);
     } else if (kind == CICFW_MOD_EV_VISIBILITY) {
         if (app->front == SHOWN) app->front = app->leaving ? MENU : INTERRUPTED;
         app->keep_from = now_ms();
-    } else if (kind == CICFW_MOD_EV_FOCUS && id && app->then && ui_fullscreen(&app->ui)) {
-        app->then = 0;
+    } else if (kind == CICFW_MOD_EV_FOCUS && id && app->enter_pending && ui_fullscreen(&app->ui)) {
+        app->enter_pending = 0;
         enter(app);
     } else if (kind == CICFW_MOD_EV_FOCUS && id) {
         /* Our own exit, Back from a BMW list, or the app was opened again while a screen was hidden. */
-        app->then = 0;
-        app->ui.screen = UI_MENU;
-        app->ui.popup = UI_NONE;
+        app->enter_pending = 0;
+        ui_home(&app->ui);
         app->leaving = 0;
         forward(app, MENU);
     } else if (kind == CICFW_MOD_EV_DATA_UPDATE && id == UNITS_MODEL) {

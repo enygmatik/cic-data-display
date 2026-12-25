@@ -1,4 +1,3 @@
-/* The state the CFW callbacks and the two workers share, and the worker that runs the engine reader. */
 #include "adapters/cfw/app.h"
 #include "adapters/os/os.h"
 #include <errno.h>
@@ -36,9 +35,9 @@ struct Need app_need(struct App *app) {
 
 static int menu_changed(struct App *app) {
     struct Ui copy = app->ui;
-    char rows[5][CICFW_ROW_MAX];
+    char rows[1 + MENU_ROWS][CICFW_ROW_MAX];      /* an alert, then the menu */
     if (app->front != MENU || app->closed) return 0;
-    ui_rows(&copy, rows, 5);
+    ui_rows(&copy, rows, 1 + MENU_ROWS);
     int appeared = copy.menu_alert != app->ui.menu_alert;
     if (!strcmp(rows[0], app->menu) || (copy.menu_alert && !appeared && now_ms() - app->menu_at < 1000)) return 0;
     return 1;

@@ -1,3 +1,4 @@
+#include "drawing/canvas.h"
 #include "drawing/draw.h"
 #include "ports/transport.h"
 #include <cicfw/gfx.h>
@@ -39,7 +40,7 @@ static struct {
 } view;
 
 static int show(void) {
-    int width = 1280, height = 480;
+    int width = WIDTH, height = HEIGHT;
     if (view.gfx->open(&view.overlay, &width, &height) || !view.overlay) return -1;
     if (width <= 0 || width > 4096 || height <= 0 || height > 2160) return -1;
     if (width != view.width || height != view.height) {
@@ -125,8 +126,9 @@ static const char *clock_text(char text[6]) {
 
 int main(int argc, char **argv) {
     static struct ScreenMessage message, latest;
+    static struct Ui inputs, drawn;
     struct sockaddr_un address;
-    if (argc == 3 && !strcmp(argv[1], "--restore")) {
+    if (argc == 3 && !strcmp(argv[1], SCREEN_RESTORE)) {
         const CicFwGfxV1 *gfx = provider(argv[2]);
         return !gfx || gfx->restore() ? 4 : 0;
     }
@@ -147,9 +149,9 @@ int main(int argc, char **argv) {
         int room = SCREEN_ROOM;
         fd = socket(AF_UNIX, SOCK_DGRAM, 0);
         setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &room, sizeof room);
-        snprintf(address.sun_path, sizeof address.sun_path, "%s/view", argv[1]);
+        snprintf(address.sun_path, sizeof address.sun_path, "%s/" SCREEN_VIEW, argv[1]);
         if (fd < 0 || bind(fd, (struct sockaddr *)&address, sizeof address)) return 5;
-        snprintf(address.sun_path, sizeof address.sun_path, "%s/app", argv[1]);
+        snprintf(address.sun_path, sizeof address.sun_path, "%s/" SCREEN_APP, argv[1]);
         if (connect(fd, (struct sockaddr *)&address, sizeof address)) return 5;
     }
     fcntl(fd, F_SETFL, O_NONBLOCK);
@@ -164,24 +166,29 @@ int main(int argc, char **argv) {
         FD_SET(fd, &readers);
         struct timeval wait = {0, 100000};
         select(fd + 1, &readers, NULL, NULL, &wait);
-        int fresh = 0, close_first = 0;
+        int fresh = 0, hidden_in_batch = 0;
         ssize_t n;
-        /* Only the newest snapshot is drawn, but a hide in between still counts. */
         while ((n = recv(fd, &message, sizeof message, 0)) > 0) {
             if (n != (ssize_t)sizeof message || message.version != SCREEN_VERSION || message.size != sizeof message) {
                 failed = 6;
                 break;
             }
             heard = fresh = 1;
-            if (!message.visible) close_first = 1;
+            if (!message.visible) hidden_in_batch = 1;
             latest = message;
         }
         if (failed) break;
-        if (close_first && hide()) failed = 4;
+        if (hidden_in_batch && hide()) failed = 4;
         if (!failed && latest.visible && !view.overlay && show()) failed = 4;
         if (failed || !view.overlay) continue;
         const char *text = clock_text(clock);
         if (!fresh && !strcmp(text ? text : "", shown_clock)) continue;
+        draw_inputs(&latest.ui, &inputs);
+        if (!view.full && !strcmp(text ? text : "", shown_clock) && !memcmp(&inputs, &drawn, sizeof inputs)) {
+            report(now_ms());
+            continue;
+        }
+        memcpy(&drawn, &inputs, sizeof drawn);
         strcpy(shown_clock, text ? text : "");
         uint32_t start = now_ms();
         if (present(&latest.ui, text)) failed = 4;

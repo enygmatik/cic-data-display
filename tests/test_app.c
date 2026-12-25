@@ -3,6 +3,7 @@
 #include <sys/stat.h>
 
 #define ORANGE 0xff7a2fu
+extern volatile int test_boost;
 #define DASH_PAGE (pixel(182, 305, 0xf04a3a) && showing())      /* lit part of the boost dial */
 #define SECOND_PAGE pixel(98, 436, ORANGE)      /* the 2 of "2/3" in the page hint */
 #define LIST_PAGE (pixel(700, 166, ORANGE) || pixel(700, 63, ORANGE) || pixel(700, 114, ORANGE))
@@ -54,6 +55,9 @@ int main(void) {
     choose_row(0); assert(full && !*label);
     eventually(DASH_PAGE);
     assert(renderers == 1 && logged("full") == 1);
+    /* A reading that changes while nothing else does still reaches the screen. */
+    test_boost = 0; eventually(!pixel(182, 305, 0xf04a3a));
+    test_boost = 84; eventually(DASH_PAGE);
     press_key(CICFW_KEY_RIGHT, 1); eventually(!pixel(182, 305, 0xf04a3a));
     press_key(CICFW_KEY_LEFT, 1); eventually(DASH_PAGE);
     press_key(CICFW_KEY_LEFT, 1); eventually(!pixel(182, 305, 0xf04a3a));

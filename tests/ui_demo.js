@@ -92,7 +92,7 @@ for (const [, engine, title, limit, sensors] of read('src/core/groups.def').matc
   (groups[engine.toLowerCase()] ??= []).push([title, +limit, sensors.split(', ').map(symbol => names[symbol] ?? assert.fail(symbol))]);
 assert.deepEqual(JSON.parse(JSON.stringify(context.groups)), groups);
 assert.deepEqual(Object.keys(groups), ['diesel', 'turbo', 'aspirated']);
-const scales = Object.fromEntries([...read('src/drawing/dials.def').matchAll(/^D\((\w+), (-?\d+), (-?\d+)\)/gm)].map(m => [names[m[1]], {min: +m[2], max: +m[3]}]));
+const scales = Object.fromEntries([...read('src/drawing/draw.c').match(/ scales\[\] = (.*);/)[1].matchAll(/\{(\w+), (-?\d+), (-?\d+)\}/g)].map(m => [names[m[1]], {min: +m[2], max: +m[3]}]));
 assert.deepEqual(JSON.parse(JSON.stringify(context.dials)), scales);
 assert.deepEqual(Object.keys(scales), ['Boost', 'Ignition']);
 const face = () => [...parts.screen.innerHTML.matchAll(/font-size="20" y="6\.7">([^<]*)</g)].map(m => m[1]).join(' ');

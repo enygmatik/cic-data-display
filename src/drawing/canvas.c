@@ -6,6 +6,7 @@
 #include <string.h>
 
 enum { MAX_EDGES = 4096, MAX_WIDTH = 4096, SAMPLES = 4 };
+_Static_assert(sizeof icons / sizeof *icons == SENSOR_COUNT, "a sensor has no icon: run .cic-dev/assets.py");
 
 struct Edge { float x, y, bottom, slope; int way; };
 
@@ -76,7 +77,7 @@ static int by_top(const void *a, const void *b) {
 
 static float curve_x(float y) {
     float t = y / HEIGHT, u = 1 - t;
-    return u * u * 362 + 2 * u * t * 440 + t * t * 378;
+    return u * u * PANEL_TOP + 2 * u * t * PANEL_PULL + t * t * PANEL_BOTTOM;
 }
 
 void fill(struct Paint paint) {
@@ -184,9 +185,17 @@ void segment(float ax, float ay, float bx, float by, float width) {
     polygon(quad, 4);
 }
 
+static void corners(float p[4][2], float x, float y, float w, float h) {
+    p[0][0] = p[3][0] = x;
+    p[1][0] = p[2][0] = x + w;
+    p[0][1] = p[1][1] = y;
+    p[2][1] = p[3][1] = y + h;
+}
+
 static void box(float x, float y, float w, float h) {
-    const float p[4][2] = {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}};
-    polygon(p, 4);
+    float p[4][2];
+    corners(p, x, y, w, h);
+    polygon((const float (*)[2])p, 4);
 }
 
 void curve(float (*p)[2], int n, const float c[3][2]) {
@@ -203,8 +212,9 @@ void rect(float x, float y, float w, float h, struct Paint paint) {
 }
 
 void frame(float x, float y, float w, float h, float line, unsigned rgb) {
-    const float p[4][2] = {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}};
-    stroke(p, 4, line, 1);
+    float p[4][2];
+    corners(p, x, y, w, h);
+    stroke((const float (*)[2])p, 4, line, 1);
     fill(solid(rgb, 1));
 }
 
@@ -293,10 +303,10 @@ int canvas_begin(unsigned char *bgra, int width, int height) {
 }
 
 void canvas_clear(void) {
-    for (int i = 0; i < view.width * view.height; ++i) {
-        const unsigned char black[4] = {0, 0, 0, 255};
-        memcpy(view.bgra + i * 4, black, 4);
-    }
+    static const unsigned char black[4] = {0, 0, 0, 255};
+    size_t row = (size_t)view.width * 4;
+    for (int x = 0; x < view.width; ++x) memcpy(view.bgra + x * 4, black, 4);
+    for (int y = 1; y < view.height; ++y) memcpy(view.bgra + (size_t)y * row, view.bgra, row);
 }
 
 unsigned char *canvas_pixels(int *width, int *height) {

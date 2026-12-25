@@ -4,11 +4,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include "drawing/draw.h"
-#include "drawing/gauges.h"
 #include "values.h"
 
 static struct Ui ui;
-static unsigned char *pixels;
+static unsigned char *pixels, *twin;
 
 static const unsigned char *at(int x, int y) { return pixels + (y * 1280 + x) * 4; }
 static int near(int x, int y, unsigned rgb) {
@@ -20,6 +19,11 @@ static void shot(void) {
     draw_ui(&ui, "21:23", pixels, 1280, 480);
     for (int i = 0; i < 64; ++i) assert(pixels[1280 * 480 * 4 + i] == 0xa5);
     for (int i = 0; i < 1280 * 480; ++i) assert(pixels[i * 4 + 3] == 255);
+    /* What draw_inputs clears, no screen reads. */
+    struct Ui shown;
+    draw_inputs(&ui, &shown);
+    draw_ui(&shown, "21:23", twin, 1280, 480);
+    assert(!memcmp(twin, pixels, 1280 * 480 * 4));
 }
 static long update(unsigned char *shown) {
     struct Area areas[MAX_AREAS];
@@ -61,6 +65,30 @@ static void start(int screen) {
     ui_rows(&ui, rows, SENSOR_COUNT + 1);
     ui_select(&ui, 2);      /* Boost, Exhaust, Coolant */
     assert(ui.sensor == COOLANT_C);
+}
+
+static int redraws(void) {
+    static struct Ui before;
+    struct Ui after;
+    draw_inputs(&ui, &after);
+    int changed = memcmp(&before, &after, sizeof after) != 0;
+    before = after;
+    return changed;
+}
+static void feed(int sensor, int value) {
+    struct DashboardFrame f = ui.now;
+    f.sensors[sensor] = (struct Reading){value, 1, f.sensors[sensor].stamp + 1};
+    ui_sample(&ui, &f);
+}
+static void only_a_shown_reading_redraws(void) {
+    start(UI_DASH); redraws(); feed(OIL_C, 91); assert(redraws());
+    feed(OIL_C, 91); assert(!redraws());
+    start(UI_PEAKS); redraws(); feed(OIL_C, ui.peaks.sensors[OIL_C].value - 5); assert(!redraws());
+    feed(OIL_C, ui.peaks.sensors[OIL_C].value + 5); assert(redraws());
+    start(UI_EDITOR); redraws(); feed(OIL_C, 60); feed(COOLANT_C, 85); assert(!redraws());
+    ui_key(&ui, UI_TURN, 1, 0); assert(redraws());
+    start(UI_DASH); coolant(101); assert(ui.popup == UI_ALERT); redraws();
+    feed(OIL_C, 70); assert(!redraws()); coolant(103); assert(redraws());
 }
 
 static void warning_shown(void) {
@@ -232,6 +260,8 @@ static void places(void) {
 int main(void) {
     assert((pixels = malloc(1280 * 480 * 4 + 64)));
     assert((kept = malloc(1280 * 480 * 4)));
+    assert((twin = malloc(1280 * 480 * 4)));
+    only_a_shown_reading_redraws();
     places(); dials();
     start(UI_DASH); shot();
     assert(near(182, 305, 0xf04a3a) && near(458, 305, 0x5c1a22));
@@ -298,6 +328,7 @@ int main(void) {
     draw_ui(&ui, NULL, small, 0, 480);
     free(small);
     free(kept);
+    free(twin);
     free(pixels);
     puts("All screens rendered inside their buffers");
     return 0;

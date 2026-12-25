@@ -12,7 +12,7 @@ enum UiKey { UI_TURN, UI_PUSH, UI_BACK, UI_RIGHT, UI_LEFT };
 enum UiField { UI_MAX_AT, UI_MAX_ON, UI_MIN_AT, UI_MIN_ON, UI_NOTIFY, UI_SAVE, UI_CANCEL, UI_FIELDS };
 
 enum Engine { ENGINE_UNKNOWN, ENGINE_DIESEL, ENGINE_TURBO, ENGINE_ASPIRATED };
-enum { MAX_PLACES = 7 };
+enum { MAX_PLACES = 7, MENU_ROWS = 4 };
 
 /* Plain data. Also the complete snapshot sent to the renderer. */
 struct Ui {
@@ -37,6 +37,7 @@ void ui_new_session(struct Ui *);
 int ui_sample(struct Ui *, const struct DashboardFrame *);
 void ui_suspend(struct Ui *);
 void ui_service(struct Ui *, int on);
+void ui_home(struct Ui *);
 void ui_key(struct Ui *, enum UiKey, int steps, uint32_t now);
 int ui_fullscreen(const struct Ui *);
 int ui_list(const struct Ui *);

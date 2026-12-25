@@ -30,7 +30,7 @@ static void publish(struct App *app, const struct Telemetry *t) {
 
 int source_session(struct App *app) {
     static const char *const names[] = {"ui", "ctl", NULL};
-    char run[96], path[400], parent[24], page[48] = "";
+    char run[96], path[400], parent[24], request[48] = "";
     struct sockaddr_un control;
     struct Telemetry samples;
     memset(&samples, 0, sizeof samples);
@@ -48,7 +48,7 @@ int source_session(struct App *app) {
     char *args[] = {path, run, (char *)app_data(app), (char *)app_dir(app), "--real", parent, NULL};
     if ((pid = app_spawn(app, path, args)) <= 0) goto done;
 
-    uint32_t last_page = now_ms() - 1000;
+    uint32_t last_sent = now_ms() - 1000;
     for (;;) {
         struct Need need = app_need(app);
         if (!need.run) {
@@ -61,16 +61,16 @@ int source_session(struct App *app) {
             break;
         }
         uint32_t now = now_ms();
-        char next[sizeof page];
+        char next[sizeof request];
         snprintf(next, sizeof next, "N57/1 PAGE %d %x 0", need.page ? N57_ENGINE : 0,
                  samples.identified ? need.mask : FIRST_REQUEST);
-        if (strcmp(page, next)) {
-            strcpy(page, next);
-            last_page = now - 1000;
+        if (strcmp(request, next)) {
+            strcpy(request, next);
+            last_sent = now - 1000;
         }
-        if (now - last_page >= 1000 &&
-            sendto(fd, page, strlen(page), 0, (struct sockaddr *)&control, sizeof control) >= 0)
-            last_page = now;
+        if (now - last_sent >= 1000 &&
+            sendto(fd, request, strlen(request), 0, (struct sockaddr *)&control, sizeof control) >= 0)
+            last_sent = now;
         for (int i = 0; i < 128; ++i) {
             char packet[192];
             ssize_t n = recv(fd, packet, sizeof packet, 0);

@@ -3,7 +3,6 @@
 #include "core/readings.h"
 #include <sys/types.h>
 
-/* What the module and the reader of engine data ask of each other. */
 struct App;
 struct Need {
     int run, page;

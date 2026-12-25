@@ -60,7 +60,7 @@ int round_step(long long range, int parts) {
 }
 
 unsigned sensor_inputs(int i) {
-    if (i == BOOST_CENTIBAR) return (1u << 3) | (1u << 4);
+    if (i == BOOST_CENTIBAR) return 1u << signals[MANIFOLD].id | 1u << signals[ATMOSPHERE].id;
     unsigned id = signals[i].id;
     return id < 32 ? 1u << id : 0;
 }

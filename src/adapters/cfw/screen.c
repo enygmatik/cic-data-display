@@ -1,4 +1,3 @@
-/* The worker that runs the drawing program and sends it each new snapshot. */
 #include "adapters/cfw/app.h"
 #include "adapters/os/os.h"
 #include "ports/transport.h"
@@ -24,17 +23,19 @@ struct Renderer {
 };
 
 static void close_renderer(struct Renderer *r) {
-    static const char *const names[] = {"app", "view", NULL};
+    static const char *const names[] = {SCREEN_APP, SCREEN_VIEW, NULL};
     close_channel(r->fd, r->folder, names);
     memset(r, 0, sizeof *r);
     r->fd = r->pid = -1;
 }
 
+static void renderer_path(const struct App *app, char *path, size_t size) { snprintf(path, size, "%s/renderer", app->dir); }
+
 static int open_renderer(struct App *app, struct Renderer *r) {
     char path[400], parent[24];
-    snprintf(path, sizeof path, "%s/renderer", app->dir);
+    renderer_path(app, path, sizeof path);
     snprintf(parent, sizeof parent, "%lu", (unsigned long)getpid());
-    r->fd = open_channel(app->data, "v", "app", r->folder, sizeof r->folder, SCREEN_ROOM);
+    r->fd = open_channel(app->data, "v", SCREEN_APP, r->folder, sizeof r->folder, SCREEN_ROOM);
     if (r->fd < 0) return -1;
     char *argv[] = {path, r->folder, app->gfx, parent, NULL};
     r->pid = app_spawn(app, path, argv);
@@ -43,8 +44,8 @@ static int open_renderer(struct App *app, struct Renderer *r) {
 
 static void restore_screen(struct App *app) {
     char path[400];
-    snprintf(path, sizeof path, "%s/renderer", app->dir);
-    char *argv[] = {path, "--restore", app->gfx, NULL};
+    renderer_path(app, path, sizeof path);
+    char *argv[] = {path, SCREEN_RESTORE, app->gfx, NULL};
     pid_t pid = app_spawn(app, path, argv);
     for (int i = 0; pid > 0 && i < 40; ++i) {
         if (waitpid(pid, NULL, WNOHANG)) return;
@@ -62,8 +63,7 @@ static unsigned failure(struct App *app) {
     pthread_mutex_lock(&app->lock);
     unsigned generation = app->generation;
     app->failed = 1;
-    app->ui.screen = UI_MENU;
-    app->ui.popup = UI_NONE;
+    ui_home(&app->ui);
     if (app->front == SHOWN && !app->closed) leave(app);
     pthread_mutex_unlock(&app->lock);
     return generation;
@@ -85,7 +85,7 @@ static void show(struct App *app, struct Renderer *r) {
     if (!revision) return;
     memset(&address, 0, sizeof address);
     address.sun_family = AF_UNIX;
-    snprintf(address.sun_path, sizeof address.sun_path, "%.90s/view", r->folder);
+    snprintf(address.sun_path, sizeof address.sun_path, "%.90s/" SCREEN_VIEW, r->folder);
     if (sendto(r->fd, &r->message, sizeof r->message, 0, (struct sockaddr *)&address, sizeof address) !=
         (ssize_t)sizeof r->message) return;
     r->visible = visible;
