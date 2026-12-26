@@ -41,16 +41,8 @@ static void page_hint(const struct Ui *ui, int peak) {
     text(DASH_FONT, 107, 454, page, 31, 1, ORANGE);
 }
 
-static const char *link_text(const struct Ui *ui) {
-    static const char *const texts[] = {
-        [LINK_OK] = "", [LINK_SEARCHING] = "Finding the engine...", [LINK_NO_SERVICE] = "Diagnosis not available",
-        [LINK_NO_ANSWER] = "No answer. Ignition on?", [LINK_LOST] = "Lost. Reconnecting...",
-        [LINK_UNSUPPORTED] = "Engine not supported", [LINK_STOPPED] = "Stopped. Reopen app"};
-    return texts[ui->link];
-}
-
 static void link_box(const struct Ui *ui) {
-    const char *message = link_text(ui);
+    const char *message = ui_link_text(ui);
     if (!*message) return;
     float w = text_width(DASH_FONT, message, 25) + 36;
     if (under_panel(ui, 640 - w / 2)) return;

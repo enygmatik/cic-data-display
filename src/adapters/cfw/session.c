@@ -14,17 +14,19 @@ extern unsigned test_keep_ms;
 #else
 #define KEEP_MS 60000
 #endif
+enum { REFRESH_MS = 1000 };
 
 const char *app_dir(const struct App *app) { return app->dir; }
 const char *app_data(const struct App *app) { return app->data; }
 pid_t app_spawn(struct App *app, const char *path, char *const argv[]) { return app->spawn(app->ctx, path, argv); }
 
-/* CFW does not report that the user left the menu. Stop a minute after it appeared. */
+/* CFW does not report that the user left the menu. Stop a minute after it appeared. It does report
+ * when one of its lists is hidden, so reading goes on for as long as that is open. */
 int app_recent(const struct App *app) { return now_ms() - app->keep_from < KEEP_MS; }
 
 static int wanted(const struct App *app) {
     return !app->closed && app->loaded && !app->ui.service &&
-           (app->front == SHOWN || (app->front == MENU && app->generation && app_recent(app)));
+           (app->front == SHOWN || (app->front == MENU && app->generation && (app->watched || app_recent(app))));
 }
 
 static void keep_limits(struct App *app);
@@ -39,14 +41,46 @@ struct Need app_need(struct App *app) {
     return need;
 }
 
-static int menu_changed(struct App *app) {
+/* CFW sends the whole list on every refresh. Ask for one only when a row reads differently. */
+static int outdated(const struct App *app) {
     struct Ui copy = app->ui;
-    char rows[1 + MENU_ROWS][CICFW_ROW_MAX];      /* an alert, then the menu */
-    if (app->front != MENU || app->closed) return 0;
-    ui_rows(&copy, rows, 1 + MENU_ROWS);
-    int appeared = copy.menu_alert != app->ui.menu_alert;
-    if (!strcmp(rows[0], app->menu) || (copy.menu_alert && !appeared && now_ms() - app->menu_at < 1000)) return 0;
-    return 1;
+    char rows[CICFW_ROWS_MAX][CICFW_ROW_MAX];
+    if (app->front != MENU || app->closed || app->room <= 0) return 0;
+    int n = ui_rows(&copy, rows, app->room);
+    if (n != app->sent_count) return 1;
+    for (int i = 0; i < n; ++i) if (strcmp(rows[i], app->sent[i])) return 1;
+    return 0;
+}
+
+/* At most once a second. A change that comes too early is found again later. */
+static int may_refresh(const struct App *app) { return now_ms() - app->sent_at >= REFRESH_MS; }
+
+/* CFW calls rows() from here on this thread, so the lock must be free. While another app is open it
+ * does not, and takes these rows when ours is opened again: they count as sent either way. */
+static void refresh_list(struct App *app) {
+    uint32_t from = now_ms();
+    pthread_mutex_lock(&app->lock);
+    struct Ui copy = app->ui;
+    app->sent_count = ui_rows(&copy, app->sent, app->room);
+    app->sent_at = from;
+    pthread_mutex_unlock(&app->lock);
+    app->refresh(app->ctx);
+    pthread_mutex_lock(&app->lock);
+    uint32_t took = now_ms() - from;
+    ++app->trial.refreshes;
+    if (took > app->trial.longest) app->trial.longest = took;
+    pthread_mutex_unlock(&app->lock);
+}
+
+static void trial_sample(struct Trial *t, const struct DashboardFrame *f) {
+    for (int i = 0; i < SENSOR_COUNT; ++i) {
+        const struct Reading *r = &f->sensors[i];
+        unsigned gap = r->stamp - t->sensors[i].stamp;
+        if (!r->valid || !gap) continue;
+        ++t->sensors[i].count;
+        if (t->sensors[i].stamp && gap > t->sensors[i].gap) t->sensors[i].gap = gap;
+        t->sensors[i].stamp = r->stamp;
+    }
 }
 
 void app_publish(struct App *app, const struct DashboardFrame *frame, unsigned capabilities,
@@ -62,10 +96,10 @@ void app_publish(struct App *app, const struct DashboardFrame *frame, unsigned c
         if (renamed || capabilities != app->ui.capabilities) changed = ui_identify(&app->ui, identity, capabilities);
     }
     if (ui_sample(&app->ui, frame) || changed) ++app->revision;
-    int redraw = menu_changed(app);
+    trial_sample(&app->trial, frame);
+    int redraw = may_refresh(app) && outdated(app);
     pthread_mutex_unlock(&app->lock);
-    /* CFW calls rows() from here on this thread. Never hold the lock. */
-    if (redraw) app->refresh(app->ctx);
+    if (redraw) refresh_list(app);
 }
 
 void app_link(struct App *app, enum Link link) {
@@ -244,8 +278,17 @@ void *app_source_thread(void *arg) {
     for (;;) {
         pthread_mutex_lock(&app->lock);
         while (!app->closed && app->ui.service == stored && !limits_changed(app) &&
-               (!wanted(app) || app->generation == done))
-            pthread_cond_wait(&app->wake, &app->lock);
+               (!wanted(app) || app->generation == done)) {
+            if (!outdated(app)) {
+                pthread_cond_wait(&app->wake, &app->lock);
+                continue;
+            }
+            /* No reading comes any more that would show the last change. */
+            int now = may_refresh(app);
+            pthread_mutex_unlock(&app->lock);
+            if (now) refresh_list(app); else pause_ms(50);
+            pthread_mutex_lock(&app->lock);
+        }
         int closed = app->closed, service = app->ui.service, change = service != stored;
         int dirty = limits_changed(app);
         if (!closed && !change && !dirty) app->ui.reading = 1;
@@ -270,11 +313,10 @@ void *app_source_thread(void *arg) {
         pthread_mutex_lock(&app->lock);
         ui_suspend(&app->ui);
         app->ui.reading = 0;
+        if (!broken) app->ui.link = LINK_SEARCHING;
         ++app->revision;
-        int redraw = menu_changed(app);
         done = broken ? app->generation : 0;
         pthread_mutex_unlock(&app->lock);
-        if (redraw) app->refresh(app->ctx);
     }
     app_release(app);
     return NULL;

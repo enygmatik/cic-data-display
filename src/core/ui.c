@@ -22,6 +22,7 @@ static const struct Page pages[] = {
 
 static int group(const struct Ui *ui) { return ui->engine ? ui->engine : ENGINE_DIESEL; }
 
+_Static_assert(PAGES_SHOWN >= 1 && PAGES_SHOWN <= MAX_DASHBOARDS, "PAGES_SHOWN is out of range");
 struct Layout {
     int count, n[MAX_DASHBOARDS], shows[MAX_DASHBOARDS][MAX_PLACES];
     const char *title[MAX_DASHBOARDS];
@@ -33,7 +34,7 @@ static void lay_out(const struct Ui *ui, struct Layout *l) {
     for (unsigned p = 0; p < sizeof pages / sizeof *pages; ++p) {
         const struct Page *page = &pages[p];
         int first = !l->count, *shows = l->shows[l->count], n = 0;
-        if (page->engine != group(ui) || l->count == MAX_DASHBOARDS) continue;
+        if (page->engine != group(ui) || l->count == PAGES_SHOWN) continue;
         for (int k = 0; k < page->count && n < page->limit; ++k) {
             int sensor = page->sensors[k];
             if (!placed[sensor] && (first || provided(ui, sensor))) placed[shows[n++] = sensor] = 1;
@@ -116,12 +117,25 @@ static int next_alert(const struct Ui *ui) {
 }
 
 static int drawn(const struct Ui *ui) {
-    return ui->screen == UI_DASH || ui->screen == UI_PEAKS || ui->screen == UI_EDITOR;
+    return ui->screen == UI_PEAKS || ui->screen == UI_EDITOR;
 }
 
 int ui_fullscreen(const struct Ui *ui) { return drawn(ui) || (ui->popup && ui->popup != UI_SERVICE); }
-int ui_list(const struct Ui *ui) { return !ui->popup && (ui->screen == UI_ALERTS || ui->screen == UI_SETTINGS); }
-const char *ui_title(const struct Ui *ui) { return ui->screen == UI_ALERTS ? "Alerts" : "Settings"; }
+int ui_list(const struct Ui *ui) {
+    return !ui->popup && (ui->screen == UI_DASH || ui->screen == UI_ALERTS || ui->screen == UI_SETTINGS);
+}
+const char *ui_title(const struct Ui *ui) {
+    if (ui->screen == UI_DASH) return ui_page_title(ui, ui->page);
+    return ui->screen == UI_ALERTS ? "Alerts" : "Settings";
+}
+
+const char *ui_link_text(const struct Ui *ui) {
+    static const char *const texts[] = {
+        [LINK_OK] = "", [LINK_SEARCHING] = "Finding the engine...", [LINK_NO_SERVICE] = "Diagnosis not available",
+        [LINK_NO_ANSWER] = "No answer. Ignition on?", [LINK_LOST] = "Lost. Reconnecting...",
+        [LINK_UNSUPPORTED] = "Engine not supported", [LINK_STOPPED] = "Stopped. Reopen app"};
+    return texts[ui->link];
+}
 
 /* A BMW list cannot show a dialog by itself. It gets a row instead. */
 static void announce(struct Ui *ui) {
@@ -290,11 +304,11 @@ void ui_key(struct Ui *ui, enum UiKey key, int steps, uint32_t now) {
     if (steps < -32) steps = -32;
     if (ui->popup) {
         if (push || back) answer(ui, push, now);
-    } else if (ui->screen == UI_DASH || ui->screen == UI_PEAKS) {
+    } else if (ui->screen == UI_PEAKS) {
         int n = ui_pages(ui), tilt = (key == UI_RIGHT) - (key == UI_LEFT);
         if (tilt) ui->page = (ui->page + tilt + n) % n;
         else if (back) show(ui, UI_MENU, 0);
-        else if (push && ui->screen == UI_PEAKS) ui->popup = UI_OPTIONS;
+        else if (push) ui->popup = UI_OPTIONS;
     } else if (ui->screen == UI_EDITOR && ui->editing) {
         int *value = ui->focus == UI_MAX_AT ? &ui->draft.max : &ui->draft.min;
         if (steps) *value = turned(ui->sensor, *value, steps);
@@ -323,6 +337,25 @@ static int limits(char *out, int pos, const struct Ui *ui, int i) {
     return l->alert ? append_text(out, pos, ", alert") : pos;
 }
 
+static int next_page(const struct Ui *ui) { return (ui->page + 1) % ui_pages(ui); }
+
+/* The first row is always there, so that a warning does not move the readings. */
+static int dashboard(const struct Ui *ui, char rows[][ROW_MAX], int n, int max) {
+    int list[MAX_PLACES], places = ui_places(ui, ui->page, list);
+    if (!ui->menu_alert) append_text(rows[n++], 0, *ui_link_text(ui) ? ui_link_text(ui) : "Engine data OK");
+    for (int k = 0; k < places && n < max; ++k, ++n) {
+        int i = list[k], level = ui_level(ui, i);
+        int pos = append_text(rows[n], append_text(rows[n], 0, signals[i].name), ": ");
+        pos = append_reading(rows[n], pos, i, ui->now.sensors[i], ui->now.unit);
+        if (level) append_text(rows[n], pos, level > 0 ? " HIGH" : " LOW");
+    }
+    if (ui_pages(ui) > 1 && n < max) {
+        append_text(rows[n], append_text(rows[n], 0, "Next page: "), ui_page_title(ui, next_page(ui)));
+        ++n;
+    }
+    return n;
+}
+
 /* CFW takes a limited number of rows. A longer Alerts list continues behind its last row. */
 int ui_rows(struct Ui *ui, char rows[][ROW_MAX], int max) {
     int list[SENSOR_COUNT], n = 0, i = next_alert(ui);
@@ -336,7 +369,9 @@ int ui_rows(struct Ui *ui, char rows[][ROW_MAX], int max) {
         pos = append_text(rows[n], pos, ", limit ");
         append_reading(rows[n++], pos, i, (struct Reading){ui->limits[i].max, 1, 0}, ui->now.unit);
     }
-    if (ui->screen == UI_SETTINGS) {
+    if (ui->screen == UI_DASH) {
+        n = dashboard(ui, rows, n, max);
+    } else if (ui->screen == UI_SETTINGS) {
         append_text(rows[n++], 0, !ui->service ? "Service mode: Off" :
                     ui->reading ? "Service mode: On. Stopping engine reading..." : "Service mode: On. Engine reading is stopped");
     } else if (ui->screen == UI_ALERTS) {
@@ -361,6 +396,11 @@ void ui_select(struct Ui *ui, int row) {
     int list[SENSOR_COUNT];
     if (ui_fullscreen(ui)) return;
     ui->popup = UI_NONE;
+    if (ui->screen == UI_DASH) {
+        if (!row && ui->menu_alert && pending(ui, ui->menu_alert - 1)) ui->acknowledged[ui->menu_alert - 1] = 1;
+        if (ui_pages(ui) > 1 && row == 1 + ui_places(ui, ui->page, list)) ui->page = next_page(ui);
+        return;
+    }
     if (ui->menu_alert && row-- == 0) {
         if (!pending(ui, ui->menu_alert - 1)) return;
         show(ui, UI_MENU, 0);

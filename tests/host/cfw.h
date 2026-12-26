@@ -17,7 +17,7 @@
 #include <unistd.h>
 
 extern char **environ;
-unsigned test_keep_ms = 60000;
+unsigned test_keep_ms = 60000, test_trial_ms = 60000;
 extern const CicFwModuleV1 *cicfw_module_query(void);
 static const CicFwModuleV1 *module;
 static void *self;
@@ -25,7 +25,7 @@ static CicFwHostV1 host;
 static pthread_mutex_t runtime = PTHREAD_MUTEX_INITIALIZER;
 static char list[32][CICFW_ROW_MAX];
 static int count, full, pending;
-static int native, asking, callback;
+static int native, asking, callback, away;     /* away: another app is open */
 static char title[96], note[96], question[96];
 static _Atomic int leave_requested, last_renderer, no_renderer, refreshes, renderers, sources;
 static char log_path[256];
@@ -84,7 +84,7 @@ static void refresh(void *ctx) {
     (void)ctx;
     pthread_mutex_lock(&runtime);
     ++refreshes;
-    render();
+    if (!away) render();
     pthread_mutex_unlock(&runtime);
 }
 static void enter(void *ctx) { (void)ctx; if (native) return; full = 1; pending = 1; }
@@ -122,7 +122,7 @@ static void set_message(void *ctx, const char *text) {
     snprintf(label, sizeof label, "%s", text ? text : "");
 }
 
-static char logged_text[64];
+static char logged_text[400];
 static int log_lines;
 static void log_line(void *ctx, const char *text) {
     (void)ctx;

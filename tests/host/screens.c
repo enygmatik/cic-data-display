@@ -49,6 +49,16 @@ static void pages(const char *what) {
         key(UI_RIGHT, 0);
     }
 }
+/* Dashboards is a BMW list. Its lines have no tab, unlike those of the pictures. */
+static void dashboard(const char *what) {
+    if (ui.screen != UI_DASH) {
+        ui_home(&ui);
+        ui_rows(&ui, rows, SENSOR_COUNT + 1);
+        ui_select(&ui, ui.menu_alert ? 1 : 0);
+    }
+    printf("Dashboards, %s:\n", what);
+    for (int i = 0, n = ui_rows(&ui, rows, SENSOR_COUNT + 1); i < n; ++i) printf("  %s\n", rows[i]);
+}
 static void begin(const struct DashboardFrame *frame) {
     memset(&ui, 0, sizeof ui);
     ui_identify(&ui, "DDE / D73N57B0 N57", 0x03ffffffu);
@@ -71,30 +81,30 @@ int main(int argc, char **argv) {
         memset(frame.sensors, 0, sizeof frame.sensors);
         if (load(argv[2], &frame)) return 2;
         ui_sample(&ui, &frame);
-        pages("Dash");
-        key(UI_BACK, 0); ui_select(&ui, 1);
+        dashboard(engine ? engine : "recorded");
+        ui_home(&ui); ui_select(&ui, 1);
         pages("Session peaks");
         return 0;
     }
     test_frame(&frame);
     begin(&frame);
-    pages("Dash");
+    dashboard("diesel");
     ui_identify(&ui, "DME / MSD80 N54", ~0u);
-    pages("Petrol turbo");
+    dashboard("petrol turbo");
     ui_identify(&ui, "DME / MSV70 N52", ~0u);
-    pages("Naturally aspirated");
+    dashboard("petrol without turbo");
     unsigned few = sensor_inputs(COOLANT_C) | sensor_inputs(INTAKE_C) | sensor_inputs(AIRFLOW);
     struct DashboardFrame partial = frame;
     for (int i = 0; i < SENSOR_COUNT; ++i) partial.sensors[i].valid = sensor_inputs(i) && !(sensor_inputs(i) & ~few);
     ui_identify(&ui, "DME / ME9N62 N62", few);
     ui_sample(&ui, &partial);
-    pages("An engine with few sensors");
+    dashboard("an engine with few sensors");
     begin(&frame);
     frame.sensors[EXHAUST_C].value = 612;
     ui_sample(&ui, &frame);
     test_frame(&frame);
     ui_sample(&ui, &frame);
-    key(UI_BACK, 0); ui_select(&ui, 1);
+    ui_home(&ui); ui_select(&ui, 1);
     pages("Session peaks");
     key(UI_PUSH, 0); shot("Session peaks, Push: Options");
     key(UI_BACK, 0); key(UI_BACK, 0); ui_select(&ui, 2);
@@ -105,13 +115,14 @@ int main(int argc, char **argv) {
     key(UI_TURN, -2); key(UI_PUSH, 0); key(UI_TURN, 8);                     /* maximum 100 */
     shot("Alert setup: turn to change the maximum");
     key(UI_PUSH, 0); key(UI_TURN, 5); shot("Alert setup: Save");
-    key(UI_PUSH, 0); ui_select(&ui, 0);
-    coolant(72); shot("Below the minimum: blue, no message");
-    coolant(101); shot("Above the maximum: a warning opens over any screen");
-    key(UI_PUSH, 0); shot("After OK the reading stays red");
+    key(UI_PUSH, 0);
+    coolant(72); dashboard("below the minimum");
+    coolant(101); dashboard("above the maximum");
+    ui_select(&ui, 0); dashboard("after confirming the warning");
+    coolant(92); coolant(101); ui_home(&ui); ui_select(&ui, 1);
+    shot("Above the maximum: a warning opens over a drawn screen");
     ui_suspend(&ui);
-    ui.engine = ENGINE_UNKNOWN; ui.link = LINK_SEARCHING; ui.capabilities = 0;
-    shot("No engine data yet: the reason is shown");
-    ui.link = LINK_NO_ANSWER; shot("No engine data: the engine does not answer");
+    ui.engine = ENGINE_UNKNOWN; ui.link = LINK_NO_ANSWER; ui.capabilities = 0;
+    dashboard("the engine does not answer");
     return 0;
 }

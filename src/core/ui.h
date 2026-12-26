@@ -14,6 +14,12 @@ enum UiField { UI_MAX_AT, UI_MAX_ON, UI_MIN_AT, UI_MIN_ON, UI_NOTIFY, UI_SAVE, U
 enum Engine { ENGINE_UNKNOWN, ENGINE_DIESEL, ENGINE_TURBO, ENGINE_ASPIRATED };
 enum { MAX_PLACES = 7, MENU_ROWS = 4 };
 
+/* How many pages of core/groups.def the app shows. The sensors of the pages behind it are neither
+ * shown nor read. With more than one, the last row of the dashboard opens the next page. */
+#ifndef PAGES_SHOWN
+#define PAGES_SHOWN 1
+#endif
+
 /* Plain data. Also the complete snapshot sent to the renderer. */
 struct Ui {
     struct DashboardFrame now, peaks;
@@ -43,6 +49,7 @@ void ui_key(struct Ui *, enum UiKey, int steps, uint32_t now);
 int ui_fullscreen(const struct Ui *);
 int ui_list(const struct Ui *);
 const char *ui_title(const struct Ui *);
+const char *ui_link_text(const struct Ui *);     /* why there is no engine data, or "" */
 int ui_rows(struct Ui *, char rows[][ROW_MAX], int max);
 void ui_select(struct Ui *, int row);
 void ui_answer(struct Ui *, int off);

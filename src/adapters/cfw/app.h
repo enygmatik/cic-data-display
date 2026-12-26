@@ -8,6 +8,13 @@
 
 enum Front { MENU, SHOWN, INTERRUPTED };
 
+/* For the test in the car: how fresh the readings are, and what a refresh costs. */
+struct Trial {
+    uint32_t since;
+    unsigned refreshes, longest;
+    struct { uint32_t stamp; unsigned count, gap; } sensors[SENSOR_COUNT];
+};
+
 struct App {
     pthread_mutex_t lock;
     pthread_cond_t wake;
@@ -21,6 +28,7 @@ struct App {
     unsigned revision;
     unsigned generation;
     uint32_t keep_from;
+    int watched;                            /* a BMW list of ours is open and in front */
     enum Front front;
     int leaving, failed, closed, threads;
     pthread_t reader;
@@ -33,8 +41,10 @@ struct App {
     int enter_pending;
     int labelled;
     char identity[192];
-    char menu[CICFW_ROW_MAX];
-    uint32_t menu_at;
+    char sent[CICFW_ROWS_MAX][CICFW_ROW_MAX];       /* the rows CFW has, when it got them and how many it takes */
+    int sent_count, room;
+    uint32_t sent_at;
+    struct Trial trial;
     char units[64];
 };
 

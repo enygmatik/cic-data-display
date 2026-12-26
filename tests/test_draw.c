@@ -46,6 +46,12 @@ static void coolant(int v) {
     f.sensors[COOLANT_C] = (struct Reading){v, 1, 1};
     ui_sample(&ui, &f);
 }
+/* A warning no longer opens over Dashboards, which is a BMW list now. */
+static void warn(int v) {
+    coolant(v);
+    ui.popup = UI_ALERT;
+    ui.alert_sensor = COOLANT_C;
+}
 static void start(int screen) {
     struct DashboardFrame f;
     memset(&ui, 0, sizeof ui);
@@ -57,7 +63,7 @@ static void start(int screen) {
     ui.limits[COOLANT_C] = (struct Limit){80, 100, 1, 1, 1};
     ui.peaks.sensors[EXHAUST_C].value = 612;
     if (screen == UI_DASH) return;
-    ui_key(&ui, UI_BACK, 0, 0);
+    ui_home(&ui);
     if (screen == UI_MENU) return;
     ui_select(&ui, screen == UI_PEAKS ? 1 : 2);
     if (screen == UI_PEAKS) return;
@@ -87,7 +93,7 @@ static void only_a_shown_reading_redraws(void) {
     feed(OIL_C, ui.peaks.sensors[OIL_C].value + 5); assert(redraws());
     start(UI_EDITOR); redraws(); feed(OIL_C, 60); feed(COOLANT_C, 85); assert(!redraws());
     ui_key(&ui, UI_TURN, 1, 0); assert(redraws());
-    start(UI_DASH); coolant(101); assert(ui.popup == UI_ALERT); redraws();
+    start(UI_DASH); warn(101); redraws();
     feed(OIL_C, 70); assert(!redraws()); coolant(103); assert(redraws());
 }
 
@@ -223,7 +229,7 @@ static void places(void) {
         assert(line_right_at(109) && line_right_at(240) && line_right_at(371) && (near(182, 305, UNLIT) || near(182, 305, LIT)));
         no_frame_above_the_hint();
     }
-    start(UI_DASH); key(UI_LEFT); shot();
+    start(UI_DASH); ui.page = 2; shot();
     assert(row_line_at(139) && row_line_at(277) && row_line_at(416) && !row_line_at(120) && !row_line_at(160));
     for (int i = 0; i < 6; ++i) {
         int x = i % 2 ? 802 : 162, y = 31 + i / 2 * 139;
@@ -233,9 +239,9 @@ static void places(void) {
     assert(!colored(160, 420, 1280, 480, 0xdbe7ff));
     assert(!colored(480, 0, 800, 416, 0xdbe7ff));
     no_frame_above_the_hint();
-    key(UI_LEFT); shot();
+    ui.page = 1; shot();
     assert(ink(162, 31) && ink(802, 31) && ink(162, 170) && ink(802, 170) && ink(482, 309) && !colored(166, 313, 470, 381, 0xdbe7ff));
-    key(UI_BACK); ui_select(&ui, 1); shot();
+    ui_home(&ui); ui_select(&ui, 1); shot();
     assert(row_line_at(120) && row_line_at(240) && row_line_at(360) && !row_line_at(160));
     for (int i = 0; i < 6; ++i) assert(ink(i % 2 ? 802 : 162, 22 + i / 2 * 120) > 300);
     assert(ink(482, 382) > 300);
@@ -269,10 +275,10 @@ int main(void) {
     ui.now.sensors[BOOST_CENTIBAR].valid = 0; shot();
     assert(near(182, 305, 0x5c1a22));
     coolant(72); shot(); assert(near(250, 415, 0x2a74d8));
-    coolant(101); assert(ui.popup == UI_ALERT); shot(); warning_shown();
+    warn(101); shot(); warning_shown();
     warning_stays_live();
     warning_fits();
-    start(UI_DASH); coolant(101);
+    start(UI_DASH); warn(101);
     ui_key(&ui, UI_PUSH, 0, 0); shot(); assert(near(250, 415, 0xc4281a));
     assert(near(166, 402, 0xc4281a) && near(474, 470, 0xc4281a) && !near(156, 436, 0xc4281a) && !near(484, 436, 0xc4281a) && !near(320, 394, 0xc4281a));
     assert(colored(166, 402, 474, 470, 0xffffff) > 100 && !colored(166, 402, 474, 470, 0xdfe9ff));

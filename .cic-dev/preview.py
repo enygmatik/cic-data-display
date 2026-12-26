@@ -32,6 +32,7 @@ def png(ppm):
 
 
 def screens(flags, recording=None):
+    """The drawn screens, and the lines of Dashboards, which is a BMW list."""
     with tempfile.TemporaryDirectory(dir=OUT) as folder:
         args = [OUT / "screens", *flags, folder]
         for name, data in zip(("current", "peaks"), recording or ()):
@@ -40,7 +41,8 @@ def screens(flags, recording=None):
             args.append(path)
         lines = subprocess.check_output(args, encoding="utf-8").splitlines()
         return [(caption, png((Path(folder) / name).read_bytes()))
-                for name, caption in (line.split("\t") for line in lines)]
+                for name, caption in (line.split("\t") for line in lines if "\t" in line)], \
+            [line for line in lines if "\t" not in line]
 
 
 def named(profile):
@@ -68,12 +70,13 @@ def main():
         engine = ["--engine", named(profile)] if profile else []
     template = (ROOT / ".cic-dev/preview.html").read_text()
     for suffix, flags in (("", []), ("-f", ["--fahrenheit"])):
+        pictures, rows = screens(flags + engine, recording)
         data = [dict(caption=caption, image="data:image/png;base64," + base64.b64encode(image).decode())
-                for caption, image in screens(flags + engine, recording)]
+                for caption, image in pictures]
         path = OUT / f"{prefix}{suffix}.html"
         path.write_text(template.replace("<!-- source -->", escape(source))
                         .replace("/*DATA*/", json.dumps(data).replace("<", "\\u003c")))
-        print(path)
+        print(*rows, path, sep="\n")
 
 
 if __name__ == "__main__":

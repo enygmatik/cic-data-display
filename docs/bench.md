@@ -2,6 +2,35 @@
 
 No part of the graphical app has run on a head unit. These points come from reading the framework source or from our own choices, and only a CIC can confirm them. Test with the car parked first. Record the CFW version, firmware and screen size with each result. The [installation guide](install.md) covers the first test, and [screens and controls](screens.md) what each screen should do.
 
+## Do this first: Dashboards as a BMW list (version 0.3.0)
+
+Dashboards is now a list that the CIC draws itself. The other drawn screens follow only if this test passes. Do it with the engine running and the car parked. It takes about 15 minutes.
+
+Before you start, set **Settings → CFW → Logging** to **On**.
+
+| Do | It passes when | Also note |
+| --- | --- | --- |
+| Open the app and push **Dashboards**. Repeat a few times, and compare with opening one of BMW's own lists. | A list titled *Engine* opens about as fast as BMW's own. The first row is *Engine data OK*, then come seven sensors. | Which row is selected when it opens |
+| Move the selection to *Coolant* and watch for five minutes. Blip the throttle now and then. | Values change by themselves about once a second. The list does not flicker, scroll or lose the selection. | How long boost takes to follow the throttle |
+| During those five minutes, change the volume and the radio station. | They respond as quickly as without the app. | |
+| Set a maximum for coolant below its current value in **Alerts**, with **Alert above maximum** on. Then open Dashboards. | The first row is the warning, and the coolant row ends with *HIGH*. Pushing the first row brings back *Engine data OK*. No other row moves. | |
+| Push a sensor row. | Nothing happens. | |
+| Press MENU while Dashboards is open. Wait two minutes, then open the app again. | The app's menu opens and Dashboards works. | The time you pressed MENU. `framework.log` should then have a `visibility` line with `id=0`. |
+| With Dashboards open, select reverse gear, then go back to park. If you can, also take a phone call. | The list returns and its values change again. | Whether they only change after a push |
+| Go back to the menu, open **Session peaks** and leave it with Back. | It is still a drawn screen and works as before. | |
+
+Then [bring back the logs](install.md#5-bring-back-the-logs). `plugin.log` has a line about every ten seconds from Dashboards:
+
+`list: 10012 ms, refreshes 9, longest 14 ms, Boost 38/410 ms, ...`
+
+It means nine updates of the list in ten seconds, the slowest took 14 ms, and boost arrived 38 times with at most 410 ms between two values. This tells a slow engine controller apart from a slow screen. The line appears only when a value changes.
+
+**If the list flickers, jumps or slows the CIC down, stop here** and report it. The other screens then stay as they are.
+
+## All checks
+
+Some rows below still describe Dashboards as a drawn screen. They are rewritten once the test above has decided how the screens stay.
+
 | Check | Expected |
 | --- | --- |
 | Open the app from Vehicle Information, leave it with Back and repeat several times | The menu with Dashboards first, every time. No screen opens by itself. |

@@ -24,7 +24,7 @@ SHARED = src/core/ui.c src/core/readings.c
 MODULE = src/adapters/cfw/module.c src/adapters/cfw/session.c src/adapters/cfw/screen.c
 DRAWING = src/drawing/draw.c src/drawing/widgets.c src/drawing/canvas.c
 READER_SOURCES = $(addprefix $(READER_DIR)/,$(shell $(PYTHON) $(DEV)/deps.py sources))
-BINARIES = out/test_rows out/test_ui out/test_widgets out/test_draw out/test_app out/test_live out/frame out/screens \
+BINARIES = out/test_rows out/test_ui out/test_ui_pages out/test_widgets out/test_draw out/test_app out/test_live out/frame out/screens \
 	out/reader_control out/reader_engines out/reader_collect
 
 out/reader_%:
@@ -38,11 +38,11 @@ out/reader_collect: $(HEADERS)
 
 out/%:
 	@mkdir -p out
-	$(CC) -std=gnu11 -O1 -g $(HOST_FLAGS) $(FLAGS) $(filter %.c,$^) $(LIBS) -o $@
+	$(CC) -std=gnu11 -O1 -g $(HOST_FLAGS) $(FLAGS) $(EXTRA_FLAGS) $(filter %.c,$^) $(LIBS) -o $@
 
 out/test_rows: tests/test_rows.c src/core/readings.c $(HEADERS)
 out/frame: tests/host/frame.c src/core/readings.c $(HEADERS)
-out/test_ui: tests/test_ui.c $(SHARED) $(HEADERS)
+out/test_ui out/test_ui_pages: tests/test_ui.c $(SHARED) $(HEADERS)
 out/test_widgets: tests/test_widgets.c src/drawing/widgets.c src/drawing/canvas.c src/core/readings.c $(HEADERS)
 out/test_draw: tests/test_draw.c $(DRAWING) $(SHARED) $(HEADERS)
 out/screens: tests/host/screens.c $(DRAWING) $(SHARED) $(HEADERS)
@@ -52,8 +52,10 @@ out/host-renderer: src/adapters/renderer/renderer.c $(DRAWING) $(SHARED) $(HEADE
 out/host-gfx.so: tests/host/gfx.c $(HEADERS)
 out/test_widgets out/test_draw out/screens: LIBS = -lm
 out/host-renderer: LIBS = -lm -ldl
+# The pages behind the first are switched off in the app. These keep them working.
+out/test_ui_pages out/test_draw: EXTRA_FLAGS = -DPAGES_SHOWN=3
 out/test_app out/test_live: LIBS = -pthread
-out/test_rows out/test_ui out/test_widgets out/test_draw out/test_app out/test_live: FLAGS = -fsanitize=address,undefined
+out/test_rows out/test_ui out/test_ui_pages out/test_widgets out/test_draw out/test_app out/test_live: FLAGS = -fsanitize=address,undefined
 out/host-gfx.so: FLAGS = -shared -fPIC
 out/test_app out/test_live: out/host-renderer out/host-gfx.so
 
@@ -66,9 +68,11 @@ test: $(BINARIES)
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -fsyntax-only -Isrc src/core/*.c
 	out/test_rows
 	out/test_ui
+	out/test_ui_pages
 	out/test_widgets
 	out/test_draw
 	out/test_app
+	out/test_app list
 	out/test_live
 	out/reader_control
 	out/reader_engines

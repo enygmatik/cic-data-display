@@ -26,7 +26,7 @@ button:hover{background:#2d343c}button:focus-visible{outline:2px solid #ff5a1f}
 <nav><b>Reader</b><button data-link="0">Answering</button><button data-link="1">Searching</button><button data-link="2">No diagnosis</button><button data-link="3">No answer</button><button data-link="4">Lost</button><button data-link="5">Not supported</button><button data-link="6">Reader stopped</button></nav>
 <nav><b>Engine</b><button data-engine="diesel">Diesel</button><button data-engine="turbo">Petrol turbo</button><button data-engine="aspirated">Petrol, naturally aspirated</button></nav>
 <nav><b>CIC</b><button data-do="minute">Let a minute pass</button><button data-do="restart">Restart the CIC</button><button data-do="disk" id="disk"></button></nav>
-<nav><b>Jump to</b><button data-go="menu">1 Menu</button><button data-go="dash">2 Dash</button><button data-go="peaks">3 Peaks</button><button data-go="options">3 Peaks options</button><button data-go="alerts">5 Alerts</button><button data-go="editor">5 Alert setup</button><button data-go="value">5 Entering a value</button><button data-go="settings">5 Settings</button><button data-go="warning">6 Alert on Dash</button><button data-go="warninglist">6 Alert on a list</button></nav>
+<nav><b>Jump to</b><button data-go="menu">1 Menu</button><button data-go="dash">2 Dashboards</button><button data-go="peaks">3 Peaks</button><button data-go="options">3 Peaks options</button><button data-go="alerts">5 Alerts</button><button data-go="editor">5 Alert setup</button><button data-go="value">5 Entering a value</button><button data-go="settings">5 Settings</button><button data-go="warning">6 Alert on Dashboards</button><button data-go="warninglist">6 Alert on a list</button></nav>
 <script>
 const M={"data": [{"name": "Exhaust", "unit": "°C", "decimals": 0, "min": -50, "max": 1100, "icon": "<path d=\"M2 30H7L10 25H38L41 30H46\n        M2 37H7L10 42H38L41 37H46\n        M13 20C19 14 7 11 13 4 M24 20C30 14 18 11 24 4 M35 20C41 14 29 11 35 4\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 328.0}, {"name": "Intake", "unit": "°C", "decimals": 0, "min": -50, "max": 150, "icon": "<path d=\"M12 8H36V40H12Z M12 13H36 M12 18H36 M12 24H36\n        M12 30H36 M12 35H36\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M8 9Q2 10 2 16V21L8 39Z M40 9Q46 10 46 16V21L40 39Z\n        M-6 12H0V19H-6Z M48 12H54V19H48Z\" fill=\"#dfe9ff\"/>", "value": 42.0}, {"name": "Boost", "unit": "bar", "decimals": 2, "min": -1, "max": 4, "icon": "<path d=\"M6 35A20 20 0 1 1 42 35H6 M24 31L33 16 M9 23H13 M24 8V12 M39 23H35\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 0.84}, {"name": "Coolant", "unit": "°C", "decimals": 0, "min": -50, "max": 150, "icon": "<path d=\"M24 4V31 M24 10H35 M24 16H35 M24 22H35\n        M3 32Q8 28 15 32 M33 32Q40 28 45 32\n        M5 40Q8 37 11 40T17 40T23 40T29 40T35 40T41 40\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20 31a4 4 0 1 0 8 0a4 4 0 1 0-8 0\" fill=\"#dfe9ff\"/>", "value": 92.0}, {"name": "Oil", "unit": "°C", "decimals": 0, "min": -50, "max": 180, "icon": "<path d=\"M28 1V21 M28 6H38 M28 11H38 M28 16H38\n        M8 20H18 M13 20V27 M5 27L-4 22L-7 29L5 34\n        M5 27H19L24 32L43 24Q47 22 50 27\n        M43 24L29 44H5V27\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M24.5 21a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0\n        M50 31C49 35 45.5 38 45.5 41a4.5 4.5 0 0 0 9 0C54.5 38 51 35 50 31Z\" fill=\"#dfe9ff\"/>", "value": 99.0}, {"name": "Airflow", "unit": "g/s", "decimals": 1, "min": 0, "max": 600, "icon": "<path d=\"M4 16H29A6 6 0 1 0 23 10 M4 24H39A5 5 0 1 0 34 19 M4 32H27A6 6 0 1 1 21 38\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 76.8}, {"name": "Injection", "unit": "mg/cyc", "decimals": 1, "min": 0, "max": 200, "icon": "<path d=\"M5 8L11 2L26 17L20 23Z M15 28L31 12 M22 23L28 17L36 25L30 31Z M36 32L43 39 M31 35L33 43 M40 28L46 30\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 42.3}, {"name": "Manifold", "unit": "hPa", "decimals": 0, "min": 100, "max": 4500, "icon": "<path d=\"M6 35A20 20 0 1 1 42 35H6 M24 31L33 16 M9 23H13 M24 8V12 M39 23H35\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 1840.0}, {"name": "Target MAP", "unit": "hPa", "decimals": 0, "min": 100, "max": 4500, "icon": "<path d=\"M6 35A20 20 0 1 1 42 35H6 M24 31L33 16 M9 23H13 M24 8V12 M39 23H35M32 39H46 M39 32V46\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 1900.0}, {"name": "Ambient", "unit": "hPa", "decimals": 0, "min": 400, "max": 1200, "icon": "<path d=\"M11 32A9 9 0 0 1 11 14A13 13 0 0 1 36 18A7 7 0 0 1 36 32Z M24 20V45 M17 38L24 45L31 38\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 1000.0}, {"name": "Rail", "unit": "bar", "decimals": 0, "min": 0, "max": 2500, "icon": "<path d=\"M4.2 20.8A11 11 0 1 1 19.8 20.8 M47.5 7.5L52.5 12.5L47.5 17.4L50 19.9L38.7 31.2L36.9 29.4L27.4 35.5L24.5 32.6L30.6 23.1L28.8 21.3L40.1 10L42.6 12.5Z M36.6 13.5L46.5 23.4 M32.3 17.8L42.2 27.7 M23.1 36.9L18.2 41.8 M26.7 39L26.7 46.1 M21 33.3L13.9 33.3\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M19 6L14.2 15.2L9.8 10.8Z\" fill=\"#dfe9ff\"/>", "value": 1210.0}, {"name": "Target rail", "unit": "bar", "decimals": 0, "min": 0, "max": 2500, "icon": "<path d=\"M4.2 20.8A11 11 0 1 1 19.8 20.8 M47.5 7.5L52.5 12.5L47.5 17.4L50 19.9L38.7 31.2L36.9 29.4L27.4 35.5L24.5 32.6L30.6 23.1L28.8 21.3L40.1 10L42.6 12.5Z M36.6 13.5L46.5 23.4 M32.3 17.8L42.2 27.7 M23.1 36.9L18.2 41.8 M26.7 39L26.7 46.1 M21 33.3L13.9 33.3 M38 42H50 M44 36V48\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M19 6L14.2 15.2L9.8 10.8Z\" fill=\"#dfe9ff\"/>", "value": 1250.0}, {"name": "DPF inlet", "unit": "°C", "decimals": 0, "min": -50, "max": 1100, "icon": "<path d=\"M3 20H9V11H39V20H45 M3 28H9V37H39V28H45 M15 17V31 M24 17V31 M33 17V31M6 2H42 M37 0L42 2L37 6\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 316.0}, {"name": "DPF delta", "unit": "hPa", "decimals": 1, "min": -20, "max": 1000, "icon": "<path d=\"M3 20H9V11H39V20H45 M3 28H9V37H39V28H45 M15 17V31 M24 17V31 M33 17V31M16 44H32 M16 44L20 40 M32 44L28 40\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 18.3}, {"name": "Soot", "unit": "g", "decimals": 1, "min": 0, "max": 200, "icon": "<path d=\"M6 40H42 M6 31L16 18L24 29L32 22L42 31 M11 9H13 M23 14H25 M33 6H35\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 12.3}, {"name": "Ash", "unit": "g", "decimals": 1, "min": 0, "max": 500, "icon": "<path d=\"M4 39H44 M8 32L19 24L27 30L35 25L41 32 M22 19Q13 13 24 3Q24 9 30 11Q34 17 28 19Z\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 34.6}, {"name": "Regeneration", "unit": "", "decimals": 0, "min": 0, "max": 1, "icon": "<path d=\"M7 20A18 18 0 0 1 39 13L42 17 M42 7V17H32 M41 28A18 18 0 0 1 9 35L6 31 M6 41V31H16M22 12L17 25H24L22 35L32 21H25L27 12Z\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 0.0}, {"name": "Since regen", "unit": "km", "decimals": 0, "min": 0, "max": 50000, "icon": "<path d=\"M7 20A18 18 0 0 1 39 13L42 17 M42 7V17H32 M41 28A18 18 0 0 1 9 35L6 31 M6 41V31H16M24 13V24L31 29\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 243.0}, {"name": "Ignition", "unit": "°", "decimals": 1, "min": -40, "max": 70, "icon": "<path d=\"M24 1V6 M17 6H31V19H17Z M12 19H36V27H12Z M18 27V35H30V27 M30 35V39H22 M24 42V47 M14 39L8 45 M34 40L40 45\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 14.5}, {"name": "Lambda 1", "unit": "", "decimals": 2, "min": 0, "max": 16, "icon": "<path d=\"M4 6Q12 5 15 15L26 41 M15 16L4 41\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"37\" y=\"35\" font-size=\"19\" text-anchor=\"middle\" fill=\"#fff\">1</text>", "value": 1.01}, {"name": "Lambda 2", "unit": "", "decimals": 2, "min": 0, "max": 16, "icon": "<path d=\"M4 6Q12 5 15 15L26 41 M15 16L4 41\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"37\" y=\"35\" font-size=\"19\" text-anchor=\"middle\" fill=\"#fff\">2</text>", "value": 0.99}, {"name": "Wastegate", "unit": "%", "decimals": 0, "min": 0, "max": 100, "icon": "<path d=\"M4 36V22L20 30L36 22V36L20 30V14 M8 14A12 10 0 0 1 32 14Z M36 29H45\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 32.0}, {"name": "Fuel supply", "unit": "bar", "decimals": 2, "min": 0, "max": 12, "icon": "<path d=\"M4.2 20.8A11 11 0 1 1 19.8 20.8 M23 46H45 M27 46V13H41V46 M27 25H41 M41 29H46V39A4 4 0 0 0 54 39V21L48 15\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M19 6L14.2 15.2L9.8 10.8Z\" fill=\"#dfe9ff\"/>", "value": 5.24}], "defs": "\n<linearGradient id=\"divider\">\n<stop stop-color=\"#5d6c98\" stop-opacity=\"0\"/>\n<stop offset=\".26\" stop-color=\"#5d6c98\"/>\n<stop offset=\".5\" stop-color=\"#93a4d0\"/>\n<stop offset=\".74\" stop-color=\"#5d6c98\"/>\n<stop offset=\"1\" stop-color=\"#5d6c98\" stop-opacity=\"0\"/>\n</linearGradient>\n<linearGradient id=\"navy\" x2=\"1\" y2=\".3\">\n<stop stop-color=\"#2b3454\"/><stop offset=\".57\" stop-color=\"#1e2540\"/><stop offset=\"1\" stop-color=\"#151a2f\"/>\n</linearGradient>\n<radialGradient id=\"lit\" gradientUnits=\"userSpaceOnUse\" cx=\"0\" cy=\"0\" r=\"91\">\n<stop offset=\".86\" stop-color=\"#c92a1f\"/><stop offset=\".93\" stop-color=\"#f04a3a\"/>\n<stop offset=\"1\" stop-color=\"#ff7566\"/>\n</radialGradient>\n<radialGradient id=\"off\" gradientUnits=\"userSpaceOnUse\" cx=\"0\" cy=\"0\" r=\"91\">\n<stop offset=\".86\" stop-color=\"#2a0d16\"/><stop offset=\".95\" stop-color=\"#5c1a22\"/>\n<stop offset=\"1\" stop-color=\"#47141c\"/>\n</radialGradient>\n"};
 const el=id=>document.getElementById(id);
@@ -42,17 +42,15 @@ const GROUPS={
  diesel:[['Engine',7,['Boost','Exhaust','Coolant','Intake','Lambda 1','Rail','Oil']],['Air and fuel',6,['Manifold','Target MAP','Target rail','Airflow','Injection']],['Filter',6,['DPF inlet','DPF delta','Soot','Ash','Regeneration','Since regen']]],
  turbo:[['Engine',7,['Boost','Exhaust','Coolant','Intake','Lambda 1','Ignition','Oil']],['Air and fuel',6,['Manifold','Lambda 2','Target MAP','Wastegate','Fuel supply','Rail','Airflow']]],
  aspirated:[['Engine',7,['Ignition','Airflow','Coolant','Manifold','Lambda 1','Fuel supply','Oil']],['Air and fuel',6,['Lambda 2']]]};
+// How many of these pages the app shows, as in src/core/ui.h. The others are switched off.
+const PAGES_SHOWN=1;
 const CAR_HAS={diesel:n=>!['Ignition','Lambda 1','Lambda 2','Wastegate','Fuel supply'].includes(n),
  turbo:n=>['Boost','Coolant','Oil','Manifold','Ambient','Intake','Airflow','Ignition','Lambda 1'].includes(n),
  aspirated:n=>['Coolant','Oil','Manifold','Intake','Ignition','Lambda 1','Lambda 2'].includes(n)};
 let engine='diesel';
-// The ends of each dial's scale, in the fixed point of the reading, as in src/drawing/draw.c
-const DIALS={Boost:{min:0,max:350},Ignition:{min:-200,max:600}};
-// The step between two numbers of a face: the smallest of 1, 2, 5, 10... that crosses the scale in four steps or fewer.
-function dialStep(min,max){let step=1;for(let turn=0;step*4<max-min;turn++)step=turn%3===1?step/2*5:step*2;return step}
 const has=s=>CAR_HAS[engine](s.name);
 function layout(){const used=new Set,pages=[];
- for(const[title,limit,names]of GROUPS[engine]){const first=!pages.length,list=[];
+ for(const[title,limit,names]of GROUPS[engine]){if(pages.length===PAGES_SHOWN)break;const first=!pages.length,list=[];
   for(const n of names)if(list.length<limit&&(first||CAR_HAS[engine](n))&&!used.has(n)){used.add(n);list.push(by(n))}
   if(list.length)pages.push({title,list})}
  return{pages}}
@@ -68,8 +66,10 @@ const color=s=>{const l=limits[s.name],v=val(s);return v===null?'':l.min!==null&
 const pending=s=>{const l=limits[s.name],v=val(s);return l.alert&&l.max!==null&&v!==null&&v>l.max&&!acked[s.name]};
 const warned=()=>S.find(pending);
 const pagePlaces=()=>layout().pages[page].list;
-/* BMW lists, drawn by the CIC: its own menu, and the app's menu, Alerts and Settings. */
-const ours=()=>['menu','alerts','settings'].includes(mode),native=()=>ours()||mode==='exit';
+/* BMW lists, drawn by the CIC: its own menu, and the app's menu, Dashboards, Alerts and Settings. */
+const ours=()=>['menu','dash','alerts','settings'].includes(mode),native=()=>ours()||mode==='exit';
+/* The lists where a warning adds a row. */
+const moves=()=>ours()&&mode!=='dash';
 const summary=s=>{const l=limits[s.name];return(l.min===null&&l.max===null?'Off':l.min===null?'max '+fmt(s,l.max):l.max===null?'min '+fmt(s,l.min):fmt(s,l.min)+' to '+fmt(s,l.max))+(l.alert?', alert':'')};
 /* One detent: a round step giving at most about 250 detents, never finer than the display. */
 function step(s){const raw=(s.max-s.min)/250,p=10**Math.floor(Math.log10(raw));return Math.max(10**-s.decimals,[1,2,5,10].map(x=>x*p).find(x=>x>=raw-1e-9))}
@@ -78,6 +78,10 @@ const turn=(s,v,d)=>{const st=step(s);return +Math.max(s.min,Math.min(s.max,(Mat
 function rows(){
  if(mode==='exit')return[{t:'Onboard info',a:'none'},{t:'Engine Data Display',a:'launch'}];
  const warn=ours()&&warned()?[{t:`! ${warned().name} ${fmt(warned(),val(warned()))}, limit ${fmt(warned(),limits[warned().name].max)}`,a:'warn'}]:[];
+ /* The first row of Dashboards is always there, so a warning does not move the readings. */
+ if(mode==='dash'){const level=s=>{const c=color(s);return c&&(c==='#c4281a'?' HIGH':' LOW')},n=layout().pages.length;
+  return[warn[0]??{t:linkText()||'Engine data OK',a:'none'},...pagePlaces().map(s=>({t:s.name+': '+fmt(s,val(s))+level(s),a:'none'})),
+   ...(n>1?[{t:'Next page: '+layout().pages[(page+1)%n].title,a:'page'}]:[])]}
  if(mode==='menu')return[...warn,...MENU.map((t,a)=>({t,a}))];
  if(mode==='settings')return[...warn,{t:service?(stopping?'Service mode: On. Stopping engine reading...':'Service mode: On. Engine reading is stopped'):'Service mode: Off',a:'service'}];
   if(mode==='alerts')return[...warn,...visible().map(s=>({t:s.name+': '+summary(s),a:s}))];
@@ -129,7 +133,7 @@ function parentList(head,items,active){const st=Math.max(0,Math.min(active-3,ite
  ${items.slice(st,st+7).map((r,i)=>T(196,107+i*58,r,34,'#8995a3')+(i+st===active?`<path d="M158 ${97+i*58}l8 11 14-24" fill="none" stroke="#b9c6d3" stroke-width="4"/>`:'')).join('')}
  <path d="M0 0H30Q105 240 50 480H0Z" fill="#1b222b"/><path d="M30 -4Q105 240 50 484" fill="none" stroke="url(#darc)" stroke-width="7"/><circle cx="66" cy="268" r="38" fill="#141a22" stroke="#5a6d80" stroke-width="6"/><path d="M50 275a17 17 0 0 1 34 0M67 275l9-13" fill="none" stroke="#a9bccd" stroke-width="4"/>`}
 function root(list){let rings='';for(let i=0;i<19;i++)rings+=`<ellipse cx="150" cy="520" rx="${70+i*25}" ry="${60+i*22}" fill="none" stroke="#dcebf8" stroke-opacity=".28" stroke-width="3"/>`;
- return panel('<rect width="450" height="480" fill="url(#skin)"/>'+rings,{exit:'Vehicle information',menu:'Engine Data Display',alerts:'Alerts',settings:'Settings'}[mode],list,focus)}
+ return panel('<rect width="450" height="480" fill="url(#skin)"/>'+rings,{exit:'Vehicle information',menu:'Engine Data Display',dash:layout().pages[page].title,alerts:'Alerts',settings:'Settings'}[mode],list,focus)}
 function icon(s,x,y,k){return`<g transform="translate(${x} ${y}) scale(${k})">${s.icon}</g>`}
 // A reading is its icon, value and unit in one line. The readings of a column start on one vertical line:
 // the widest is centered and the others start where it starts, as in src/drawing/draw.c
@@ -140,36 +144,13 @@ function inset(sensors,peak){const widest=Math.max(...sensors.map(s=>{const[v,un
 function cell(s,x,y,peak,start){const c=peak?"":color(s),ink=c?'#fff':'#dbe7ff',t=parts(s,peak),unit=t[1],at=x+start;
  return`<g role="img" aria-label="${s.name}: ${t.join(' ').trim()}">${c?`<rect x="${x}" y="${y-HALF}" width="${GROUP}" height="${2*HALF}" fill="${c}"/>`:''}${icon(s,at,y-30,1.25)}
  ${T(at+ICON,y+15,t[0],42,ink)}${T(at+ICON+wide(t[0])+10,y+15,unit,24,ink)}</g>`}
-function dial(s){const{min,max}=DIALS[s.name],unit=s.unit,one=10**s.decimals,step=dialStep(min,max),v=val(s),at=v===null?0:Math.max(0,Math.min(1,(v*one-min)/(max-min))),c=color(s);
- const P=(r,t)=>{const a=(150+240*t)*Math.PI/180;return(r*Math.cos(a)).toFixed(2)+' '+(r*Math.sin(a)).toFixed(2)};
- const sector=(f,t,fill)=>`<path fill="url(#${fill})" d="M${P(91,f)}A91 91 0 0 1 ${P(91,t)}L${P(79,t)}A79 79 0 0 0 ${P(79,f)}Z"/>`;
- let o=`<g text-anchor="middle" fill="#dbe7ff" transform="translate(320 270.4) scale(1.68)" role="img" aria-label="${s.name}: ${fmt(s,v)}"><path d="M-66.7 38.5A77 77 0 1 1 66.7 38.5" fill="none" stroke="#8291b8" stroke-opacity=".55" stroke-width="1"/>`;
- for(let i=0;i<48;i++){const f=(i+.08)/48,t=(i+.92)/48;o+=sector(f,t,'off');if(at>f)o+=sector(f,Math.min(t,at),'lit')}
- for(let k=Math.ceil(2*min/step);k*step<=2*max;k++){const t=(k*step-2*min)/(2*(max-min));o+=`<path transform="rotate(${+(150+240*t).toFixed(2)})" d="M78 0H93" stroke="#f4f7ff" stroke-width="3.4"/>`;
-  if(k%2===0)o+=`<text transform="translate(${P(60,t)})" font-size="20" y="6.7">${+(k*step/2/one).toFixed(s.decimals)}</text>`}
- if(v!==null)o+=`<g transform="rotate(${150+240*at})" class="marker"><path stroke="#7a130c" stroke-width="7" d="M74 0H97"/><path stroke="#ff6a55" stroke-width="4" d="M74 0H97"/></g>`;
- o+=`<text y="-5" font-size="17" fill="#9fb0d0">${s.name}</text><text y="17" font-size="${unit.length>4?15:22}">${unit}</text></g>`;
- if(c)o+=`<rect x="264" y="322" width="112" height="54" rx="4" fill="${c}"/>`;o+=T(320,364,fmt(s,v).split(' ')[0],44,c?'#fff':'#dbe7ff','text-anchor="middle"');
- return o}
 const LEFT=162,RIGHT=802;
-function dash(){let o='<g class="dash"><rect width="1280" height="480" fill="url(#navy)"/>';
- const line=(x,y,w)=>`<rect x="${x}" y="${y}" width="${w}" height="2" fill="url(#divider)"/>`;
- const list=pagePlaces();
- if(page===0){const step=392/3;
-  for(const y of[86,392])o+=line(8,y,624);const left=inset(list.slice(1,3)),right=inset(list.slice(3));
-  o+=dial(list[0])+cell(list[1],LEFT,44,false,left)+cell(list[2],LEFT,436,false,left);
-  list.slice(3).forEach((s,i)=>{if(i)o+=line(648,Math.floor(44.5+(i-.5)*step),624);o+=cell(s,RIGHT,Math.floor(44.5+i*step),false,right)});
- }else o+=grid(false);
- o+=helper(false)+linkBox();
- return o+'</g>'}
-
 function helper(peak){const mark=peak?'<path d="M25 429H51M38 460V437M28 446L38 436L48 446"/>':'';
  return`<g role="img" aria-label="Tilt iDrive to change page, ${page+1} of ${layout().pages.length}"><rect x="38" y="418" width="112" height="50" rx="4" fill="#07090d" stroke="#4a5563" stroke-width="1.5"/>
  <circle cx="38" cy="443" r="31" fill="#07090d"/><circle cx="38" cy="443" r="29" fill="url(#rim)"/><circle cx="38" cy="443" r="24" fill="url(#knob)"/><g fill="none" stroke="#f3f7fb" stroke-width="3.5" stroke-linecap="round">${mark}</g>
  ${layout().pages.length>1?`<path d="M70 443l10-8v16zM144 443l-10 8v-16z" fill="${O}"/>`:''}${T(107,454,(page+1)+'/'+layout().pages.length,31,O,'text-anchor="middle"')}</g>`}
-/* Why there are no readings. Only on Dash. */
-const linkText=()=>service||stopping||idle?'':LINKS[link];
-const linkBox=()=>{const t=linkText(),w=t.length*12.4+36;return t&&`<rect x="${640-w/2}" y="424" width="${w}" height="42" fill="#07090d" stroke="#4a5563" stroke-width="1.5"/>`+T(640,454,t,25,O,'text-anchor="middle"')};
+/* Why there are no readings. Only on Dashboards. */
+const linkText=()=>LINKS[link];
 function grid(peak){const list=pagePlaces();const rs=Math.ceil(list.length/2),h=(peak?480:416)/rs;let o='';
  for(let i=1;i<rs+!peak;i++)for(const x of[8,648])o+=`<rect x="${x}" y="${Math.round(i*h)}" width="624" height="2" fill="url(#divider)"/>`;
  const alone=list.length%2,paired=list.slice(0,list.length-alone),side=k=>paired.filter((s,i)=>i%2===k);
@@ -178,7 +159,7 @@ function grid(peak){const list=pagePlaces();const rs=Math.ceil(list.length/2),h=
   o+=cell(s,last?(1280-GROUP)/2:i%2?RIGHT:LEFT,(Math.floor(i/2)+.5)*h,peak,last?inset([s],peak):starts[i%2])});return o}
 const peakGrid=()=>'<g class="dash"><rect width="1280" height="480" fill="url(#navy)"/>'+grid(true)+helper(true)+'</g>';
 function base(){const l=rows();
- if(mode==='dash')return dash();if(mode==='peaks')return peakGrid();if(native())return root(l);
+ if(mode==='peaks')return peakGrid();if(native())return root(l);
  return panel(parentList('Alerts',visible().map(s=>s.name),visible().indexOf(sensor)),sensor.name,l,focus,{editing:!!edit})}
 /* A warning fills the screen, laid out like a BMW Check Control message. The reading stays live. */
 const RED='#ff3b24';
@@ -194,7 +175,7 @@ function warning(p){const s=p.sensor,now=val(s),book=(x,y,way)=>`<g transform="t
  <g class="red">${icon(s,244,76,1.5)}</g>${T(350,118,s.name,38,'#f1f5f9')}
  ${T(244,232,'Now '+fmt(s,now)+'. Your limit is '+fmt(s,limits[s.name].max)+'.',38,'#f1f5f9')}
  ${T(244,280,'You set this limit in CIC Data Display.',38,'#f1f5f9')}${T(244,328,'It is not a BMW warning.',38,'#f1f5f9')}</g></g>`}
-const alertBox=(s=warned())=>({kind:'alert',sensor:s,title:s.name+' above limit!',focus:0,close(){acked[s.name]=true;if(ours()&&!warned())focus=Math.max(0,focus-1)},
+const alertBox=(s=warned())=>({kind:'alert',sensor:s,title:s.name+' above limit!',focus:0,close(){acked[s.name]=true;if(moves()&&!warned())focus=Math.max(0,focus-1)},
  list:[{t:'OK',a:'ok'}]});
 const optionBox=()=>({kind:'options',title:'Options',focus:0,list:[{t:'Reset peaks',a:'reset'}],close(a){if(a==='reset'){S.forEach(s=>peaks[s.name]=val(s));note='Peaks reset.'}}});
 /* A BMW popup. The app cannot open a screen while the CIC closes it, so Turn off ends on the menu. */
@@ -205,15 +186,15 @@ function describe(){
  if(popup)return{alert:['Alert','Opens by itself over any of our screens. Push or Back confirms it and returns to exactly where you were.'],options:['Peaks options','Push resets the peaks at once. Back closes.'],service:['Service mode','A BMW popup. Back keeps service mode on. After Turn off you are on the menu again: choose the screen once more.'],error:['Invalid limits','Push or Back returns to your unsaved values.']}[popup.kind];
  if(edit)return['Entering a value','Turn to change the value, Push to accept, Back to restore the old value.'];
  return{exit:['BMW menu','You left the app. Push on Engine Data Display to open it again.'],menu:['Main menu','Push opens a section, Back leaves the app. A high value shows as the first row of every BMW list, because an app cannot open a dialog over one by itself.'],
- dash:['Dash: '+where(),'The sensors that matter for this engine. Tilt left or right changes page. Turning and pushing do nothing here. Back opens the menu.'],peaks:['Session peaks: '+where(),'Highest values since the CIC started, for the same sensors as the dashboards. Tilt changes page. Push opens Options. Back returns to the menu.'],
- settings:['Settings','A BMW list. Push switches service mode. While it is on, the app sends nothing to the car, and this stays so after a restart.'],alerts:['Alerts','A BMW list of the sensors on the dashboards. Turn to a sensor and Push to set it up. Saved limits stay after a restart.'],editor:['Alert setup','Push a value to enter it, Push a checkbox to switch it. Only the maximum can notify; below minimum is only colored blue. Back or Cancel drops changes. Leaving ends on the main menu: the app cannot open a BMW list from a drawn screen.']}[mode]}
+ dash:['Dashboards: '+layout().pages[page].title,'A BMW list of the sensors that matter for this engine, updated at most once a second. The first row says whether there is engine data, or shows a warning: push confirms it. HIGH and LOW mark a reading outside your limits. Back opens the menu.'],peaks:['Session peaks: '+where(),'Highest values since the CIC started, for the same sensors as Dashboards. Push opens Options. Back returns to the menu.'],
+ settings:['Settings','A BMW list. Push switches service mode. While it is on, the app sends nothing to the car, and this stays so after a restart.'],alerts:['Alerts','A BMW list of the sensors on Dashboards. Turn to a sensor and Push to set it up. Saved limits stay after a restart.'],editor:['Alert setup','Push a value to enter it, Push a checkbox to switch it. Only the maximum can notify; below minimum is only colored blue. Back or Cancel drops changes. Leaving ends on the main menu: the app cannot open a BMW list from a drawn screen.']}[mode]}
 const label=()=>unsaved?'Service mode could not be saved':limitsUnsaved?'Alerts could not be saved':service?'Service mode is on':'';
-const reader=()=>stopping?'stopping':service?'stopped by service mode':idle?'stopped, a minute after the menu opened':link===6?'ended by an error':native()?'running, for up to a minute':'running';
+const reader=()=>stopping?'stopping':service?'stopped by service mode':idle?'stopped, a minute after the menu opened':link===6?'ended by an error':native()&&(mode==='menu'||mode==='exit')?'running, for up to a minute':'running';
 /* Every change goes through here, as every reading goes through ui_sample() in the app. */
 function change(f){const before=!!warned();f();
  if(reading())for(const s of S){const v=val(s);peaks[s.name]=peaks[s.name]===null?v:Math.max(peaks[s.name],v);const l=limits[s.name];if(l.max===null||v<=l.max)acked[s.name]=false}
  if(popup?.kind==='alert'&&!pending(popup.sensor))popup=null;
- if(ours())focus=Math.max(0,focus+!!warned()-before);announce();keep()}
+ if(moves())focus=Math.max(0,focus+!!warned()-before);announce();keep()}
 /* The app saves the limits whenever they differ from its last save, and does not try a failed save again. */
 function keep(){const now=JSON.stringify(limits);if(now===tried)return;tried=now;limitsUnsaved=full;if(!full)onDisk=now}
 let timer;
@@ -231,10 +212,11 @@ function render(){
  el('screen').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 480">'+DEFS+(popup?.kind==='alert'?warning(popup):popup?(fresh?b:'')+panel(dim(b),popup.title,popup.list,popup.focus,{slide:fresh&&!location.hash}):b)+'</svg>';
  const d=describe();el('heading').textContent=d[0];el('surface').textContent=!popup&&native()?'BMW list, drawn by the CIC':popup?.kind==='service'?'BMW popup, drawn by the CIC':'Drawn by us in CIC style';el('note').textContent=(note?note+' ':'')+d[1];
  el('status').textContent='Engine reader: '+reader()+'.'+(label()?' BMW status label: '+label()+'.':'');el('disk').textContent=full?'Make the disk writable':'Make the disk read-only'}
-const go=(m,f=0)=>{mode=m;edit=null;if(m!=='exit')change(()=>{idle=false});focus=f+(ours()&&warned()?1:0)};
+const go=(m,f=0)=>{mode=m;edit=null;if(m!=='exit')change(()=>{idle=false});focus=f+(moves()&&warned()?1:0)};
 const setTemp=v=>change(()=>{temp=v});
 function select(){const r=rows()[focus],a=r.a;if(a==='none'||r.off)return;
- if(a==='launch')return go('menu');if(a==='warn'){const s=warned();go('menu');popup=alertBox(s);return}
+ if(a==='launch')return go('menu');if(a==='page'){page=(page+1)%layout().pages.length;return}
+ if(a==='warn'){const s=warned();if(mode==='dash'){acked[s.name]=true;return}go('menu');popup=alertBox(s);return}
  if(a==='service'){setService(!service);return}
  if(mode==='menu'){if(service&&a<3){popup=serviceBox();return}page=0;return go(['dash','peaks','alerts','settings'][a])}
  if(mode==='alerts'){sensor=a;draft={...limits[a.name]};return go('editor',draft.max===null?1:0)}
@@ -249,19 +231,18 @@ function key(k){note='';const d=k==='ArrowDown'?1:k==='ArrowUp'?-1:0,tilt=k==='A
  const move=(l,f)=>{let n=f+d;while(l[n]&&(l[n].info||l[n].off))n+=d;return l[n]?n:f};
   if(popup){if(d)popup.focus=move(popup.list,popup.focus);if(ok||back){const p=popup;popup=null;p.close(ok?p.list[p.focus].a:undefined)}}
  else if(edit){if(d)draft[edit.k]=turn(sensor,draft[edit.k],d);if(back)draft[edit.k]=edit.old;if(ok||back)edit=null}
- else if(mode==='dash'||mode==='peaks'){const n=layout().pages.length;if(tilt)page=(page+tilt+n)%n;else if(back)go('menu',mode==='peaks'?1:0);else if(ok&&mode==='peaks')popup=optionBox()}
- else{if(d)focus=move(rows(),focus);if(ok)select();else if(back){if(mode==='menu')go('exit',1);else if(mode==='alerts')go('menu',2);else if(mode==='settings')go('menu',3);else if(mode==='editor')go('menu',2)}}
+ else if(mode==='peaks'){const n=layout().pages.length;if(tilt)page=(page+tilt+n)%n;else if(back)go('menu',1);else if(ok)popup=optionBox()}
+ else{if(d)focus=move(rows(),focus);if(ok)select();else if(back){if(mode==='menu')go('exit',1);else if(mode==='dash')go('menu');else if(mode==='alerts')go('menu',2);else if(mode==='settings')go('menu',3);else if(mode==='editor')go('menu',2)}}
  announce()}
 function jump(g){reset();if(['menu','dash','peaks','alerts','settings'].includes(g))go(g);if(g==='alerts')focus=visible().indexOf(sensor)+!!warned();
- if(g==='peaks2'||g==='peaks3'){go('peaks');page=+g[5]-1}
  if(g==='options'){go('peaks');popup=optionBox()}
  if(g==='editor'||g==='value'){draft={...limits.Coolant};go('editor');if(g==='value')edit={k:'max',old:100}}
  if(g==='warning')setTemp(101);if(g==='warninglist'){go('alerts',2);setTemp(101)}if(g==='turbo'||g==='aspirated'){go('dash');setEngine(g)}if(g==='warningmenu'){go('menu');setTemp(101)}
- if(g==='page2'||g==='page3'){go('dash');page=Math.min(+g[4],layout().pages.length)-1}if(g==='low')setTemp(72)}
+if(g==='low')setTemp(72)}
 document.onclick=e=>{const q=s=>e.target.closest(s);let b;
  if(b=q('[data-engine]')){note='';change(()=>setEngine(b.dataset.engine))}
  else if(b=q('[data-link]')){note='';change(()=>{link=+b.dataset.link})}
- else if(b=q('[data-do]')){note='';const d=b.dataset.do;if(d==='restart')restart();else if(d==='disk')full=!full;else if(native())change(()=>{idle=true});else note='Reading only stops in the BMW menu or after leaving the app.'}
+ else if(b=q('[data-do]')){note='';const d=b.dataset.do;if(d==='restart')restart();else if(d==='disk')full=!full;else if(mode==='menu'||mode==='exit')change(()=>{idle=true});else note='Reading only stops in the menu or after leaving the app.'}
  else if(b=q('[data-key]'))key(b.dataset.key);else if(b=q('[data-temp]')){note='';setTemp(+b.dataset.temp)}else if(b=q('[data-go]'))jump(b.dataset.go);
  else if(b=q('[data-row]')){const n=+b.dataset.row;if(popup)popup.focus=n;else if(edit)return;else if(rows()[n].off)return;else focus=n;key('Enter')}
  else if(q('#screen')&&!popup&&mode==='peaks')key('Enter');else return;render()};

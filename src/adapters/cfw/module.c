@@ -1,4 +1,4 @@
-/* Alerts, Settings and the service question are CFW's BMW screens (0.9.1). They only open from a
+/* Dashboards, Alerts, Settings and the service question are CFW's BMW screens (0.9.1). They only open from a
  * press or an answer, and CFW shows nothing drawn while its list screen is open. */
 #include "adapters/cfw/app.h"
 #include "adapters/os/os.h"
@@ -10,6 +10,12 @@
 enum { NEEDED = CICFW_HOST_CAP_KEY | CICFW_HOST_CAP_VISIBILITY };
 enum { UNITS_MODEL = 239 };
 enum { WORKERS = 2 };
+#ifdef HOST_TEST
+extern unsigned test_trial_ms;
+#define TRIAL_MS test_trial_ms
+#else
+#define TRIAL_MS 10000
+#endif
 _Static_assert(ROW_MAX == CICFW_ROW_MAX, "the core and CFW disagree on the length of a row");
 
 static void forward(struct App *app, enum Front front) {
@@ -37,6 +43,7 @@ static int start(const CicFwHostV1 *h, void **state) {
     app->request_leave = h->request_leave_fullscreen;
     app->spawn = h->spawn_logged;
     app->revision = 1;
+    app->ui.link = LINK_SEARCHING;
     if (pthread_mutex_init(&app->lock, NULL)) { free(app); return -1; }
     if (pthread_cond_init(&app->wake, NULL)) { pthread_mutex_destroy(&app->lock); free(app); return -1; }
     pthread_t thread;
@@ -82,6 +89,25 @@ static void status(struct App *app) {
     app->labelled = text != NULL;
 }
 
+/* For the test in the car. For each sensor of the open dashboard: how many values came, and the
+ * longest time between two of them. Written from here because CFW is asking on its own terms. */
+static void log_trial(struct App *app) {
+    struct Trial *t = &app->trial;
+    char text[400];
+    int list[MAX_PLACES], n = ui_places(&app->ui, app->ui.page, list), pos;
+    uint32_t now = now_ms();
+    if (app->ui.screen != UI_DASH || !app->watched || now - t->since < TRIAL_MS || !app->host->log) return;
+    pos = snprintf(text, sizeof text, "list: %lu ms, refreshes %u, longest %u ms", (unsigned long)(now - t->since),
+                   t->refreshes, t->longest);
+    for (int k = 0; k < n; ++k)
+        pos += snprintf(text + pos, sizeof text - (size_t)pos, ", %s %u/%u ms", signals[list[k]].name,
+                        t->sensors[list[k]].count, t->sensors[list[k]].gap);
+    app->host->log(app->ctx, text);
+    t->since = now;
+    t->refreshes = t->longest = 0;
+    for (int i = 0; i < SENSOR_COUNT; ++i) t->sensors[i].count = t->sensors[i].gap = 0;
+}
+
 /* CFW does not tell an app that it was opened, but it asks for the rows then. Unless we asked
  * for the redraw ourselves, read the engine for another minute, so that alerts reach the menu. */
 static int rows(void *state, char out[][CICFW_ROW_MAX], int max) {
@@ -90,9 +116,13 @@ static int rows(void *state, char out[][CICFW_ROW_MAX], int max) {
     pthread_mutex_lock(&app->lock);
     if (app->front == MENU && (app->host->capabilities & NEEDED) == NEEDED &&
         !(app->loaded && pthread_equal(pthread_self(), app->reader))) forward(app, MENU);
+    if (max > CICFW_ROWS_MAX) max = CICFW_ROWS_MAX;
     int n = ui_rows(&app->ui, out, max);
-    memcpy(app->menu, out[0], sizeof app->menu);
-    app->menu_at = now_ms();
+    memcpy(app->sent, out, (size_t)n * sizeof *out);
+    app->sent_count = n;
+    app->room = max;
+    app->sent_at = now_ms();
+    log_trial(app);
     status(app);
     pthread_mutex_unlock(&app->lock);
     return n;
@@ -105,12 +135,15 @@ static void present(struct App *app, int listed) {
     const CicFwHostV1 *h = app->host;
     struct Ui *ui = &app->ui;
     int sent = 1;
+    app->watched = 0;
     if (ui->popup == UI_SERVICE) {
         CicFwHmiPopupV1 popup = {sizeof popup, "Service mode", "Service mode is on. Turn it off?", "Turn off", "Keep on"};
         sent = OFFERS(h, hmi_popup, CICFW_HOST_CAP_HMI_POPUP) && !h->hmi_popup(app->ctx, &popup);
     } else if (ui_list(ui)) {
         CicFwHmiScreenV1 screen = {sizeof screen, ui_title(ui), NULL};
         sent = OFFERS(h, hmi_screen, CICFW_HOST_CAP_HMI_SCREEN) && !h->hmi_screen(app->ctx, &screen);
+        app->watched = sent;
+        if (sent && !listed) app->trial = (struct Trial){.since = now_ms()};
     } else if (ui_fullscreen(ui) && listed) {
         /* CFW ignores enter_fullscreen under its list. Close it, and enter when the menu is back. */
         app->enter_pending = !h->hmi_screen(app->ctx, NULL);
@@ -203,10 +236,13 @@ static int32_t event(void *state, uint32_t kind, uint32_t id, const void *parcel
         ++app->revision;
         pthread_cond_broadcast(&app->wake);
     } else if (kind == CICFW_MOD_EV_VISIBILITY && id) {
-        /* CFW also reports its own list screen as visible. Only a drawn screen counts. */
         ++app->revision;
-        if (app->front != SHOWN && ui_fullscreen(&app->ui) && !app->enter_pending) forward(app, SHOWN);
+        if (app->front == MENU && ui_list(&app->ui)) {
+            app->watched = 1;
+            forward(app, MENU);
+        } else if (app->front != SHOWN && ui_fullscreen(&app->ui) && !app->enter_pending) forward(app, SHOWN);
     } else if (kind == CICFW_MOD_EV_VISIBILITY) {
+        app->watched = 0;
         if (app->front == SHOWN) app->front = app->leaving ? MENU : INTERRUPTED;
         app->keep_from = now_ms();
     } else if (kind == CICFW_MOD_EV_FOCUS && id && app->enter_pending && ui_fullscreen(&app->ui)) {
@@ -216,7 +252,7 @@ static int32_t event(void *state, uint32_t kind, uint32_t id, const void *parcel
         /* Our own exit, Back from a BMW list, or the app was opened again while a screen was hidden. */
         app->enter_pending = 0;
         ui_home(&app->ui);
-        app->leaving = 0;
+        app->leaving = app->watched = 0;
         forward(app, MENU);
     } else if (kind == CICFW_MOD_EV_DATA_UPDATE && id == UNITS_MODEL) {
         log_units(app, parcel);
