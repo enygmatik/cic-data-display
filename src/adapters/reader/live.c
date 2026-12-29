@@ -1,7 +1,6 @@
 #include "adapters/os/os.h"
 #include "adapters/reader/telemetry.h"
 #include "ports/source.h"
-#include "ports/transport.h"
 #include <n57/core.h>
 #include <errno.h>
 #include <stdio.h>
@@ -21,6 +20,8 @@ extern ssize_t test_sendto(int, const void *, size_t, int, const struct sockaddr
 enum { FIRST_REQUEST = 1u << N57_RPM | 1u << N57_COOLANT | 1u << N57_OIL | 1u << N57_MAP | 1u << N57_BARO |
                        1u << N57_IAT | 1u << N57_EGT };
 
+enum { SOCKET_ROOM = 4096 };
+
 static void publish(struct App *app, const struct Telemetry *t) {
     struct DashboardFrame frame;
     app_link(app, t->link);
@@ -36,7 +37,7 @@ int source_session(struct App *app) {
     memset(&samples, 0, sizeof samples);
     samples.link = LINK_SEARCHING;
     app_link(app, samples.link);
-    int fd = open_channel(app_data(app), "r", "ui", run, sizeof run, SCREEN_ROOM);
+    int fd = open_channel(app_data(app), "r", "ui", run, sizeof run, SOCKET_ROOM);
     pid_t pid = -1;
     int broken = 1;
     if (fd < 0) goto done;

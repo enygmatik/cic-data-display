@@ -4,9 +4,8 @@
 #include "ports/source.h"
 #include <cicfw/module.h>
 #include <pthread.h>
+#include <stddef.h>
 #include <stdint.h>
-
-enum Front { MENU, SHOWN, INTERRUPTED };
 
 /* For the test in the car: how fresh the readings are, and what a refresh costs. */
 struct Trial {
@@ -15,22 +14,21 @@ struct Trial {
     struct { uint32_t stamp; unsigned count, gap; } sensors[SENSOR_COUNT];
 };
 
+enum { PICTURE_PLACES = MAX_DASHBOARDS + 1 };     /* an icon for each category, and the engine */
+
 struct App {
     pthread_mutex_t lock;
     pthread_cond_t wake;
     const CicFwHostV1 *host;    /* only inside CFW callbacks, except for the copies below */
     void *ctx;
     void (*refresh)(void *);
-    void (*request_leave)(void *);
     int (*spawn)(void *, const char *, char *const []);
-    char dir[384], data[384], gfx[256];
+    char dir[384], data[384];
     struct Ui ui;
-    unsigned revision;
-    unsigned generation;
+    unsigned generation;                    /* counts the times the app was opened or used */
     uint32_t keep_from;
     int watched;                            /* a BMW list of ours is open and in front */
-    enum Front front;
-    int leaving, failed, closed, threads;
+    int closed;
     pthread_t reader;
     int loaded;
     int unsaved;
@@ -38,18 +36,24 @@ struct App {
     int rewrite;                            /* the file had more in it than was loaded */
     int limits_unsaved;
     int refused;
-    int enter_pending;
     int labelled;
     char identity[192];
     char sent[CICFW_ROWS_MAX][CICFW_ROW_MAX];       /* the rows CFW has, when it got them and how many it takes */
     int sent_count, room;
     uint32_t sent_at;
+    int moved;                              /* a row came or went while the driver looked, and when */
+    uint32_t moved_at;
     struct Trial trial;
     char units[64];
+    int reported;                           /* CFW said that the open list is in front, so it also says when it is not */
+    uint32_t used_at;                       /* the last push */
+    const void *shown[PICTURE_PLACES];      /* the pictures on the open page of Monitoring */
+    char pictures[3][240];
+    int pictures_noted;
 };
 
-int app_recent(const struct App *);
-void app_release(struct App *);
+#define OFFERS(h, call) ((h)->struct_size >= offsetof(CicFwHostV1, call) + sizeof (h)->call && (h)->call)
+
+int app_sent(struct App *, char rows[][CICFW_ROW_MAX], int count);
 void *app_source_thread(void *);
-void *app_screen_thread(void *);
 #endif

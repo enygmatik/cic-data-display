@@ -1,10 +1,10 @@
 # Install on the car
 
-You install two things from one USB stick: first the CIC Plugin Framework (CFW), then this app. `make usb` prepares everything in the `usb/` folder. Git ignores that folder.
+You install two things from one USB stick: first the CIC Plugin Framework (CFW), then this app. `make usb` prepares everything in the `usb/` folder. Git ignores that folder. `make usb-dashboard` fills `usb-dashboard/` instead, with the new page for Monitoring and Session peaks, which has not been in a car yet: read the bench checks first.
 
 ## Before you start
 
-**This is a first test.** This app has never run on a head unit. CFW 0.9.2 is marked by its author as built and tested on a computer, not in a vehicle. The program that reads the engine comes from CIC Live Monitor. It has not been confirmed in a car in this version. An earlier one has read an E90 with the N57 engine.
+The [bench checks](https://github.com/enygmatik/cic-data-display/blob/main/docs/bench.md) list what is still to be confirmed in a car.
 
 CFW writes a small file set to the CIC's flash memory. It saves the previous files on the stick first. A failure there can leave the menus broken, so only continue if you accept that risk.
 
@@ -18,7 +18,7 @@ You need:
 ## 1. Prepare the stick
 
 1. If the stick was used for CFW before, delete its old `CFW` and `plugins` folders.
-2. Copy everything **inside** `usb/` to the root of the stick. `copie_scr.sh` must be at the top level, not inside another folder.
+2. Copy everything **inside** `usb/` or `usb-dashboard/` to the root of the stick. `copie_scr.sh` must be at the top level, not inside another folder.
 3. On a Mac, remove its hidden extra files and check the copy. Replace `STICK` with the name of your stick:
 
    ```sh
@@ -63,11 +63,12 @@ The installer writes `CFWINSTALL.TXT` on the stick. It is normal that it lists `
 ## 4. First test, parked
 
 1. Start the engine and wait until the CIC is ready.
-2. Open **Vehicle information → Engine Data Display**. The menu appears. Push the controller on **Dashboards**. If the screen then stays empty, push once more.
-3. Wait up to a minute. The app has to find the engine controller first. A small box at the bottom says what it is doing:
+2. Open **Vehicle information → Engine Data Display**. The menu appears. Push the controller on **Monitoring**.
+3. Wait up to a minute. The app has to find the engine controller first. The first row says what it is doing:
 
-   | Box | Meaning |
+   | First row | Meaning |
    | --- | --- |
+   | Engine data OK | The app reads the engine |
    | Finding the engine... | Normal at the start |
    | No answer. Ignition on? | The CIC works, the engine controller does not answer. It keeps trying. |
    | Diagnosis not available | The CIC's own diagnosis service does not respond. It keeps trying. Restart the CIC if it stays. |
@@ -75,16 +76,16 @@ The installer writes `CFWINSTALL.TXT` on the stick. It is normal that it lists `
    | Engine not supported | No reading profile fits this engine. Send the log. |
    | Stopped. Reopen app | The reading program ended. Send the log if it repeats. |
 
-   No box and still `--`: that reading does not exist on your engine.
+   *Engine data OK* and still `--`: that reading does not exist on your engine.
 
 4. Compare coolant with the instrument cluster. Blip the throttle and watch boost.
-5. Tilt the controller right or left for the other pages. The app chooses the sensors for your engine, so turning and pushing do nothing there. Press Back for the menu, then try **Session peaks** and **Alerts**.
-6. Select reverse gear with the brake held. The camera or parking view must cover the app at once.
+5. The app chooses the sensors for your engine, so pushing one does nothing. Press Back for the menu, then try **Session peaks** and **Alerts**.
+6. Select reverse gear with the brake held. The camera or parking view must cover the app at once, and the list must come back afterwards.
 7. Continue with the checks in `docs/bench.md` of the project.
 
 Use only one app that reads the engine at a time. Close other engine monitors, BMW Diagnostics and any OBD tool first. To use an OBD scanner, turn on **Settings → Service mode** in the app and wait for *Engine reading is stopped* before connecting it. This only stops our reader, not other apps. It stays on until you turn it off. While driving, let a passenger operate it.
 
-The pages show only what your engine provides, so a page can have fewer readings than on another car. Temperatures are in °C.
+Temperatures are in °C.
 
 The app only reads. It does not code, clear faults or change settings in the car.
 
@@ -102,7 +103,8 @@ The app only reads. It does not code, clear faults or change settings in the car
 
 ## Update or remove
 
-- **Update the app:** run `make usb` with a higher `version` in `plugin.ini`, prepare the stick again and insert it. CFW updates installed apps by itself.
+- **Update CFW:** insert a stick with the newer CFW, as in step 2. It replaces its files and keeps your apps and their data. Coming from CFW 0.9 it also writes the flash memory once, so do not switch off the ignition.
+- **Update the app:** run `make usb` with a higher `version` in `plugin.ini`, prepare the stick again and insert it. CFW updates installed apps by itself. It does so only when both versions are plain numbers and the one on the stick is higher. For any other version choose **Settings → CFW → Install and manage apps → Engine Data Display → Update to …**, also to go back to an older one.
 - **Remove the app:** **Settings → CFW → Install and manage apps → Engine Data Display → Remove**.
 - **Remove CFW:** create an empty file `CFW/uninstall` on the stick and insert it. To delete the apps and their data too, also create an empty `CFW/uninstall_apps`. The names have no extension.
 - **The CIC restarts again and again:** this app does not start by itself, so do not open it. Remove it from the CFW menu, or remove CFW as above.

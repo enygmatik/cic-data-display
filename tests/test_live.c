@@ -2,6 +2,7 @@
 #include "adapters/reader/telemetry.h"
 #include "core/ui.h"
 #include <dirent.h>
+#include <sys/wait.h>
 
 static int receive(struct Telemetry *t, const char *msg, uint32_t now) {
     return telemetry_receive(t, msg, strlen(msg), now);
@@ -53,7 +54,7 @@ static void sessions(void) {
     assert(receive(&t, "N57/1 S 1 94 0 1", 0));
     telemetry_frame(&t, 0, &f);
     ui.capabilities = ~0u;
-    ui_select(&ui, 0);
+    ui_select(&ui, 0, 0);
     ui_sample(&ui, &f);
     assert(f.sensors[LOW_FUEL].value == 478);
     assert(receive(&t, "N57/1 S 3 1500 201 1", 201));
@@ -93,6 +94,19 @@ static void link_states(void) {
     }
 }
 
+/* The reader's stand-in reports a hot engine while this file exists. */
+static void heat(int on) {
+    if (!on) { unlink("out/hot"); return; }
+    FILE *f = fopen("out/hot", "w");
+    assert(f && !fclose(f));
+}
+static void wait_ms(int ms) { for (int i = 0; i < ms / 10; ++i) tick(); }
+static void choose(const char *text) {
+    int row = 0;
+    while (row < count && strcmp(list[row], text)) ++row;
+    assert(row < count);
+    choose_row(row);
+}
 static int list_has(const char *text) { return strstr(list[0], text) != NULL; }
 
 static int running(const char *data) {
@@ -109,78 +123,63 @@ int main(void) {
     sessions();
     link_states();
     boot(data);
-    offered = CICFW_HOST_CAP_KEY | CICFW_HOST_CAP_VISIBILITY | CICFW_HOST_CAP_HMI_SCREEN | CICFW_HOST_CAP_HMI_POPUP;
+    offered = CICFW_HOST_CAP_VISIBILITY | CICFW_HOST_CAP_HMI_SCREEN | CICFW_HOST_CAP_HMI_POPUP;
     open_app(); choose_row(0);
-    eventually(list_has("Engine data OK") && !strcmp(list[1], "Boost: 0.72 bar") && !strcmp(list[3], "Coolant: 92 °C"));
-    assert(sources == 1 && native && count == 8 && !strcmp(title, "Engine") && !strcmp(list[7], "Oil: --"));
+    eventually(list_has("Engine data OK") && !strcmp(list[5], "Boost: 0.72 bar") && !strcmp(list[1], "Coolant: 92 °C"));
+    assert(sources == 1 && native && count == 8 && !strcmp(title, "Engine") && !strcmp(list[2], "Oil: --"));
     back_list(); choose_row(2);
-    assert(native && count == 4 && !strcmp(list[0], "Boost: Off") && !strcmp(list[1], "Exhaust: Off"));
-    assert(!strcmp(list[2], "Coolant: Off") && !strcmp(list[3], "Intake: Off"));
-    choose_row(2); eventually(showing() && pixel(700, 114, 0xff7a2f));
-    press_key(CICFW_KEY_PUSH, 1);
-    press_key(CICFW_KEY_CW, 2); press_key(CICFW_KEY_PUSH, 1);
-    press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1);
-    assert(!full && !native);
-    FILE *hot = fopen("out/hot", "w"); assert(hot); fclose(hot);
-    eventually(list_has("! Coolant 105"));
-    assert(refreshes > 0 && list_has("limit 92"));
-    choose_row(0); assert(full); eventually(showing() && pixel(154, 118, 0xff7a2f));
-    press_key(CICFW_KEY_PUSH, 1); assert(!full && !list_has("Coolant"));
-    choose_row(0); eventually(!strcmp(list[3], "Coolant: 105 °C HIGH")); assert(list_has("Engine data OK"));
-    unlink("out/hot"); eventually(!strcmp(list[3], "Coolant: 92 °C"));
-    hot = fopen("out/hot", "w"); assert(hot); fclose(hot);
-    eventually(list_has("! Coolant 105")); choose_row(0); assert(native && list_has("Engine data OK"));
+    assert(native && count == 4 && !strcmp(list[0], "Coolant: Off") && !strcmp(list[1], "Intake: Off"));
+    assert(!strcmp(list[2], "Exhaust: Off") && !strcmp(list[3], "Boost: Off"));
+    choose_row(0); choose_row(0); choose("92 °C");
+    assert(!strcmp(title, "Coolant") && !strcmp(list[0], "Maximum: 92 °C") && count == 3);
     back_list();
-    unlink("out/hot"); for (int i = 0; i < 60; ++i) tick();
-    hot = fopen("out/hot", "w"); assert(hot); fclose(hot);
-    choose_row(1); eventually(showing() && pixel(154, 118, 0xff7a2f));
-    unlink("out/hot");
-    eventually(!pixel(154, 118, 0xff7a2f));
-    assert(full);
-    press_key(CICFW_KEY_BACK, 1); choose_row(0); eventually(list_has("Engine data OK"));
+    heat(1); eventually(list_has("! Coolant 105")); assert(refreshes > 0 && list_has("limit 92") && count == 5);
+    wait_ms(1100); choose_row(0); assert(!native && count == 4 && !list_has("Coolant"));    /* confirmed on the menu */
+    choose_row(0); eventually(!strcmp(list[1], "Coolant: 105 °C HIGH")); assert(list_has("Engine data OK"));
+    heat(0); eventually(!strcmp(list[1], "Coolant: 92 °C"));
+    heat(1); eventually(list_has("! Coolant 105")); choose_row(0); assert(native && list_has("Engine data OK"));
+    back_list(); heat(0); wait_ms(600);
+    choose_row(1); eventually(!strcmp(title, "Session peaks") && !strcmp(list[0], "Coolant: 105 °C") && count == 8);
+    heat(1); eventually(list_has("! Coolant 105") && count == 9);
+    heat(0); eventually(!list_has("!") && count == 8);
+    back_list(); wait_ms(1100); choose_row(0); eventually(list_has("Engine data OK"));
     FILE *mute = fopen("out/mute", "w"); assert(mute); fclose(mute);
-    eventually(list_has("No answer. Ignition on?") && !strcmp(list[3], "Coolant: --"));
-    unlink("out/mute"); eventually(list_has("Engine data OK") && !strcmp(list[3], "Coolant: 92 °C"));
-    back_list(); choose_row(1); eventually(showing());
-    visible(0); visible(1);
-    for (int i = 0; i < 20; ++i) tick();
-    int before = sources;
-    visible(0); eventually(!showing()); for (int i = 0; i < 30; ++i) tick();
-    visible(1); eventually(sources == before + 1 && showing());
-    press_key(CICFW_KEY_BACK, 1); choose_row(3); eventually(running(data));
+    eventually(list_has("No answer. Ignition on?") && !strcmp(list[1], "Coolant: --"));
+    unlink("out/mute"); eventually(list_has("Engine data OK") && !strcmp(list[1], "Coolant: 92 °C"));
+    back_list(); choose_row(3); eventually(running(data));
     choose_row(0); eventually(!running(data) && strstr(list[0], "Engine reading is stopped"));
-    before = sources;
+    int before = sources;
     back_list(); open_app();
-    choose_row(0); assert(asking); for (int i = 0; i < 40; ++i) tick();
+    choose_row(0); assert(asking); wait_ms(400);
     answer(0); restart_app(); open_app();
-    for (int i = 0; i < 40; ++i) tick();
+    wait_ms(400);
     assert(sources == before && !running(data));
     choose_row(0); answer(1); choose_row(0);
-    eventually(sources == before + 1 && !strcmp(list[3], "Coolant: 92 °C"));
-    /* The limit from before the restart is still there. Saving it again changes nothing. */
-    back_list(); choose_row(2); assert(!strcmp(list[2], "Coolant: max 92 °C, alert"));
-    choose_row(2); press_key(CICFW_KEY_CW, 4);
-    test_keep_ms = 1500;
-    press_key(CICFW_KEY_PUSH, 1); assert(!full); eventually(!running(data));
-    before = sources;
-    hot = fopen("out/hot", "w"); assert(hot); fclose(hot);
-    for (int i = 0; i < 20; ++i) tick();
-    assert(sources == before);
-    open_app(); eventually(list_has("! Coolant 105")); assert(!full && sources == before + 1);
+    eventually(sources == before + 1 && !strcmp(list[1], "Coolant: 92 °C"));
+    /* A phone call hides the list for longer than reading goes on. */
+    test_keep_ms = 300; visible(0); eventually(!running(data)); before = sources; wait_ms(300); assert(sources == before);
+    visible(1); eventually(sources == before + 1 && list_has("Engine data OK") && !strcmp(list[1], "Coolant: 92 °C"));
+    test_keep_ms = 60000;
+    /* The limit from before the restart is still there. */
+    back_list(); choose_row(2); assert(!strcmp(list[0], "Coolant: max 92 °C"));
+    test_keep_ms = 1500; back_list(); eventually(!running(data));
+    before = sources; heat(1); wait_ms(200); assert(sources == before);
+    open_app(); eventually(list_has("! Coolant 105")); assert(sources == before + 1);
+    /* Redrawing for a warning does not keep the reader going. */
     before = refreshes;
-    for (int i = 0; i < 12; ++i) {
-        if (i % 2) { hot = fopen("out/hot", "w"); assert(hot); fclose(hot); } else unlink("out/hot");
-        for (int k = 0; k < 20; ++k) tick();
-    }
+    for (int i = 0; i < 12; ++i) { heat(i % 2); wait_ms(200); }
     assert(refreshes > before && !running(data));
-    unlink("out/hot");
+    heat(0);
     /* Without a limit there is no file, and the folder can go. */
     char limits[64]; snprintf(limits, sizeof limits, "%s/limits", data);
     assert(!access(limits, F_OK));
-    open_app(); eventually(!list_has("! Coolant")); choose_row(2); choose_row(2);
-    press_key(CICFW_KEY_CW, 1); press_key(CICFW_KEY_PUSH, 1); press_key(CICFW_KEY_CW, 2); press_key(CICFW_KEY_PUSH, 1);
-    assert(!full); eventually(access(limits, F_OK));
+    test_keep_ms = 60000; open_app(); choose_row(0); eventually(!strcmp(list[1], "Coolant: 92 °C")); back_list(); wait_ms(1100);
+    choose_row(2); choose("Coolant: max 92 °C"); choose_row(0); choose("Off"); eventually(access(limits, F_OK));
+    /* No reader stays behind, however often the app starts. */
+    back_list();
+    for (int i = 0; i < 20; ++i) { choose_row(0); eventually(running(data)); restart_app(); open_app(); }
     shutdown_app(data);
+    assert(waitpid(-1, NULL, WNOHANG) < 0 && errno == ECHILD);
     puts("Telemetry, alerts and live lifecycle passed");
     return 0;
 }

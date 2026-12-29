@@ -4,7 +4,7 @@ CIC Data Display is licensed under the PolyForm Noncommercial License 1.0.0, see
 
 Required Notice: Copyright (c) 2026 Ion Manoil
 
-It uses the work of others. Each part keeps its own license. When you share the app or the `usb/` folder, this file, `LICENSE.md` and the font licenses must go with it.
+It uses the work of others. Each part keeps its own license. When you share the app or the `usb/` folder, this file and `LICENSE.md` must go with it.
 
 ## CIC Live Monitor
 
@@ -20,13 +20,9 @@ Required Notice: Copyright (c) 2026 josemalm32 (https://github.com/josemalm32)
 Required Notice: Copyright (c) 2026 josemalm32 (https://github.com/josemalm32)
 
 - Project: https://github.com/josemalm32/cic-plugin-framework
-- Version: 0.9.2
+- Version: 0.12.4, commit c1b1e943cc3ee6cfcff5b395adc7e88674e980bf
 - License: PolyForm Noncommercial 1.0.0, https://polyformproject.org/licenses/noncommercial/1.0.0
-- Used for: the installer in `CFW/` and `copie_scr.sh`, copied without changes, and the headers our module is built with. The framework contains LVGL under the MIT license, see `CFW/LVGL-LICENCE.txt`.
-
-## Fonts
-
-- PT Sans and Arimo, SIL Open Font License 1.1, see `PTSans-OFL.txt` and `Arimo-OFL.txt`. The app contains their outlines.
+- Used for: the installer in `CFW/` and `copie_scr.sh`, copied without changes, and the header our module is built with. The stick of `make usb-dashboard` has two changed files, `CFW/runtime.so` and `CFW/slot.xml`. They are built from the framework's source with our change, `cfw/hmi_dashboard.patch`, which adds the page `hmi_dashboard`. That patch is a new work based on the framework, under the same license. The framework contains LVGL under the MIT license, see `CFW/LVGL-LICENCE.txt`.
 
 ## What this means
 

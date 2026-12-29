@@ -2,12 +2,12 @@
 set -eu
 export PATH="/opt/qnx6-sh4/bin:$PATH"
 cd /out
-trap 'rm -f module.tmp renderer.tmp collector.tmp' EXIT
+trap 'rm -f module.tmp collector.tmp' EXIT
 flags="-std=gnu99 -Wall -Wextra -Werror -fno-stack-protector -isystem /sdk -I/src"
 qnx6-sh4-gcc --version > report.txt
 qnx6-sh4-gcc $flags -Os -fPIC -fvisibility=hidden -ffreestanding -nostdlib -shared \
     -Wl,-soname,cic_data_display.so,-z,defs,--hash-style=sysv \
-    -I/reader/include /src/adapters/cfw/module.c /src/adapters/cfw/session.c /src/adapters/cfw/screen.c /src/adapters/os/os.c /src/adapters/reader/live.c /src/adapters/reader/telemetry.c /src/core/ui.c /src/core/readings.c \
+    -I/reader/include /src/adapters/cfw/module.c /src/adapters/cfw/session.c /src/adapters/cfw/dashboard.c /src/adapters/os/os.c /src/adapters/reader/live.c /src/adapters/reader/telemetry.c /src/core/ui.c /src/core/readings.c \
     -lsocket -lc -lgcc -o module.tmp
 qnx6-sh4-readelf -h -d --dyn-syms -W module.tmp >> report.txt
 check() { grep -Eq "$1" "$2" || { echo "Missing in $2: $1" >&2; exit 1; }; }
@@ -27,12 +27,6 @@ if grep -E 'FUNC +GLOBAL +DEFAULT +[0-9]+ ' report.txt | grep -v ' cicfw_module_
     exit 1
 fi
 libraries report.txt 'c|socket'
-qnx6-sh4-gcc $flags -O2 /src/adapters/renderer/renderer.c /src/drawing/draw.c /src/drawing/widgets.c /src/drawing/canvas.c /src/core/ui.c /src/core/readings.c \
-    -Wl,--hash-style=sysv -lsocket -lm -o renderer.tmp
-qnx6-sh4-readelf -h -l -d --dyn-syms -W renderer.tmp > renderer.txt
-check 'Machine:.*SuperH' renderer.txt
-check 'Type:.*EXEC' renderer.txt
-libraries renderer.txt 'c|m|socket'
 cd /reader
 qnx6-sh4-gcc -std=gnu99 -Os -fno-stack-protector -Iinclude -D_QNX_SOURCE -DN57_PRODUCTION \
     $READER_SOURCES \
@@ -43,6 +37,5 @@ check 'Machine:.*SuperH' collector.txt
 check 'Type:.*EXEC' collector.txt
 libraries collector.txt 'c|m|socket'
 cat report.txt
-mv renderer.tmp renderer
 mv collector.tmp n57-collect
 mv module.tmp cic_data_display.so

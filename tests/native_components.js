@@ -39,12 +39,13 @@ for (const r of catalog) {
   for (const call of r.use.calls) assert(calls.has(call), `${key(r)} names ${call}, which the app's headers do not have`);
 }
 const status = (k, s) => assert.equal(find(k).status, s, `wrong support label: ${k}`);
-for (const k of ['image/base', 'gauge/Progress']) status(k, 'lab');
+status('gauge/Progress', 'lab');
 for (const k of ['chart/base', 'input/base', 'locationInput/base', 'gauge/Date', 'pluginApp/ServiceMenu']) status(k, 'firmware');
-for (const k of ['hmiState/base', 'popupHmiState/base', 'checkbox/base', 'pluginApp/Phone']) status(k, 'app');
+for (const k of ['hmiState/base', 'popupHmiState/base', 'image/base', 'checkbox/base', 'pluginApp/Phone']) status(k, 'app');
 assert.equal(catalog.filter(r => r.kind === 'menu' && r.status === 'app').length, 8);
 assert.deepEqual(catalog.filter(r => r.here).map(key).sort(),
-  ['button/base', 'hmiState/base', 'label/base', 'list/base', 'pluginApp/VehicleInformation', 'popupHmiState/base', 'terminalUI/base']);
+  ['button/base', 'hmiState/base', 'image/base', 'label/base', 'list/base', 'pluginApp/VehicleInformation', 'popupHmiState/base',
+    'toolbarButton/base', 'toolbarHmiState/base']);
 
 const cards = () => parts.cards.innerHTML.split('<article').slice(1);
 const tableRows = () => parts.menu.innerHTML.split('<tr data-entry').slice(1);
@@ -58,7 +59,7 @@ const shown = (n, c, t) => {
 };
 shown(45, 33, 12);
 assert(parts.source.innerHTML.includes('61c1e81') && parts.source.innerHTML.includes('docs/research/cic-components.md'));
-assert(parts.source.innerHTML.includes('0.9.5') && parts.source.innerHTML.includes('0.9.2'));
+assert(parts.source.innerHTML.includes('This repository now ships CFW ' + JSON.parse(read('dependencies.lock.json')).cfw.version));
 
 const REDRAWN = 'Redrawn from the framework', SKETCH = 'Sketch, not drawn from a picture';
 const card = k => cards().find(c => c.includes(`data-entry="${k}"`)) ?? assert.fail(`no card: ${k}`);
@@ -71,7 +72,7 @@ for (const k of ['toolbarHmiState/base', 'toolbarButton/base', 'image/base', 'ga
 for (const k of ['chart/base', 'input/base', 'hmiState/base', 'popupHmiState/base'])
   assert(card(k).includes(SKETCH), `should be marked as a sketch: ${k}`);
 assert(parts.menu.innerHTML.includes('<svg') && parts.menu.innerHTML.includes(SKETCH));
-assert.equal(cards().filter(c => c.includes('Used by this app')).length, 6);
+assert.equal(cards().filter(c => c.includes('Used by this app')).length, 8);
 assert.equal(tableRows().filter(c => c.includes('Used by this app')).length, 1);
 
 const labelled = (list, text) => list.every(c => c.includes(text));
@@ -80,7 +81,7 @@ assert(labelled(cards(), 'Firmware only') && labelled(tableRows(), 'Firmware onl
 shown(catalog.filter(r => r.status === 'firmware').length, cards().length, 4);
 press('kind', 'menu'); shown(4, 0, 4);
 press('status', 'lab'); shown(0, 0, 0); assert(!parts.menu.innerHTML.includes('<svg'));
-press('kind', 'control'); shown(2, 2, 0);
+press('kind', 'control'); shown(1, 1, 0);
 press('status', 'all'); press('kind', 'screen'); shown(4, 4, 0);
 press('kind', 'menu'); shown(12, 0, 12);
 press('kind', 'all'); shown(45, 33, 12);

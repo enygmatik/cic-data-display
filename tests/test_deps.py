@@ -1,4 +1,3 @@
-import copy
 import json
 from pathlib import Path
 import sys
@@ -11,95 +10,129 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / ".cic-dev"))
 import deps
 
-MODULE = b"#define CICFW_MODULE_ABI_MAJOR    1u\n"
-GFX = b"#define CICFW_GFX_ABI_MAJOR 1u\n"
-
-
-class SdkTests(unittest.TestCase):
-    def setUp(self):
-        self.enterContext(patch.object(deps, "LOCAL", Path(self.enterContext(TemporaryDirectory()))))
-        self.enterContext(patch.object(deps, "download", side_effect=OSError("offline")))
-        self.path = deps.LOCAL / "upstream/1.0/sdk.zip"
-        self.path.parent.mkdir(parents=True)
-        self.cfw = {"version": "1.0", "revision": "abc", "module_abi": 1, "gfx_abi": 1, "sdk": {
-            "file": "sdk.zip", "url": "https://example.invalid/",
-            "headers": {"cicfw/module.h": deps.sha(MODULE), "cicfw/gfx.h": deps.sha(GFX)}}}
-        self.pack({})
-
-    def pack(self, extra, about='{"framework_version":"1.0","revision":"abc"}'):
-        with zipfile.ZipFile(self.path, "w") as kit:
-            for name, data in {"sdk.json": about, "include/cicfw/module.h": MODULE, "include/cicfw/gfx.h": GFX,
-                               "include/cicfw/ui.h": b"unused", **extra}.items():
-                kit.writestr(name, data)
-        self.cfw["sdk"]["sha256"] = deps.sha(self.path.read_bytes())
-
-    def blocked(self, message):
-        with self.assertRaisesRegex(ValueError, message):
-            deps.sdk_headers(self.cfw)
-
-    def test_only_the_pinned_headers(self):
-        self.assertEqual(deps.sdk_headers(self.cfw), {"cicfw/module.h": MODULE, "cicfw/gfx.h": GFX})
-
-    def test_changed_archive(self):
-        self.path.write_bytes(b"changed")
-        self.blocked("SHA-256")
-
-    def test_changed_download_is_not_kept(self):
-        self.path.unlink()
-        with patch.object(deps, "download", return_value=b"changed"):
-            self.blocked("SHA-256")
-        self.assertFalse(self.path.exists())
-
-    def test_another_revision(self):
-        self.pack({}, '{"framework_version":"1.0","revision":"other"}')
-        self.blocked("version and revision")
-
-    def test_changed_header(self):
-        self.pack({"include/cicfw/gfx.h": GFX + b"int more;\n"})
-        self.blocked("gfx.h does not match")
-
-    def test_changed_abi(self):
-        changed = MODULE.replace(b"1u", b"2u")
-        self.pack({"include/cicfw/module.h": changed})
-        self.cfw["sdk"]["headers"]["cicfw/module.h"] = deps.sha(changed)
-        self.blocked("CICFW_MODULE_ABI_MAJOR")
-
-    def test_unsafe_header_path(self):
-        self.pack({"include/../escaped.h": b""})
-        self.blocked("Unsafe")
-
-    def test_bump_rewrites_the_lock(self):
-        old = copy.deepcopy(self.cfw)
-        old.update(project="someone/framework", installer={"file": "CFW-1.0-usb.zip", "files": ["a", "b"]})
-        lock_file = deps.LOCAL / "lock.json"
-        lock_file.write_text(json.dumps({"cfw": old, "toolchain": {"image": "kept"}}))
-        newer = MODULE + b"/* added */\n"
-        self.pack({"include/cicfw/module.h": newer}, '{"framework_version":"1.1","revision":"def"}')
-        sdk = self.path.read_bytes()
-        self.pack({})
-        installer = deps.LOCAL / "installer.zip"
-        with zipfile.ZipFile(installer, "w") as z:
-            z.writestr("a", "")
-            z.writestr("c", "")
-        served = {"https://github.com/someone/framework/releases/download/v1.1/CFW-1.1-usb.zip": installer.read_bytes(),
-                  "https://github.com/someone/framework/releases/download/v1.1/sdk.zip": sdk}
-        with patch.object(deps, "LOCK_FILE", lock_file), patch.object(deps, "download", side_effect=lambda url, accept="": served[url]), \
-                patch("builtins.print") as shown:
-            deps.bump("1.1")
-            new = deps.lock()
-            self.assertEqual(deps.sdk_headers(new["cfw"])["cicfw/module.h"], newer)
-        self.assertEqual((new["cfw"]["version"], new["cfw"]["revision"]), ("1.1", "def"))
-        self.assertEqual(new["cfw"]["installer"]["files"], ["a", "c"])
-        self.assertEqual(new["cfw"]["installer"]["sha256"], deps.sha(served[new["cfw"]["installer"]["url"]]))
-        self.assertEqual(new["toolchain"], {"image": "kept"})
-        text = "".join(str(call.args[0]) for call in shown.call_args_list)
-        for expected in ("changed: cicfw/module.h (+1 -0)", "+/* added */", "installer adds c", "installer drops b"):
-            self.assertIn(expected, text)
-
-
 COMMIT = "c" * 40
 CORE = b'#define N57_VERSION "2.0"\n'
 NOTICE = b"Required Notice: Copyright (c) someone\n"
+MODULE = b"#define CICFW_MODULE_ABI_MAJOR    1u\nint a;\nint b;\nint c;\nint d;\n"
+RUNTIME = b"#define CF_FRAMEWORK_ABI 7u /* a note */\n"
+CHANGE = """diff --git a/include/cicfw/module.h b/include/cicfw/module.h
+--- a/include/cicfw/module.h
++++ b/include/cicfw/module.h
+@@ -1,4 +1,5 @@
++#define CICFW_HOST_CAP_HMI_DASHBOARD 512u
+ #define CICFW_MODULE_ABI_MAJOR    1u
+ int a;
+ int b;
+ int c;
+"""
+
+
+class CfwTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        for name, value in {"LOCAL": self.root / "local", "ROOT": self.root, "PATCH": self.root / "change.patch",
+                            "CFW": self.root / "local/cfw"}.items():
+            self.enterContext(patch.object(deps, name, value))
+        self.enterContext(patch.object(deps, "download", side_effect=OSError("offline")))
+        (self.root / "NOTICE.md").write_text(NOTICE.decode() + COMMIT)
+        (self.root / "change.patch").write_text(CHANGE)
+        self.files = {"include/cicfw/module.h": MODULE, "src/runtime/runtime.c": RUNTIME, "NOTICE.md": NOTICE}
+        self.cfw = {"project": "someone/framework", "version": "1.0", "commit": COMMIT, "framework_abi": 7, "module_abi": 1,
+                    "installer": {"file": "CFW-1.0-usb.zip", "url": "https://example.invalid/", "files": ["a", "b"]},
+                    "source_sha256": deps.digest(self.files)}
+        self.path = self.pack(COMMIT, self.files)
+
+    def pack(self, commit, files):
+        path = deps.LOCAL / f"upstream/framework-{commit}.zip"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(path, "w") as z:
+            for name, data in files.items():
+                z.writestr(f"framework-{commit}/{name}", data)
+        return path
+
+    def blocked(self, message):
+        with self.assertRaisesRegex(ValueError, message):
+            deps.cfw_source(self.cfw)
+
+    def test_the_pinned_source_with_our_change(self):
+        deps.write_tree(deps.CFW, deps.cfw_source(self.cfw))
+        deps.apply_patch(deps.CFW)
+        self.assertEqual(deps.sdk_headers(), {"cicfw/module.h": b"#define CICFW_HOST_CAP_HMI_DASHBOARD 512u\n" + MODULE})
+        self.assertEqual((deps.CFW / "src/runtime/runtime.c").read_bytes(), RUNTIME)
+
+    def test_our_change_must_fit(self):
+        deps.write_tree(deps.CFW, {**self.files, "include/cicfw/module.h": b"other\n"})
+        with self.assertRaisesRegex(ValueError, "does not fit"):
+            deps.apply_patch(deps.CFW)
+
+    def test_a_changed_added_or_missing_file(self):
+        for files in ({**self.files, "src/runtime/runtime.c": RUNTIME + b"int more;\n"}, {**self.files, "tools/new.py": b""},
+                      {n: d for n, d in self.files.items() if n != "NOTICE.md"}):
+            self.pack(COMMIT, files)
+            self.blocked("source of CFW does not match")
+
+    def test_changed_abi(self):
+        for name, old, new, constant in (("include/cicfw/module.h", b"1u", b"2u", "CICFW_MODULE_ABI_MAJOR"),
+                                         ("src/runtime/runtime.c", b"7u", b"8u", "CF_FRAMEWORK_ABI")):
+            files = {**self.files, name: self.files[name].replace(old, new)}
+            self.pack(COMMIT, files)
+            self.cfw["source_sha256"] = deps.digest(files)
+            self.blocked(constant)
+
+    def test_unsafe_path(self):
+        self.pack(COMMIT, {**self.files, "../../escaped.h": b""})
+        self.blocked("Unsafe")
+
+    def test_notice_must_be_ours_too(self):
+        (self.root / "NOTICE.md").write_text(NOTICE.decode())
+        self.blocked("notice and the commit")
+
+    def test_changed_installer_is_not_kept(self):
+        self.cfw["installer"]["sha256"] = deps.sha(b"installer")
+        with patch.object(deps, "download", return_value=b"changed"):
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                deps.fetch_installer(self.cfw)
+        path = deps.cached("1.0", "CFW-1.0-usb.zip")
+        self.assertFalse(path.exists())
+        deps.save(path, b"changed")
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            deps.fetch_installer(self.cfw)
+
+    def bumped(self, header):
+        newer = "d" * 40
+        archive = self.pack(newer, {**self.files, "include/cicfw/module.h": header, "src/runtime/runtime.c": RUNTIME.replace(b"7", b"8")})
+        source = archive.read_bytes()
+        archive.unlink()
+        installer = self.root / "installer.zip"
+        with zipfile.ZipFile(installer, "w") as z:
+            z.writestr("a", "")
+            z.writestr("c", "")
+        lock_file = self.root / "lock.json"
+        lock_file.write_text(json.dumps({"cfw": self.cfw, "toolchain": {"image": "kept"}}))
+        served = {"https://github.com/someone/framework/releases/download/v1.1/CFW-1.1-usb.zip": installer.read_bytes(),
+                  "https://api.github.com/repos/someone/framework/commits/v1.1": newer.encode(),
+                  "https://codeload.github.com/someone/framework/zip/" + newer: source}
+        with patch.object(deps, "LOCK_FILE", lock_file), patch("builtins.print") as shown, \
+                patch.object(deps, "download", side_effect=lambda url, accept="": served[url]):
+            deps.bump("1.1")
+            new = deps.lock()
+            (self.root / "NOTICE.md").write_text(NOTICE.decode() + newer)
+            self.assertEqual(deps.cfw_source(new["cfw"])["include/cicfw/module.h"], header)
+        self.assertEqual((new["cfw"]["version"], new["cfw"]["commit"], new["cfw"]["framework_abi"]), ("1.1", newer, 8))
+        self.assertEqual(new["cfw"]["installer"]["files"], ["a", "c"])
+        self.assertEqual(new["cfw"]["installer"]["sha256"], deps.sha(installer.read_bytes()))
+        self.assertEqual(new["toolchain"], {"image": "kept"})
+        return "".join(str(call.args[0]) for call in shown.call_args_list)
+
+    def test_bump_rewrites_the_lock(self):
+        text = self.bumped(MODULE + b"/* added */\n")
+        for expected in ("changed: include/cicfw/module.h (+1 -0)", "+/* added */", "installer adds c", "installer drops b",
+                         "framework_abi changes from 7 to 8"):
+            self.assertIn(expected, text)
+        self.assertNotIn("must be adapted:", text)
+
+    def test_bump_says_when_our_change_does_not_fit(self):
+        self.assertIn("Our change must be adapted", self.bumped(MODULE.replace(b"    ", b" ")))
 
 
 class ReaderTests(unittest.TestCase):
@@ -251,12 +284,14 @@ class RepositoryTests(unittest.TestCase):
     pins = deps.lock()
     cfw, reader = pins["cfw"], pins["reader"]
 
-    def test_manifest_asks_for_the_pinned_framework(self):
-        self.assertIn(f"min_framework={self.cfw['framework_abi']}", (ROOT / "plugin.ini").read_text().splitlines())
+    def test_the_pinned_framework_takes_the_app(self):
+        wanted = [line for line in (ROOT / "plugin.ini").read_text().splitlines() if line.startswith("min_framework=")]
+        self.assertEqual(len(wanted), 1)
+        self.assertLessEqual(int(wanted[0].split("=")[1]), self.cfw["framework_abi"])
 
     def test_notice_names_the_pinned_versions(self):
         notice = (ROOT / "NOTICE.md").read_text()
-        self.assertIn(f"- Version: {self.cfw['version']}\n", notice)
+        self.assertIn(f"- Version: {self.cfw['version']}, commit {self.cfw['commit']}\n", notice)
         self.assertIn(f"- Version: {self.reader['version']}, commit {self.reader['commit']}\n", notice)
 
     def test_every_source_of_the_reader_is_pinned(self):

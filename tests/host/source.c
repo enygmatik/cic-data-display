@@ -6,6 +6,7 @@
 volatile int test_boost = 84, test_vary, test_break;
 volatile int test_running;
 volatile unsigned test_mask;
+const char *volatile test_identity = "DDE / D73N57B0 N57";
 
 int source_session(struct App *app) {
     for (struct Need need; !test_break && (need = app_need(app)).run;) {
@@ -19,7 +20,7 @@ int source_session(struct App *app) {
         frame.sensors[BOOST_CENTIBAR].value = test_boost;
         for (int i = 0; i < SENSOR_COUNT; ++i) frame.sensors[i].stamp = now;
         app_link(app, LINK_OK);
-        app_publish(app, &frame, 0x03ffffffu, "DDE / D73N57B0 N57");
+        app_publish(app, &frame, 0x03ffffffu, test_identity);
         pause_ms(100);
     }
     test_running = 0;

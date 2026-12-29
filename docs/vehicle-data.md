@@ -12,11 +12,9 @@ time_ms,signal,value,unit,source,quality
 
 ```sh
 make snapshot LOG="/path/to/session.csv"
-open out/snapshot.html
-open out/snapshot-f.html
 ```
 
-The host tool renders the last instant of the session and the maxima across valid log entries. Signals missing from the log show as `--`. The optional offline identity filter covers coolant, oil, intake, exhaust and boost, and its controller decides whether the pages are those of a diesel, a petrol turbo or a naturally aspirated petrol engine, as in the app. Without it the pages are those of a diesel. Additional readings come from the recorded signal IDs and units, without inferring support from a chassis or family. It uses the same C code as the app. Only open the output after a successful run. The snapshot is separate from preview artifacts uploaded by CI.
+The tool prints Monitoring at the last instant of the session and Session peaks with the maxima across valid log entries, in Celsius and Fahrenheit. Signals missing from the log show as `--`. The optional offline identity filter covers coolant, oil, intake, exhaust and boost, and its controller decides whether the sensors are those of a diesel, a petrol turbo or a naturally aspirated petrol engine, as in the app. Without it they are those of a diesel. Additional readings come from the recorded signal IDs and units, without inferring support from a chassis or family. It uses the same C code as the app.
 
 | Reading | Export signal | Input units |
 | --- | --- | --- |
@@ -39,14 +37,14 @@ Absolute manifold pressure and target pressure are not relative boost. Pressure 
 
 The offline catalog includes 59 KWP and 19 UDS identities of selected primary engine controllers at address 12 hex. Looking one up needs no VIN and no connection to the car. The catalog does not restrict the app: the engine reader has [its own, larger set of profiles](engine-data.md#engine-coverage). A matching entry is a candidate for evaluation. It does not establish that the vehicle has CIC High, the correct CFW runtime, a working diagnostic route or every listed sensor.
 
-| Candidate groups | Potential dashboard readings from recorded data |
+| Candidate groups | Possible readings from recorded data |
 | --- | --- |
 | M47 TU2, M57 including M57N2 and M57TUE2US, N47, N57 | Coolant, oil, intake, exhaust temperature and relative boost |
 | N13, N20, N54 with MSD87, N55 | Coolant, oil, intake and relative boost |
 | N43, N46, N51, N52, shared N53/N54 MSD80, selected N63 and S63 | Coolant, oil and intake |
 | S65 with MSS60 | Oil and intake |
 
-Availability depends on individual recordings. Relative boost uses signal 32 when available. Otherwise it subtracts fresh atmospheric pressure from fresh manifold pressure with a matching, nonempty source tag. The catalog treats pressure coverage as a candidate only when a turbo profile has manifold and atmospheric pressure signals. Shared N53/N54 controllers use the smaller common set. Manifold pressure alone never fills the boost gauge.
+Availability depends on individual recordings. Relative boost uses signal 32 when available. Otherwise it subtracts fresh atmospheric pressure from fresh manifold pressure with a matching, nonempty source tag. The catalog treats pressure coverage as a candidate only when a turbo profile has manifold and atmospheric pressure signals. Shared N53/N54 controllers use the smaller common set. Manifold pressure alone never counts as boost.
 
 ### Selecting a controller
 
@@ -62,4 +60,4 @@ make identify PROTOCOL=UDS ADDRESS=12 INDEX=0F13F0
 make snapshot LOG="/path/to/n55.csv" PROTOCOL=UDS ADDRESS=12 INDEX=0F13F0
 ```
 
-When provided, the identity filters the recording and appears in the snapshot header as its candidate family and ECU. CSV files do not establish the controller identity. Select the matching one yourself. Unknown or incomplete identities stop the import. With all identity arguments omitted the reader accepts any mapped signal in the recording.
+When provided, the identity filters the recording and appears above the lists as its candidate family and ECU. CSV files do not establish the controller identity. Select the matching one yourself. Unknown or incomplete identities stop the import. With all identity arguments omitted the reader accepts any mapped signal in the recording.

@@ -23,6 +23,10 @@ static const struct Page pages[] = {
 static int group(const struct Ui *ui) { return ui->engine ? ui->engine : ENGINE_DIESEL; }
 
 _Static_assert(PAGES_SHOWN >= 1 && PAGES_SHOWN <= MAX_DASHBOARDS, "PAGES_SHOWN is out of range");
+static int shown(const struct Ui *ui) {
+    return ui->categories ? MAX_DASHBOARDS : PAGES_SHOWN;
+}
+
 struct Layout {
     int count, n[MAX_DASHBOARDS], shows[MAX_DASHBOARDS][MAX_PLACES];
     const char *title[MAX_DASHBOARDS];
@@ -34,7 +38,7 @@ static void lay_out(const struct Ui *ui, struct Layout *l) {
     for (unsigned p = 0; p < sizeof pages / sizeof *pages; ++p) {
         const struct Page *page = &pages[p];
         int first = !l->count, *shows = l->shows[l->count], n = 0;
-        if (page->engine != group(ui) || l->count == PAGES_SHOWN) continue;
+        if (page->engine != group(ui) || l->count == shown(ui)) continue;
         for (int k = 0; k < page->count && n < page->limit; ++k) {
             int sensor = page->sensors[k];
             if (!placed[sensor] && (first || provided(ui, sensor))) placed[shows[n++] = sensor] = 1;
@@ -108,7 +112,7 @@ int ui_level(const struct Ui *ui, int i) {
 }
 
 static int pending(const struct Ui *ui, int i) {
-    return ui->limits[i].alert && !ui->acknowledged[i] && ui_level(ui, i) > 0;
+    return !ui->acknowledged[i] && ui_level(ui, i) > 0;
 }
 
 static int next_alert(const struct Ui *ui) {
@@ -116,65 +120,56 @@ static int next_alert(const struct Ui *ui) {
     return -1;
 }
 
-static int drawn(const struct Ui *ui) {
-    return ui->screen == UI_PEAKS || ui->screen == UI_EDITOR;
+int ui_list(const struct Ui *ui) { return !ui->asking && ui->screen != UI_MENU; }
+
+void ui_title(const struct Ui *ui, char title[ROW_MAX]) {
+    const char *name = signals[ui->sensor].name;
+    switch (ui->screen) {
+    case UI_DASH: append_text(title, 0, ui_page_title(ui, ui->page)); break;
+    case UI_PEAKS: append_text(title, 0, "Session peaks"); break;
+    case UI_ALERTS: append_text(title, 0, "Alerts"); break;
+    case UI_SENSOR: append_text(title, 0, name); break;
+    case UI_VALUES: append_text(title, append_text(title, 0, name), ui->minimum ? " minimum" : " maximum"); break;
+    default: append_text(title, 0, "Settings");
+    }
 }
 
-int ui_fullscreen(const struct Ui *ui) { return drawn(ui) || (ui->popup && ui->popup != UI_SERVICE); }
-int ui_list(const struct Ui *ui) {
-    return !ui->popup && (ui->screen == UI_DASH || ui->screen == UI_ALERTS || ui->screen == UI_SETTINGS);
-}
-const char *ui_title(const struct Ui *ui) {
-    if (ui->screen == UI_DASH) return ui_page_title(ui, ui->page);
-    return ui->screen == UI_ALERTS ? "Alerts" : "Settings";
-}
-
-const char *ui_link_text(const struct Ui *ui) {
+static const char *link_text(const struct Ui *ui) {
     static const char *const texts[] = {
-        [LINK_OK] = "", [LINK_SEARCHING] = "Finding the engine...", [LINK_NO_SERVICE] = "Diagnosis not available",
+        [LINK_OK] = "Engine data OK", [LINK_SEARCHING] = "Finding the engine...", [LINK_NO_SERVICE] = "Diagnosis not available",
         [LINK_NO_ANSWER] = "No answer. Ignition on?", [LINK_LOST] = "Lost. Reconnecting...",
         [LINK_UNSUPPORTED] = "Engine not supported", [LINK_STOPPED] = "Stopped. Reopen app"};
     return texts[ui->link];
 }
 
-/* A BMW list cannot show a dialog by itself. It gets a row instead. */
-static void announce(struct Ui *ui) {
-    if (ui->popup == UI_ALERT && !pending(ui, ui->alert_sensor)) ui->popup = UI_NONE;
-    int i = next_alert(ui);
-    if (ui->popup || !drawn(ui) || i < 0) return;
-    ui->popup = UI_ALERT;
-    ui->alert_sensor = i;
-}
-
 static const struct { const char *name; int screen, reads_engine; } menu[MENU_ROWS] = {
-    {"Dashboards", UI_DASH, 1}, {"Session peaks", UI_PEAKS, 1}, {"Alerts", UI_ALERTS, 1}, {"Settings", UI_SETTINGS, 0}};
+    {"Monitoring", UI_DASH, 1}, {"Session peaks", UI_PEAKS, 1}, {"Alerts", UI_ALERTS, 1}, {"Settings", UI_SETTINGS, 0}};
+
+static void show(struct Ui *ui, int screen) {
+    ui->screen = screen;
+    ui->first = 0;
+}
 
 void ui_home(struct Ui *ui) {
-    ui->screen = UI_MENU;
-    ui->popup = UI_NONE;
+    show(ui, UI_MENU);
+    ui->asking = ui->table = 0;
 }
 
-static void show(struct Ui *ui, int screen, int focus) {
-    ui->screen = screen;
-    ui->focus = focus;
-    ui->editing = 0;
-}
-
-int ui_identify(struct Ui *ui, const char *identity, unsigned capabilities) {
-    int before = ui->engine, group_before = group(ui), list[SENSOR_COUNT], changed = ui->capabilities != capabilities;
+/* The limits of sensors that Monitoring does not show go. */
+static void drop_limits(struct Ui *ui) {
+    int list[SENSOR_COUNT];
     unsigned char kept[SENSOR_COUNT] = {0};
+    for (int n = ui_visible(ui, list); n--;) kept[list[n]] = 1;
+    for (int i = 0; i < SENSOR_COUNT; ++i) if (!kept[i]) ui->limits[i] = (struct Limit){0};
+    if ((ui->screen == UI_SENSOR || ui->screen == UI_VALUES) && !kept[ui->sensor]) show(ui, UI_ALERTS);
+}
+
+void ui_identify(struct Ui *ui, const char *identity, unsigned capabilities) {
+    int before = ui->engine, group_before = group(ui);
     ui->capabilities = capabilities;
     ui->engine = engine_of(identity, capabilities);
     if (group(ui) != group_before || ui->page >= ui_pages(ui)) ui->page = 0;
-    if (ui->engine == before) return changed;
-    for (int n = ui_visible(ui, list); n--;) kept[list[n]] = 1;
-    for (int i = 0; i < SENSOR_COUNT; ++i) if (!kept[i]) ui->limits[i] = (struct Limit){0};
-    if (ui->screen == UI_EDITOR && !kept[ui->sensor]) {
-        show(ui, UI_MENU, 0);
-        if (ui->popup == UI_INVALID) ui->popup = UI_NONE;
-    }
-    announce(ui);
-    return 1;
+    if (ui->engine != before) drop_limits(ui);
 }
 
 static void clear(struct DashboardFrame *f) {
@@ -185,78 +180,24 @@ void ui_new_session(struct Ui *ui) {
     clear(&ui->peaks);
     clear(&ui->now);
     ui->has_reset = 0;
-    announce(ui);
 }
 
-void ui_suspend(struct Ui *ui) {
-    clear(&ui->now);
-    announce(ui);
-}
+void ui_suspend(struct Ui *ui) { clear(&ui->now); }
 
-int ui_sample(struct Ui *ui, const struct DashboardFrame *f) {
-    int changed = ui->now.unit != f->unit, popup = ui->popup;
+void ui_sample(struct Ui *ui, const struct DashboardFrame *f) {
     ui->now.unit = ui->peaks.unit = f->unit;
     for (int i = 0; i < SENSOR_COUNT; ++i) {
-        struct Reading r = f->sensors[i], *old = &ui->now.sensors[i], *peak = &ui->peaks.sensors[i];
-        if (old->valid != r.valid || (r.valid && old->value != r.value)) changed = 1;
-        *old = r;
+        struct Reading r = f->sensors[i], *peak = &ui->peaks.sensors[i];
+        ui->now.sensors[i] = r;
         if (!r.valid) continue;
-        if ((!ui->has_reset || (int32_t)(r.stamp - ui->reset_at) > 0) &&
-            (!peak->valid || r.value > peak->value)) {
+        if ((!ui->has_reset || (int32_t)(r.stamp - ui->reset_at) > 0) && (!peak->valid || r.value > peak->value))
             *peak = r;
-            changed = 1;
-        }
         if (!ui->limits[i].has_max || r.value <= ui->limits[i].max) ui->acknowledged[i] = 0;
     }
-    announce(ui);
-    return popup != ui->popup || changed;
 }
 
-int ui_step(int i) {
-    return round_step((signals[i].max - signals[i].min) * sensor_scale(i), 250);
-}
-
-static int turned(int i, int value, int steps) {
-    int step = ui_step(i), low = signals[i].min * sensor_scale(i), high = signals[i].max * sensor_scale(i);
-    value = ((value + (value < 0 ? -step : step) / 2) / step + steps) * step;
-    return value < low ? low : value > high ? high : value;
-}
-
-static int starting(const struct Ui *ui) {
-    int i = ui->sensor;
-    const struct Reading *r = &ui->now.sensors[i];
-    return turned(i, r->valid ? r->value : (signals[i].min + signals[i].max) * sensor_scale(i) / 2, 0);
-}
-
-int ui_enabled(const struct Ui *ui, int field) {
-    if (field == UI_MIN_AT) return ui->draft.has_min;
-    return (field != UI_MAX_AT && field != UI_NOTIFY) || ui->draft.has_max;
-}
-
-static void push_editor(struct Ui *ui) {
-    struct Limit *d = &ui->draft;
-    if (!ui_enabled(ui, ui->focus)) return;
-    switch (ui->focus) {
-    case UI_MAX_AT: ui->before = d->max; ui->editing = 1; break;
-    case UI_MIN_AT: ui->before = d->min; ui->editing = 1; break;
-    case UI_MAX_ON: if ((d->has_max = !d->has_max)) d->max = starting(ui); break;
-    case UI_MIN_ON: if ((d->has_min = !d->has_min)) d->min = starting(ui); break;
-    case UI_NOTIFY: d->alert = !d->alert; break;
-    case UI_SAVE:
-        if (d->has_min && d->has_max && d->min >= d->max) {
-            ui->popup = UI_INVALID;
-            return;
-        }
-        d->alert = d->alert && d->has_max;
-        ui->limits[ui->sensor] = *d;
-        ui->acknowledged[ui->sensor] = 0;
-        /* fall through */
-    default: show(ui, UI_MENU, 0);      /* CFW cannot open its list again from a drawn screen */
-    }
-}
-
-/* A limit read back from storage, under the rules of the editor. The reader's number names the
- * sensor, so that a limit stays with its sensor when the table of sensors changes. */
+/* A limit read back from storage. The reader's number names the sensor, so that a limit stays with
+ * its sensor when the table of sensors changes. */
 int ui_restore(struct Ui *ui, int id, struct Limit l) {
     for (int i = 0; i < SENSOR_COUNT; ++i) {
         if (signals[i].id != id) continue;
@@ -265,66 +206,81 @@ int ui_restore(struct Ui *ui, int id, struct Limit l) {
         if (l.has_min && (l.min < low || l.min > high)) return 0;
         if (l.has_max && (l.max < low || l.max > high)) return 0;
         if (l.has_min && l.has_max && l.min >= l.max) return 0;
-        ui->limits[i] = (struct Limit){l.has_min ? l.min : 0, l.has_max ? l.max : 0, !!l.has_min, !!l.has_max,
-                                       l.alert && l.has_max};
+        ui->limits[i] = (struct Limit){l.has_min ? l.min : 0, l.has_max ? l.max : 0, !!l.has_min, !!l.has_max};
         return 1;
     }
     return 0;
 }
 
-void ui_service(struct Ui *ui, int on) {
-    ui->service = on;
-    if (!on || !ui_fullscreen(ui)) return;
-    show(ui, UI_MENU, 0);
-    ui->popup = UI_NONE;
-}
-
 void ui_answer(struct Ui *ui, int off) {
-    if (ui->popup != UI_SERVICE) return;
-    ui->popup = UI_NONE;
-    if (off) ui->service = 0;
+    if (ui->asking && off) ui->service = 0;
+    ui->asking = 0;
 }
 
-static void answer(struct Ui *ui, int push, uint32_t now) {
-    int popup = ui->popup;
-    ui->popup = UI_NONE;
-    if (popup == UI_ALERT) ui->acknowledged[ui->alert_sensor] = 1;
-    if (push && popup == UI_OPTIONS) {
-        clear(&ui->peaks);
-        ui->reset_at = now;
-        ui->has_reset = 1;
-    }
+/* The values offered for a limit: the round steps of the sensor's range, both of its ends and the
+ * limit as it is set now. A minimum stays below the maximum and a maximum above the minimum. */
+int ui_step(int i) {
+    return round_step((signals[i].max - signals[i].min) * sensor_scale(i), 250);
 }
 
-void ui_key(struct Ui *ui, enum UiKey key, int steps, uint32_t now) {
-    int push = key == UI_PUSH, back = key == UI_BACK;
-    if (!ui_fullscreen(ui)) return;
-    if (key != UI_TURN) steps = 0;
-    if (steps > 32) steps = 32;
-    if (steps < -32) steps = -32;
-    if (ui->popup) {
-        if (push || back) answer(ui, push, now);
-    } else if (ui->screen == UI_PEAKS) {
-        int n = ui_pages(ui), tilt = (key == UI_RIGHT) - (key == UI_LEFT);
-        if (tilt) ui->page = (ui->page + tilt + n) % n;
-        else if (back) show(ui, UI_MENU, 0);
-        else if (push) ui->popup = UI_OPTIONS;
-    } else if (ui->screen == UI_EDITOR && ui->editing) {
-        int *value = ui->focus == UI_MAX_AT ? &ui->draft.max : &ui->draft.min;
-        if (steps) *value = turned(ui->sensor, *value, steps);
-        if (back) *value = ui->before;
-        if (push || back) ui->editing = 0;
-    } else if (ui->screen == UI_EDITOR) {
-        for (int way = steps > 0 ? 1 : -1; steps; steps -= way) {
-            int next = ui->focus + way;
-            while (next >= 0 && next < UI_FIELDS && !ui_enabled(ui, next)) next += way;
-            if (next >= 0 && next < UI_FIELDS) ui->focus = next;
-        }
-        if (push) push_editor(ui);
-        if (back) show(ui, UI_MENU, 0);
-    }
-    announce(ui);
+static int allowed(const struct Ui *ui, int value) {
+    const struct Limit *l = &ui->limits[ui->sensor];
+    int scale = sensor_scale(ui->sensor);
+    if (value < signals[ui->sensor].min * scale || value > signals[ui->sensor].max * scale) return 0;
+    return ui->minimum ? !l->has_max || value < l->max : !l->has_min || value > l->min;
 }
+
+/* The next value offered above (way 1) or below (way -1) this one. 0 if there is none. */
+static int neighbor(const struct Ui *ui, int way, int *value) {
+    const struct Limit *l = &ui->limits[ui->sensor];
+    int step = ui_step(ui->sensor), rest = *value % step, scale = sensor_scale(ui->sensor);
+    int end = (way > 0 ? signals[ui->sensor].max : signals[ui->sensor].min) * scale;
+    if (rest < 0) rest += step;
+    int next = way > 0 ? *value - rest + step : *value - (rest ? rest : step);
+    if (way * next > way * end) next = end;
+    if (ui->minimum ? l->has_min : l->has_max) {
+        int set = ui->minimum ? l->min : l->max;
+        if (way * set > way * *value && way * set < way * next) next = set;
+    }
+    if (way * next <= way * *value || !allowed(ui, next)) return 0;
+    *value = next;
+    return 1;
+}
+
+/* Off, lower values, higher values, back and a warning need a row each. */
+static int value_rows(const struct Ui *ui) { return ui->room - 5; }
+
+static void lower(struct Ui *ui, int count) {
+    while (count-- > 0 && neighbor(ui, -1, &ui->first)) {}
+}
+
+/* The list starts around the limit, the reading or the middle of the range, whichever is there first. */
+static void open_values(struct Ui *ui, int minimum) {
+    int i = ui->sensor, scale = sensor_scale(i), low = signals[i].min * scale, high = signals[i].max * scale;
+    const struct Limit *l = &ui->limits[i];
+    const struct Reading *r = &ui->now.sensors[i];
+    show(ui, UI_VALUES);
+    ui->minimum = minimum;
+    if (minimum ? l->has_min : l->has_max) {
+        ui->first = minimum ? l->min : l->max;
+    } else {
+        int around = r->valid ? r->value : (low + high) / 2, step = ui_step(i);
+        if (minimum && l->has_max && around > l->max) around = l->max;
+        if (!minimum && l->has_min && around < l->min) around = l->min;
+        around -= (around % step + step) % step;
+        ui->first = around < low ? low : around > high ? high : around;
+        if (!allowed(ui, ui->first)) neighbor(ui, minimum ? -1 : 1, &ui->first);
+    }
+    lower(ui, value_rows(ui) / 2);
+}
+
+/* The last row opens the next page, unless the pages have icons. Session peaks then keeps to the first page. */
+static int page_row(const struct Ui *ui) {
+    if (ui->table || (ui->categories && ui->screen == UI_PEAKS)) return 0;
+    return ui_pages(ui) > 1;
+}
+
+static int next_page(const struct Ui *ui) { return (ui->page + 1) % ui_pages(ui); }
 
 static int limits(char *out, int pos, const struct Ui *ui, int i) {
     const struct Limit *l = &ui->limits[i];
@@ -334,33 +290,99 @@ static int limits(char *out, int pos, const struct Ui *ui, int i) {
     if (l->has_min) pos = append_reading(out, pos, i, (struct Reading){l->min, 1, 0}, ui->now.unit);
     if (l->has_min && l->has_max) pos = append_text(out, pos, " to ");
     if (l->has_max) pos = append_reading(out, pos, i, (struct Reading){l->max, 1, 0}, ui->now.unit);
-    return l->alert ? append_text(out, pos, ", alert") : pos;
+    return pos;
 }
 
-static int next_page(const struct Ui *ui) { return (ui->page + 1) % ui_pages(ui); }
-
-/* The first row is always there, so that a warning does not move the readings. */
-static int dashboard(const struct Ui *ui, char rows[][ROW_MAX], int n, int max) {
+/* The first row of Monitoring is always there, so that a warning does not move the readings. */
+static int readings(const struct Ui *ui, char rows[][ROW_MAX], int n, int max) {
+    const struct DashboardFrame *f = ui->screen == UI_PEAKS ? &ui->peaks : &ui->now;
     int list[MAX_PLACES], places = ui_places(ui, ui->page, list);
-    if (!ui->menu_alert) append_text(rows[n++], 0, *ui_link_text(ui) ? ui_link_text(ui) : "Engine data OK");
+    if (ui->screen == UI_DASH && !ui->menu_alert) append_text(rows[n++], 0, link_text(ui));
     for (int k = 0; k < places && n < max; ++k, ++n) {
-        int i = list[k], level = ui_level(ui, i);
+        int i = list[k], level = ui->screen == UI_DASH ? ui_level(ui, i) : 0;
         int pos = append_text(rows[n], append_text(rows[n], 0, signals[i].name), ": ");
-        pos = append_reading(rows[n], pos, i, ui->now.sensors[i], ui->now.unit);
+        pos = append_reading(rows[n], pos, i, f->sensors[i], f->unit);
         if (level) append_text(rows[n], pos, level > 0 ? " HIGH" : " LOW");
     }
-    if (ui_pages(ui) > 1 && n < max) {
+    if (page_row(ui) && n < max) {
         append_text(rows[n], append_text(rows[n], 0, "Next page: "), ui_page_title(ui, next_page(ui)));
         ++n;
     }
+    if (ui->screen == UI_PEAKS && n < max) append_text(rows[n++], 0, "Reset peaks");
     return n;
 }
 
-/* CFW takes a limited number of rows. A longer Alerts list continues behind its last row. */
+/* Monitoring and Session peaks in two columns, with a tab between them. The mark is beside the name, so that
+ * the values line up. The rows are those of readings(), so a push means the same. */
+static int table(const struct Ui *ui, char rows[][ROW_MAX]) {
+    static const char *const links[] = {
+        [LINK_OK] = "Engine data\tOK", [LINK_SEARCHING] = "Engine\tSearching...",
+        [LINK_NO_SERVICE] = "Diagnosis\tNot available", [LINK_NO_ANSWER] = "Ignition on?\tNo answer",
+        [LINK_LOST] = "Lost\tReconnecting", [LINK_UNSUPPORTED] = "Engine\tNot supported",
+        [LINK_STOPPED] = "Reopen app\tStopped"};
+    int list[MAX_PLACES], places = ui_places(ui, ui->page, list), peaks = ui->screen == UI_PEAKS, n = 0;
+    if (!ui->menu_alert && !peaks) append_text(rows[n++], 0, links[ui->link]);
+    for (int k = ui->menu_alert ? -1 : 0; k < places; ++k, ++n) {
+        int warning = k < 0, i = warning ? ui->menu_alert - 1 : list[k], level = warning || !peaks ? ui_level(ui, i) : 0;
+        const struct DashboardFrame *f = peaks && !warning ? &ui->peaks : &ui->now;
+        int pos = append_text(rows[n], warning ? append_text(rows[n], 0, "! ") : 0, signals[i].name);
+        if (level) pos = append_text(rows[n], pos, level > 0 ? " HIGH" : " LOW");
+        append_reading(rows[n], append_text(rows[n], pos, "\t"), i, f->sensors[i], f->unit);
+    }
+    if (peaks) append_text(rows[n++], 0, "Reset peaks");
+    return n;
+}
+
+/* CFW takes a limited number of rows. A longer list continues behind its last row. */
+static int sensors(struct Ui *ui, char rows[][ROW_MAX], int n, int max) {
+    int list[SENSOR_COUNT], total = ui_visible(ui, list), room = max - n;
+    if (ui->first >= total || ui->first < 0) ui->first = 0;
+    ui->listed = total - ui->first;
+    if (total > room && ui->listed > room - 1) ui->listed = room - 1;
+    for (int k = 0; k < ui->listed; ++k, ++n) {
+        int i = list[ui->first + k];
+        limits(rows[n], append_text(rows[n], append_text(rows[n], 0, signals[i].name), ": "), ui, i);
+    }
+    if (!total) append_text(rows[n++], 0, "No supported sensors");
+    else if (total > room) append_text(rows[n++], 0, ui->first + ui->listed < total ? "More sensors" : "First sensors");
+    return n;
+}
+
+static void limit_row(const struct Ui *ui, char *row, const char *name, int set, int value) {
+    int pos = append_text(row, 0, name);
+    if (set) append_reading(row, pos, ui->sensor, (struct Reading){value, 1, 0}, ui->now.unit);
+    else append_text(row, pos, "Off");
+}
+
+static int sensor(const struct Ui *ui, char rows[][ROW_MAX], int n) {
+    const struct Limit *l = &ui->limits[ui->sensor];
+    limit_row(ui, rows[n++], "Maximum: ", l->has_max, l->max);
+    limit_row(ui, rows[n++], "Minimum: ", l->has_min, l->min);
+    append_text(rows[n++], 0, "Back to Alerts");
+    return n;
+}
+
+static int values(struct Ui *ui, char rows[][ROW_MAX], int n) {
+    int value = ui->first, other = value;
+    append_text(rows[n++], 0, "Off");
+    ui->listed = 0;
+    if (allowed(ui, value)) {
+        if (neighbor(ui, -1, &other)) append_text(rows[n++], 0, "Lower values");
+        do {
+            append_reading(rows[n++], 0, ui->sensor, (struct Reading){value, 1, 0}, ui->now.unit);
+        } while (++ui->listed < value_rows(ui) && neighbor(ui, 1, &value));
+        if (neighbor(ui, 1, &value)) append_text(rows[n++], 0, "Higher values");
+    }
+    append_text(rows[n++], 0, "Back to Alerts");
+    return n;
+}
+
 int ui_rows(struct Ui *ui, char rows[][ROW_MAX], int max) {
-    int list[SENSOR_COUNT], n = 0, i = next_alert(ui);
-    if (!rows || max <= 0) return 0;
-    ui->menu_alert = i >= 0 && max > (ui->screen == UI_MENU ? MENU_ROWS : 1) ? i + 1 : 0;
+    int n = 0, i = next_alert(ui);
+    if (!rows || max < LEAST_ROWS) return 0;
+    ui->room = max;
+    ui->menu_alert = i + 1;
+    if (ui->table && (ui->screen == UI_DASH || ui->screen == UI_PEAKS)) return table(ui, rows);
     if (ui->menu_alert) {
         int pos = append_text(rows[n], 0, "! ");
         pos = append_text(rows[n], pos, signals[i].name);
@@ -369,71 +391,104 @@ int ui_rows(struct Ui *ui, char rows[][ROW_MAX], int max) {
         pos = append_text(rows[n], pos, ", limit ");
         append_reading(rows[n++], pos, i, (struct Reading){ui->limits[i].max, 1, 0}, ui->now.unit);
     }
-    if (ui->screen == UI_DASH) {
-        n = dashboard(ui, rows, n, max);
-    } else if (ui->screen == UI_SETTINGS) {
+    switch (ui->screen) {
+    case UI_DASH:
+    case UI_PEAKS: return readings(ui, rows, n, max);
+    case UI_ALERTS: return sensors(ui, rows, n, max);
+    case UI_SENSOR: return sensor(ui, rows, n);
+    case UI_VALUES: return values(ui, rows, n);
+    case UI_SETTINGS:
         append_text(rows[n++], 0, !ui->service ? "Service mode: Off" :
                     ui->reading ? "Service mode: On. Stopping engine reading..." : "Service mode: On. Engine reading is stopped");
-    } else if (ui->screen == UI_ALERTS) {
-        int total = ui_visible(ui, list), room = max - n;
-        if (ui->focus >= total || ui->focus < 0) ui->focus = 0;
-        ui->listed = total - ui->focus;
-        if (total > room && ui->listed > room - 1) ui->listed = room - 1;
-        for (int k = 0; k < ui->listed; ++k) {
-            int sensor = list[ui->focus + k];
-            limits(rows[n], append_text(rows[n], append_text(rows[n], 0, signals[sensor].name), ": "), ui, sensor);
-            ++n;
-        }
-        if (!total) append_text(rows[n++], 0, "No supported sensors");
-        else if (total > room) append_text(rows[n++], 0, ui->focus + ui->listed < total ? "More sensors" : "First sensors");
-    } else {
-        for (int k = 0; k < MENU_ROWS && n < max; ++k) append_text(rows[n++], 0, menu[k].name);
+        return n;
     }
+    for (int k = 0; k < MENU_ROWS && n < max; ++k) append_text(rows[n++], 0, menu[k].name);
     return n;
 }
 
-void ui_select(struct Ui *ui, int row) {
-    int list[SENSOR_COUNT];
-    if (ui_fullscreen(ui)) return;
-    ui->popup = UI_NONE;
-    if (ui->screen == UI_DASH) {
-        if (!row && ui->menu_alert && pending(ui, ui->menu_alert - 1)) ui->acknowledged[ui->menu_alert - 1] = 1;
-        if (ui_pages(ui) > 1 && row == 1 + ui_places(ui, ui->page, list)) ui->page = next_page(ui);
+static void select_reading(struct Ui *ui, int row, uint32_t now) {
+    int list[MAX_PLACES], more = page_row(ui);
+    row -= ui_places(ui, ui->page, list);
+    if (more && !row) ui->page = next_page(ui);
+    if (ui->screen != UI_PEAKS || row != more) return;
+    clear(&ui->peaks);
+    ui->reset_at = now;
+    ui->has_reset = 1;
+}
+
+static void select_sensor(struct Ui *ui, int row) {
+    int list[SENSOR_COUNT], total = ui_visible(ui, list);
+    if (row < 0 || row > ui->listed || ui->first + ui->listed > total) return;
+    if (row == ui->listed) {
+        if (total) ui->first = ui->first + ui->listed < total ? ui->first + ui->listed : 0;
         return;
     }
-    if (ui->menu_alert && row-- == 0) {
-        if (!pending(ui, ui->menu_alert - 1)) return;
-        show(ui, UI_MENU, 0);
-        ui->alert_sensor = ui->menu_alert - 1;
-        ui->popup = UI_ALERT;
+    ui->sensor = list[ui->first + row];
+    show(ui, UI_SENSOR);
+}
+
+/* A choice counts at once. A new limit warns again, also when the old one was confirmed. */
+static void set_limit(struct Ui *ui, int on, int value) {
+    struct Limit *l = &ui->limits[ui->sensor];
+    if (!on) value = 0;
+    if (ui->minimum) { l->has_min = (unsigned char)on; l->min = value; }
+    else { l->has_max = (unsigned char)on; l->max = value; }
+    ui->acknowledged[ui->sensor] = 0;
+    show(ui, UI_SENSOR);
+}
+
+static void select_value(struct Ui *ui, int row) {
+    int value = ui->first, other = value, less = allowed(ui, value) && neighbor(ui, -1, &other);
+    if (row < 0) return;
+    if (!row) { set_limit(ui, 0, 0); return; }
+    if (less && --row == 0) { lower(ui, value_rows(ui)); return; }
+    if (row <= ui->listed) {
+        while (--row) neighbor(ui, 1, &value);
+        set_limit(ui, 1, value);
         return;
     }
-    if (ui->screen == UI_SETTINGS) {
+    row -= ui->listed + 1;
+    for (int k = 1; k < ui->listed; ++k) neighbor(ui, 1, &value);
+    if (ui->listed && neighbor(ui, 1, &value) && row-- == 0) { ui->first = value; return; }
+    if (!row) show(ui, UI_ALERTS);
+}
+
+void ui_select(struct Ui *ui, int row, uint32_t now) {
+    if (ui->asking) return;
+    if (ui->menu_alert || ui->screen == UI_DASH) {
+        /* The warning, or the status of Monitoring. The row can be older than the reading. */
+        int i = ui->menu_alert - 1;
+        if (!row && i >= 0 && pending(ui, i)) ui->acknowledged[i] = 1;
+        if (row-- <= 0) return;
+    }
+    switch (ui->screen) {
+    case UI_DASH:
+    case UI_PEAKS: select_reading(ui, row, now); return;
+    case UI_ALERTS: select_sensor(ui, row); return;
+    case UI_VALUES: select_value(ui, row); return;
+    case UI_SENSOR:
+        if (row == 0 || row == 1) open_values(ui, row);
+        if (row == 2) show(ui, UI_ALERTS);
+        return;
+    case UI_SETTINGS:
         if (!row) ui->service = !ui->service;
-    } else if (ui->screen == UI_ALERTS) {
-        int total = ui_visible(ui, list);
-        if (row < 0 || row > ui->listed || ui->focus + ui->listed > total) return;
-        if (row == ui->listed) {
-            if (total) ui->focus = ui->focus + ui->listed < total ? ui->focus + ui->listed : 0;
-            return;
-        }
-        ui->sensor = list[ui->focus + row];
-        ui->draft = ui->limits[ui->sensor];
-        show(ui, UI_EDITOR, ui->draft.has_max ? UI_MAX_AT : UI_MAX_ON);
-    } else if (row >= 0 && row < MENU_ROWS) {
-        ui->page = 0;
-        if (ui->service && menu[row].reads_engine) ui->popup = UI_SERVICE;
-        else show(ui, menu[row].screen, 0);
+        return;
     }
-    announce(ui);
+    if (row < 0 || row >= MENU_ROWS) return;
+    ui->page = 0;
+    if (ui->service && menu[row].reads_engine) ui->asking = 1;
+    else show(ui, menu[row].screen);
+}
+
+void ui_category(struct Ui *ui, int page) {
+    if (ui->screen == UI_DASH && page >= 0 && page < ui_pages(ui)) ui->page = page;
 }
 
 unsigned ui_requested(const struct Ui *ui) {
     unsigned mask = 0;
-    int shows[MAX_PLACES];
+    int shows[MAX_PLACES], setting = ui->screen == UI_SENSOR || ui->screen == UI_VALUES;
     for (int n = ui_places(ui, ui->page, shows); n--;) mask |= sensor_inputs(shows[n]);
     for (int i = 0; i < SENSOR_COUNT; ++i)
-        if (ui->limits[i].has_min || ui->limits[i].has_max || (ui->screen == UI_EDITOR && i == ui->sensor))
-            mask |= sensor_inputs(i);
+        if (ui->limits[i].has_min || ui->limits[i].has_max || (setting && i == ui->sensor)) mask |= sensor_inputs(i);
     return mask & ui->capabilities;
 }

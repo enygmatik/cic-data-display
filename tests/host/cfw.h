@@ -7,7 +7,6 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
-#include <signal.h>
 #include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,21 +16,28 @@
 #include <unistd.h>
 
 extern char **environ;
-unsigned test_keep_ms = 60000, test_trial_ms = 60000;
+unsigned test_keep_ms = 60000, test_trial_ms = 60000, test_unseen_ms = 60000;
+const char *const test_folders[3] = {"out/pictures", "out/none", "out/none"};
 extern const CicFwModuleV1 *cicfw_module_query(void);
 static const CicFwModuleV1 *module;
 static void *self;
 static CicFwHostV1 host;
 static pthread_mutex_t runtime = PTHREAD_MUTEX_INITIALIZER;
 static char list[32][CICFW_ROW_MAX];
-static int count, full, pending;
+static int count, pending;
 static int native, asking, callback, away;     /* away: another app is open */
-static char title[96], note[96], question[96];
-static _Atomic int leave_requested, last_renderer, no_renderer, refreshes, renderers, sources;
-static char log_path[256];
+static int on_page;            /* the open list is on the dashboard */
+static int unreported;         /* the CFW.so of a released CFW: it does not say that the dashboard is in front */
+static char title[96], note[96], question[96], names[96];
+static int layout, refuse_page, images_sent;
+static unsigned char image[4][16];      /* the end of each picture on the dashboard, as CFW copied it */
+static _Atomic int refreshes, sources, no_thread;
 static _Thread_local int peer = -1;
 static int paired[256];
 
+int test_create(pthread_t *thread, const pthread_attr_t *attr, void *(*run)(void *), void *arg) {
+    return no_thread ? EAGAIN : pthread_create(thread, attr, run, arg);
+}
 int test_bind(int fd, const struct sockaddr *addr, socklen_t len) {
     peer = -1;
     paired[fd] = 0;
@@ -55,22 +61,11 @@ static int spawn_child(void *ctx, const char *path, char *const argv[]) {
     pid_t child;
     int rc;
     (void)ctx;
-    if (!strcmp(path, "tests/host/renderer")) {
-        if (argv[3] && no_renderer) { errno = ENOENT; return -1; }
-        char *args[] = {"out/host-renderer", argv[1], argv[2], argv[3], NULL, NULL};
-        if (peer >= 0 && argv[3]) {
-            snprintf(inherited, sizeof inherited, "%d", peer);
-            args[4] = inherited;
-        }
-        rc = posix_spawn(&child, args[0], NULL, NULL, args, environ);
-        if (argv[3]) { ++renderers; last_renderer = rc ? 0 : child; }
-    } else {
-        assert(!strcmp(path, "tests/host/n57-collect") && !strcmp(argv[4], "--real"));
-        snprintf(inherited, sizeof inherited, "%d", peer);
-        char *args[] = {"python3", "tests/host/collector.py", argv[1], argv[5], inherited, NULL};
-        rc = posix_spawnp(&child, args[0], NULL, NULL, args, environ);
-        ++sources;
-    }
+    assert(!strcmp(path, "tests/host/n57-collect") && !strcmp(argv[4], "--real"));
+    snprintf(inherited, sizeof inherited, "%d", peer);
+    char *args[] = {"python3", "tests/host/collector.py", argv[1], argv[5], inherited, NULL};
+    rc = posix_spawnp(&child, args[0], NULL, NULL, args, environ);
+    ++sources;
     if (peer >= 0) close(peer);
     peer = -1;
     return rc ? -1 : (int)child;
@@ -87,23 +82,44 @@ static void refresh(void *ctx) {
     if (!away) render();
     pthread_mutex_unlock(&runtime);
 }
-static void enter(void *ctx) { (void)ctx; if (native) return; full = 1; pending = 1; }
-static void leave(void *ctx) { (void)ctx; if (full || native) pending = 2; }
-/* As in runtime.c: only from a press or an answer, never over a drawn screen, and one screen at a time. */
-static int templates(unsigned capability) { return callback && (host.capabilities & capability) && !full; }
+enum { LIST_OPENS = 1, MENU_OPENS };
+/* As in runtime.c: only from a press or an answer. */
+static int templates(unsigned capability) { return callback && (host.capabilities & capability); }
 static int hmi_screen(void *ctx, const CicFwHmiScreenV1 *s) {
     (void)ctx;
-    if (!templates(CICFW_HOST_CAP_HMI_SCREEN)) return -1;
-    if (!s) {
-        if (!native) return -1;
-        pending = 2;
-        return 0;
-    }
+    if (!templates(CICFW_HOST_CAP_HMI_SCREEN) || !s) return -1;
     if (s->struct_size < sizeof *s) return -1;
     snprintf(title, sizeof title, "%s", s->title ? s->title : "");
     snprintf(note, sizeof note, "%s", s->label ? s->label : "");
-    if (!native) pending = 3;
+    if (!native) pending = LIST_OPENS;
     native = 1;
+    on_page = 0;
+    return 0;
+}
+static void copy_image(uint32_t place, const CicFwHmiImageV1 *i) {
+    assert(place < 4 && i->size > 16 && i->size <= CICFW_DASH_IMAGE_MAX && !i->reserved && !memcmp(i->png, "\x89PNG", 4));
+    memcpy(image[place], (const char *)i->png + i->size - 16, 16);
+    ++images_sent;
+}
+static int hmi_dashboard(void *ctx, const CicFwHmiDashboardV1 *p) {
+    (void)ctx;
+    if (refuse_page || !templates(CICFW_HOST_CAP_HMI_DASHBOARD) || !p) return -1;
+    assert(p->struct_size == sizeof *p && p->columns == 2);
+    snprintf(title, sizeof title, "%s", p->title ? p->title : "");
+    snprintf(names, sizeof names, "%s|%s|%s", p->icon[0].name ? p->icon[0].name : "", p->icon[1].name ? p->icon[1].name : "",
+             p->icon[2].name ? p->icon[2].name : "");
+    for (uint32_t i = 0; i < 3; ++i) if (p->icon[i].name) copy_image(i, &p->icon[i].image);
+    if (p->picture.png) copy_image(CICFW_DASH_PICTURE, &p->picture);
+    layout = (int)p->layout;
+    if (!native || !on_page) pending = LIST_OPENS;
+    native = on_page = 1;
+    return 0;
+}
+/* As in runtime.c: also from rows(), with the lock. */
+static int hmi_dashboard_image(void *ctx, uint32_t place, const CicFwHmiImageV1 *i) {
+    (void)ctx;
+    if (!native || !on_page) return -1;
+    copy_image(place, i);
     return 0;
 }
 static int hmi_popup(void *ctx, const CicFwHmiPopupV1 *p) {
@@ -113,7 +129,6 @@ static int hmi_popup(void *ctx, const CicFwHmiPopupV1 *p) {
     asking = 1;
     return 0;
 }
-static void request(void *ctx) { (void)ctx; leave_requested = 1; }
 
 /* The status label. CFW empties it on every open, before asking for rows. */
 static char label[96];
@@ -140,9 +155,9 @@ static int parcel_bytes(void *ctx, const void *parcel, unsigned char *out, unsig
 static unsigned offered;
 static void reopen(void) {
     label[0] = 0;
-    if (full || native) {
+    if (native) {
         module->event(self, CICFW_MOD_EV_VISIBILITY, 0, NULL);
-        full = native = asking = 0;
+        native = asking = 0;
         module->event(self, CICFW_MOD_EV_FOCUS, 1, NULL);
     }
     label[0] = 0;
@@ -152,13 +167,14 @@ static void reopen(void) {
 static void settle(void) {
     if (host.capabilities == offered) return;
     host.capabilities = offered;
-    if (!full) render();
+    render();
 }
 static void unlock(void) {
     while (pending) {
         int what = pending;
         pending = 0;
-        if (what != 2) module->event(self, CICFW_MOD_EV_VISIBILITY, 1, NULL);    /* CFW reports its list screen too */
+        if (what == LIST_OPENS && on_page && unreported) continue;
+        if (what == LIST_OPENS) module->event(self, CICFW_MOD_EV_VISIBILITY, 1, NULL);    /* CFW reports its list screen too */
         else { reopen(); settle(); }
     }
     pthread_mutex_unlock(&runtime);
@@ -166,13 +182,13 @@ static void unlock(void) {
 static void open_app(void) { pthread_mutex_lock(&runtime); reopen(); settle(); unlock(); }
 static void choose_row(int row) {
     pthread_mutex_lock(&runtime);
-    assert(!full && !asking);
+    assert(!asking);
     callback = 1; module->select(self, row); callback = 0;
     render();
     unlock();
 }
 /* Back on CFW's list screen returns to the app's menu. */
-static void back_list(void) { pthread_mutex_lock(&runtime); assert(native && !asking); pending = 2; unlock(); }
+static void back_list(void) { pthread_mutex_lock(&runtime); assert(native && !asking); pending = MENU_OPENS; unlock(); }
 /* A button of the popup, or Back, which CFW reports as the second button. */
 static void answer(int yes) {
     pthread_mutex_lock(&runtime);
@@ -185,86 +201,40 @@ static void answer(int yes) {
     unlock();
 }
 static void visible(int on) { pthread_mutex_lock(&runtime); module->event(self, CICFW_MOD_EV_VISIBILITY, on, NULL); unlock(); }
-static void press_key(unsigned key, unsigned steps) {
-    CicFwKeyEventV1 k = {sizeof k, key, steps, 1};
-    pthread_mutex_lock(&runtime);
-    assert(full);
-    module->event(self, CICFW_MOD_EV_KEY, key, &k);
-    k.pressed = 0;
-    if (full) module->event(self, CICFW_MOD_EV_KEY, key, &k);
-    unlock();
-}
 static void tick(void) {
     struct timespec delay = {0, 10000000};
     nanosleep(&delay, NULL);
-    if (!leave_requested) return;
-    pthread_mutex_lock(&runtime);
-    leave_requested = 0;
-    leave(NULL);
-    unlock();
 }
 #define eventually(condition) do { int left = 600, met; while (!(met = !!(condition)) && --left) tick(); assert(met && #condition); } while (0)
 
-static int logged(const char *word) {
-    char line[32];
-    int n = 0;
-    FILE *f = fopen(log_path, "r");
-    while (f && fgets(line, sizeof line, f)) n += !strncmp(line, word, strlen(word));
-    if (f) fclose(f);
-    return n;
-}
-static int pixel(int x, int y, unsigned rgb) {
-    char path[300];
-    unsigned char p[4];
-    snprintf(path, sizeof path, "%s.bgra", log_path);
-    FILE *f = fopen(path, "rb");
-    if (!f) return 0;
-    int ok = !fseek(f, (y * 1280L + x) * 4, SEEK_SET) && fread(p, 1, 4, f) == 4;
-    fclose(f);
-    return ok && abs(p[2] - (int)(rgb >> 16)) + abs(p[1] - (int)(rgb >> 8 & 255)) + abs(p[0] - (int)(rgb & 255)) < 40;
-}
-static int showing(void) {
-    char line[32] = "";
-    if (logged("open") != logged("close") + logged("restore") + 1) return 0;
-    FILE *f = fopen(log_path, "r");
-    while (f && fgets(line, sizeof line, f)) {}
-    if (f) fclose(f);
-    return strncmp(line, "open", 4) != 0;
-}
-
+static int has_dashboard;      /* this CFW has the page at all */
 static void boot(char *data) {
     assert(mkdtemp(data));
-    snprintf(log_path, sizeof log_path, "%s.log", data);
-    setenv("FAKE_GFX", log_path, 1);
     module = cicfw_module_query();
     host = (CicFwHostV1){.abi_major = CICFW_MODULE_ABI_MAJOR, .struct_size = sizeof host, .refresh = refresh,
         .set_message = set_message,
         .log = log_line, .parcel_bytes = parcel_bytes,
-        .enter_fullscreen = enter, .leave_fullscreen = leave, .request_leave_fullscreen = request,
         .hmi_screen = hmi_screen, .hmi_popup = hmi_popup,
-        .dir = "tests/host", .data_dir = data, .gfx_library = "out/host-gfx.so", .spawn_logged = spawn_child};
+        .hmi_dashboard = has_dashboard ? hmi_dashboard : NULL, .hmi_dashboard_image = has_dashboard ? hmi_dashboard_image : NULL,
+        .dir = "tests/host", .data_dir = data, .spawn_logged = spawn_child};
     assert(module->init(NULL, &self));
-    host.gfx_library = NULL; assert(module->init(&host, &self)); host.gfx_library = "out/host-gfx.so";
+    host.data_dir = NULL; assert(module->init(&host, &self)); host.data_dir = data;
+    no_thread = 1; assert(module->init(&host, &self)); no_thread = 0;
     host.struct_size = 8; assert(module->init(&host, &self)); host.struct_size = sizeof host;
     assert(!module->init(&host, &self));
 }
 static void restart_app(void) {
     pthread_mutex_lock(&runtime);
     module->shutdown(self);
-    full = pending = native = asking = 0;
+    pending = native = asking = 0;
     offered = host.capabilities;
     host.capabilities = 0;
     assert(!module->init(&host, &self));
     pthread_mutex_unlock(&runtime);
 }
 static void shutdown_app(const char *data) {
-    char path[300];
     pthread_mutex_lock(&runtime);
     module->shutdown(self);
     pthread_mutex_unlock(&runtime);
     eventually(!rmdir(data));
-    assert(logged("open") == logged("close") + logged("restore"));
-    unlink(log_path);
-    snprintf(path, sizeof path, "%s.bgra", log_path);
-    unlink(path);
 }

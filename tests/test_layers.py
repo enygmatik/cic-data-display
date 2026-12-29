@@ -10,12 +10,10 @@ ANY = None      # every system header that is not from an SDK
 # folder: (project folders, system headers, SDK headers)
 LAYERS = {
     "core": (("core",), {"stdint.h", "stddef.h"}, ()),
-    "drawing": (("core", "drawing"), {"math.h", "stdlib.h", "string.h", "stdint.h", "stddef.h"}, ()),
     "ports": (("core",), {"stdint.h", "stddef.h", "sys/types.h"}, ()),
     "adapters/os": (("adapters/os",), ANY, ()),
     "adapters/cfw": (("core", "ports", "adapters/os", "adapters/cfw"), ANY, ("cicfw/module.h",)),
     "adapters/reader": (("core", "ports", "adapters/os", "adapters/reader"), ANY, ("n57/core.h",)),
-    "adapters/renderer": (("core", "drawing", "ports", "adapters/renderer"), ANY, ("cicfw/gfx.h",)),
 }
 INCLUDE = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.M)
 
@@ -50,7 +48,7 @@ class LayerTests(unittest.TestCase):
     def tree(self, files):
         root = Path(self.enterContext(TemporaryDirectory()))
         for name, text in {"core/ui.h": "", "adapters/os/os.h": "", "adapters/cfw/app.h": "",
-                           "ports/transport.h": "", **files}.items():
+                           "ports/source.h": "", **files}.items():
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             (root / name).write_text(text)
         return violations(root)
@@ -66,9 +64,9 @@ class LayerTests(unittest.TestCase):
         self.assertEqual(self.tree({"core/readings.c": "#include <stdio.h>\n"}),
                          ["core/readings.c:1: may not include stdio.h"])
 
-    def test_drawing_does_not_know_the_message_to_the_renderer(self):
-        self.assertEqual(self.tree({"drawing/draw.c": '#include "core/ui.h"\n#include "ports/transport.h"\n'}),
-                         ["drawing/draw.c:2: may not include ports/transport.h"])
+    def test_a_port_does_not_know_its_adapters(self):
+        self.assertEqual(self.tree({"ports/source.h": '#include "core/ui.h"\n#include "adapters/cfw/app.h"\n'}),
+                         ["ports/source.h:2: may not include adapters/cfw/app.h"])
 
     def test_an_adapter_reaches_no_other_adapter_but_the_os_helpers(self):
         self.assertEqual(self.tree({"adapters/reader/live.c": '#include "adapters/os/os.h"\n#include <n57/core.h>\n'
@@ -81,6 +79,7 @@ class LayerTests(unittest.TestCase):
 
     def test_a_file_outside_the_layers_and_an_include_not_from_src(self):
         self.assertEqual(self.tree({"extra.c": ""}), ["extra.c: not in the folder of a layer"])
+        self.assertEqual(self.tree({"drawing/draw.c": ""}), ["drawing/draw.c: not in the folder of a layer"])
         self.assertEqual(self.tree({"core/ui.c": '#include "ui.h"\n'}), ["core/ui.c:1: may not include ui.h"])
 
 

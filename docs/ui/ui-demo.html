@@ -5,15 +5,12 @@ body{margin:0 auto;padding:16px;max-width:1280px;background:#0b0e12;color:#d5d9d
 header{display:flex;justify-content:space-between;gap:16px;margin-bottom:10px}
 #screen{background:#000;overflow:hidden;outline:1px solid #333}
 #screen svg{display:block;width:100%}
-#screen text{font-family:"PT Sans","Noto Sans","Segoe UI",sans-serif}
-#screen .dash text{font-family:"Helvetica Neue",Arial,sans-serif;font-weight:500}
-.slide{animation:slide .22s ease-out}@keyframes slide{from{transform:translateX(70%)}}@media(prefers-reduced-motion:reduce){.slide{animation:none}}
+#screen text{font-family:"Helvetica Neue",Arial,sans-serif}
 #screen [data-row]{cursor:pointer}
-#screen .red *{stroke:#ff3b24}#screen .red [fill]:not([fill="none"]){fill:#ff3b24}
 nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
 nav b{font-weight:500;min-width:76px;color:#9aa3ad}
 button{font:inherit;color:#fff;background:#20252b;border:1px solid #4a525b;border-radius:4px;padding:7px 12px;cursor:pointer}
-button:hover{background:#2d343c}button:focus-visible{outline:2px solid #ff5a1f}
+button[aria-pressed=true]{background:#3a4654;border-color:#ff7a2f}button:hover{background:#2d343c}button:focus-visible{outline:2px solid #ff5a1f}
 #note{min-height:44px;color:#b4bcc5;margin:12px 0 0}
 #status{margin:4px 0 0;color:#9aa3ad}
 </style>
@@ -21,83 +18,157 @@ button:hover{background:#2d343c}button:focus-visible{outline:2px solid #ff5a1f}
 <div id="screen"></div>
 <p id="note"></p>
 <p id="status"></p>
-<nav><b>iDrive</b><button data-key="ArrowUp">Turn ↑</button><button data-key="ArrowDown">Turn ↓</button><button data-key="Enter">Push (Enter)</button><button data-key="Escape">Back (Esc)</button><button data-key="ArrowLeft">Tilt left (←)</button><button data-key="ArrowRight">Tilt right (→)</button></nav>
+<nav><b>CFW</b><button data-cfw="ours">With our page</button><button data-cfw="released">As released</button></nav>
+<nav><b>iDrive</b><button data-key="ArrowUp">Turn ↑</button><button data-key="ArrowDown">Turn ↓</button><button data-key="ArrowLeft">Tilt ← (icons)</button><button data-key="ArrowRight">Tilt → (list)</button><button data-key="Enter">Push (Enter)</button><button data-key="Escape">Back (Esc)</button></nav>
 <nav><b>Coolant</b><button data-temp="72">72 °C, low</button><button data-temp="92">92 °C, normal</button><button data-temp="101">101 °C, high</button></nav>
 <nav><b>Reader</b><button data-link="0">Answering</button><button data-link="1">Searching</button><button data-link="2">No diagnosis</button><button data-link="3">No answer</button><button data-link="4">Lost</button><button data-link="5">Not supported</button><button data-link="6">Reader stopped</button></nav>
 <nav><b>Engine</b><button data-engine="diesel">Diesel</button><button data-engine="turbo">Petrol turbo</button><button data-engine="aspirated">Petrol, naturally aspirated</button></nav>
 <nav><b>CIC</b><button data-do="minute">Let a minute pass</button><button data-do="restart">Restart the CIC</button><button data-do="disk" id="disk"></button></nav>
-<nav><b>Jump to</b><button data-go="menu">1 Menu</button><button data-go="dash">2 Dashboards</button><button data-go="peaks">3 Peaks</button><button data-go="options">3 Peaks options</button><button data-go="alerts">5 Alerts</button><button data-go="editor">5 Alert setup</button><button data-go="value">5 Entering a value</button><button data-go="settings">5 Settings</button><button data-go="warning">6 Alert on Dashboards</button><button data-go="warninglist">6 Alert on a list</button></nav>
+<nav><b>Jump to</b><button data-go="menu">Menu</button><button data-go="dash">Monitoring</button><button data-go="peaks">Session peaks</button><button data-go="alerts">Alerts</button><button data-go="sensor">Limits of coolant</button><button data-go="values">Values for a maximum</button><button data-go="settings">Settings</button><button data-go="warning">Warning on Monitoring</button><button data-go="warninglist">Warning on another list</button></nav>
 <script>
-const M={"data": [{"name": "Exhaust", "unit": "°C", "decimals": 0, "min": -50, "max": 1100, "icon": "<path d=\"M2 30H7L10 25H38L41 30H46\n        M2 37H7L10 42H38L41 37H46\n        M13 20C19 14 7 11 13 4 M24 20C30 14 18 11 24 4 M35 20C41 14 29 11 35 4\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 328.0}, {"name": "Intake", "unit": "°C", "decimals": 0, "min": -50, "max": 150, "icon": "<path d=\"M12 8H36V40H12Z M12 13H36 M12 18H36 M12 24H36\n        M12 30H36 M12 35H36\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M8 9Q2 10 2 16V21L8 39Z M40 9Q46 10 46 16V21L40 39Z\n        M-6 12H0V19H-6Z M48 12H54V19H48Z\" fill=\"#dfe9ff\"/>", "value": 42.0}, {"name": "Boost", "unit": "bar", "decimals": 2, "min": -1, "max": 4, "icon": "<path d=\"M6 35A20 20 0 1 1 42 35H6 M24 31L33 16 M9 23H13 M24 8V12 M39 23H35\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 0.84}, {"name": "Coolant", "unit": "°C", "decimals": 0, "min": -50, "max": 150, "icon": "<path d=\"M24 4V31 M24 10H35 M24 16H35 M24 22H35\n        M3 32Q8 28 15 32 M33 32Q40 28 45 32\n        M5 40Q8 37 11 40T17 40T23 40T29 40T35 40T41 40\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M20 31a4 4 0 1 0 8 0a4 4 0 1 0-8 0\" fill=\"#dfe9ff\"/>", "value": 92.0}, {"name": "Oil", "unit": "°C", "decimals": 0, "min": -50, "max": 180, "icon": "<path d=\"M28 1V21 M28 6H38 M28 11H38 M28 16H38\n        M8 20H18 M13 20V27 M5 27L-4 22L-7 29L5 34\n        M5 27H19L24 32L43 24Q47 22 50 27\n        M43 24L29 44H5V27\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M24.5 21a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0\n        M50 31C49 35 45.5 38 45.5 41a4.5 4.5 0 0 0 9 0C54.5 38 51 35 50 31Z\" fill=\"#dfe9ff\"/>", "value": 99.0}, {"name": "Airflow", "unit": "g/s", "decimals": 1, "min": 0, "max": 600, "icon": "<path d=\"M4 16H29A6 6 0 1 0 23 10 M4 24H39A5 5 0 1 0 34 19 M4 32H27A6 6 0 1 1 21 38\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 76.8}, {"name": "Injection", "unit": "mg/cyc", "decimals": 1, "min": 0, "max": 200, "icon": "<path d=\"M5 8L11 2L26 17L20 23Z M15 28L31 12 M22 23L28 17L36 25L30 31Z M36 32L43 39 M31 35L33 43 M40 28L46 30\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 42.3}, {"name": "Manifold", "unit": "hPa", "decimals": 0, "min": 100, "max": 4500, "icon": "<path d=\"M6 35A20 20 0 1 1 42 35H6 M24 31L33 16 M9 23H13 M24 8V12 M39 23H35\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 1840.0}, {"name": "Target MAP", "unit": "hPa", "decimals": 0, "min": 100, "max": 4500, "icon": "<path d=\"M6 35A20 20 0 1 1 42 35H6 M24 31L33 16 M9 23H13 M24 8V12 M39 23H35M32 39H46 M39 32V46\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 1900.0}, {"name": "Ambient", "unit": "hPa", "decimals": 0, "min": 400, "max": 1200, "icon": "<path d=\"M11 32A9 9 0 0 1 11 14A13 13 0 0 1 36 18A7 7 0 0 1 36 32Z M24 20V45 M17 38L24 45L31 38\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 1000.0}, {"name": "Rail", "unit": "bar", "decimals": 0, "min": 0, "max": 2500, "icon": "<path d=\"M4.2 20.8A11 11 0 1 1 19.8 20.8 M47.5 7.5L52.5 12.5L47.5 17.4L50 19.9L38.7 31.2L36.9 29.4L27.4 35.5L24.5 32.6L30.6 23.1L28.8 21.3L40.1 10L42.6 12.5Z M36.6 13.5L46.5 23.4 M32.3 17.8L42.2 27.7 M23.1 36.9L18.2 41.8 M26.7 39L26.7 46.1 M21 33.3L13.9 33.3\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M19 6L14.2 15.2L9.8 10.8Z\" fill=\"#dfe9ff\"/>", "value": 1210.0}, {"name": "Target rail", "unit": "bar", "decimals": 0, "min": 0, "max": 2500, "icon": "<path d=\"M4.2 20.8A11 11 0 1 1 19.8 20.8 M47.5 7.5L52.5 12.5L47.5 17.4L50 19.9L38.7 31.2L36.9 29.4L27.4 35.5L24.5 32.6L30.6 23.1L28.8 21.3L40.1 10L42.6 12.5Z M36.6 13.5L46.5 23.4 M32.3 17.8L42.2 27.7 M23.1 36.9L18.2 41.8 M26.7 39L26.7 46.1 M21 33.3L13.9 33.3 M38 42H50 M44 36V48\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M19 6L14.2 15.2L9.8 10.8Z\" fill=\"#dfe9ff\"/>", "value": 1250.0}, {"name": "DPF inlet", "unit": "°C", "decimals": 0, "min": -50, "max": 1100, "icon": "<path d=\"M3 20H9V11H39V20H45 M3 28H9V37H39V28H45 M15 17V31 M24 17V31 M33 17V31M6 2H42 M37 0L42 2L37 6\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 316.0}, {"name": "DPF delta", "unit": "hPa", "decimals": 1, "min": -20, "max": 1000, "icon": "<path d=\"M3 20H9V11H39V20H45 M3 28H9V37H39V28H45 M15 17V31 M24 17V31 M33 17V31M16 44H32 M16 44L20 40 M32 44L28 40\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 18.3}, {"name": "Soot", "unit": "g", "decimals": 1, "min": 0, "max": 200, "icon": "<path d=\"M6 40H42 M6 31L16 18L24 29L32 22L42 31 M11 9H13 M23 14H25 M33 6H35\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 12.3}, {"name": "Ash", "unit": "g", "decimals": 1, "min": 0, "max": 500, "icon": "<path d=\"M4 39H44 M8 32L19 24L27 30L35 25L41 32 M22 19Q13 13 24 3Q24 9 30 11Q34 17 28 19Z\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 34.6}, {"name": "Regeneration", "unit": "", "decimals": 0, "min": 0, "max": 1, "icon": "<path d=\"M7 20A18 18 0 0 1 39 13L42 17 M42 7V17H32 M41 28A18 18 0 0 1 9 35L6 31 M6 41V31H16M22 12L17 25H24L22 35L32 21H25L27 12Z\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 0.0}, {"name": "Since regen", "unit": "km", "decimals": 0, "min": 0, "max": 50000, "icon": "<path d=\"M7 20A18 18 0 0 1 39 13L42 17 M42 7V17H32 M41 28A18 18 0 0 1 9 35L6 31 M6 41V31H16M24 13V24L31 29\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 243.0}, {"name": "Ignition", "unit": "°", "decimals": 1, "min": -40, "max": 70, "icon": "<path d=\"M24 1V6 M17 6H31V19H17Z M12 19H36V27H12Z M18 27V35H30V27 M30 35V39H22 M24 42V47 M14 39L8 45 M34 40L40 45\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 14.5}, {"name": "Lambda 1", "unit": "", "decimals": 2, "min": 0, "max": 16, "icon": "<path d=\"M4 6Q12 5 15 15L26 41 M15 16L4 41\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"37\" y=\"35\" font-size=\"19\" text-anchor=\"middle\" fill=\"#fff\">1</text>", "value": 1.01}, {"name": "Lambda 2", "unit": "", "decimals": 2, "min": 0, "max": 16, "icon": "<path d=\"M4 6Q12 5 15 15L26 41 M15 16L4 41\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"37\" y=\"35\" font-size=\"19\" text-anchor=\"middle\" fill=\"#fff\">2</text>", "value": 0.99}, {"name": "Wastegate", "unit": "%", "decimals": 0, "min": 0, "max": 100, "icon": "<path d=\"M4 36V22L20 30L36 22V36L20 30V14 M8 14A12 10 0 0 1 32 14Z M36 29H45\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>", "value": 32.0}, {"name": "Fuel supply", "unit": "bar", "decimals": 2, "min": 0, "max": 12, "icon": "<path d=\"M4.2 20.8A11 11 0 1 1 19.8 20.8 M23 46H45 M27 46V13H41V46 M27 25H41 M41 29H46V39A4 4 0 0 0 54 39V21L48 15\" fill=\"none\" stroke=\"#dfe9ff\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M19 6L14.2 15.2L9.8 10.8Z\" fill=\"#dfe9ff\"/>", "value": 5.24}], "defs": "\n<linearGradient id=\"divider\">\n<stop stop-color=\"#5d6c98\" stop-opacity=\"0\"/>\n<stop offset=\".26\" stop-color=\"#5d6c98\"/>\n<stop offset=\".5\" stop-color=\"#93a4d0\"/>\n<stop offset=\".74\" stop-color=\"#5d6c98\"/>\n<stop offset=\"1\" stop-color=\"#5d6c98\" stop-opacity=\"0\"/>\n</linearGradient>\n<linearGradient id=\"navy\" x2=\"1\" y2=\".3\">\n<stop stop-color=\"#2b3454\"/><stop offset=\".57\" stop-color=\"#1e2540\"/><stop offset=\"1\" stop-color=\"#151a2f\"/>\n</linearGradient>\n<radialGradient id=\"lit\" gradientUnits=\"userSpaceOnUse\" cx=\"0\" cy=\"0\" r=\"91\">\n<stop offset=\".86\" stop-color=\"#c92a1f\"/><stop offset=\".93\" stop-color=\"#f04a3a\"/>\n<stop offset=\"1\" stop-color=\"#ff7566\"/>\n</radialGradient>\n<radialGradient id=\"off\" gradientUnits=\"userSpaceOnUse\" cx=\"0\" cy=\"0\" r=\"91\">\n<stop offset=\".86\" stop-color=\"#2a0d16\"/><stop offset=\".95\" stop-color=\"#5c1a22\"/>\n<stop offset=\"1\" stop-color=\"#47141c\"/>\n</radialGradient>\n"};
+/* A copy of the logic in src/core/ui.c. Every screen is one of BMW's own, so only the rows and the pictures are ours. */
 const el=id=>document.getElementById(id);
-const MENU=['Dashboards','Session peaks','Alerts','Settings'];
-const LINKS=['','Finding the engine...','Diagnosis not available','No answer. Ignition on?','Lost. Reconnecting...','Engine not supported','Stopped. Reopen app'];
-/* service: saved service mode. stopping: the reader is still closing. idle: a minute passed in the BMW menu.
-   onDisk: the limits on the disk. tried: the limits of the last save, which fails on a read-only disk. */
-let service=false,saved=false,stopping=false,idle=false,link=0,full=false,unsaved=false,onDisk='',tried='',limitsUnsaved=false;
-const S=M.data;const by=n=>S.find(s=>s.name===n);
-const VISIBLE=8,ROWH=52,TOP=62;
-let mode,page,focus,temp,peaks,limits,sensor,draft,edit,popup,acked,note,shown;
+const S=[
+ {name:"Exhaust",unit:"°C",decimals:0,min:-50,max:1100,value:328},
+ {name:"Intake",unit:"°C",decimals:0,min:-50,max:150,value:42},
+ {name:"Boost",unit:"bar",decimals:2,min:-1,max:4,value:0.84},
+ {name:"Coolant",unit:"°C",decimals:0,min:-50,max:150,value:92},
+ {name:"Oil",unit:"°C",decimals:0,min:-50,max:180,value:99},
+ {name:"Airflow",unit:"g/s",decimals:1,min:0,max:600,value:76.8},
+ {name:"Injection",unit:"mg/cyc",decimals:1,min:0,max:200,value:42.3},
+ {name:"Manifold",unit:"hPa",decimals:0,min:100,max:4500,value:1840},
+ {name:"Target MAP",unit:"hPa",decimals:0,min:100,max:4500,value:1900},
+ {name:"Ambient",unit:"hPa",decimals:0,min:400,max:1200,value:1000},
+ {name:"Rail",unit:"bar",decimals:0,min:0,max:2500,value:1210},
+ {name:"Target rail",unit:"bar",decimals:0,min:0,max:2500,value:1250},
+ {name:"DPF inlet",unit:"°C",decimals:0,min:-50,max:1100,value:316},
+ {name:"DPF delta",unit:"hPa",decimals:1,min:-20,max:1000,value:18.3},
+ {name:"Soot",unit:"g",decimals:1,min:0,max:200,value:12.3},
+ {name:"Ash",unit:"g",decimals:1,min:0,max:500,value:34.6},
+ {name:"Regeneration",unit:"",decimals:0,min:0,max:1,value:0},
+ {name:"Since regen",unit:"km",decimals:0,min:0,max:50000,value:243},
+ {name:"Ignition",unit:"°",decimals:1,min:-40,max:70,value:14.5},
+ {name:"Lambda 1",unit:"",decimals:2,min:0,max:16,value:1.01},
+ {name:"Lambda 2",unit:"",decimals:2,min:0,max:16,value:0.99},
+ {name:"Wastegate",unit:"%",decimals:0,min:0,max:100,value:32},
+ {name:"Fuel supply",unit:"bar",decimals:2,min:0,max:12,value:5.24}];
+const MENU=['Monitoring','Session peaks','Alerts','Settings'];
+const LINKS=['Engine data OK','Finding the engine...','Diagnosis not available','No answer. Ignition on?','Lost. Reconnecting...','Engine not supported','Stopped. Reopen app'];
+/* The first row of Monitoring in two columns. */
+const CELLS=[['Engine data','OK'],['Engine','Searching...'],['Diagnosis','Not available'],['Ignition on?','No answer'],['Lost','Reconnecting'],['Engine','Not supported'],['Reopen app','Stopped']];
 const GROUPS={
- diesel:[['Engine',7,['Boost','Exhaust','Coolant','Intake','Lambda 1','Rail','Oil']],['Air and fuel',6,['Manifold','Target MAP','Target rail','Airflow','Injection']],['Filter',6,['DPF inlet','DPF delta','Soot','Ash','Regeneration','Since regen']]],
- turbo:[['Engine',7,['Boost','Exhaust','Coolant','Intake','Lambda 1','Ignition','Oil']],['Air and fuel',6,['Manifold','Lambda 2','Target MAP','Wastegate','Fuel supply','Rail','Airflow']]],
- aspirated:[['Engine',7,['Ignition','Airflow','Coolant','Manifold','Lambda 1','Fuel supply','Oil']],['Air and fuel',6,['Lambda 2']]]};
-// How many of these pages the app shows, as in src/core/ui.h. The others are switched off.
+ diesel:[['Engine',7,['Coolant','Oil','Intake','Exhaust','Boost','Lambda 1','Rail']],['Air and fuel',6,['Manifold','Target MAP','Target rail','Airflow','Injection']],['Filter',6,['DPF inlet','DPF delta','Soot','Ash','Regeneration','Since regen']]],
+ turbo:[['Engine',7,['Coolant','Oil','Intake','Exhaust','Boost','Lambda 1','Ignition']],['Air and fuel',6,['Manifold','Lambda 2','Target MAP','Wastegate','Fuel supply','Rail','Airflow']]],
+ aspirated:[['Engine',7,['Coolant','Oil','Ignition','Airflow','Manifold','Lambda 1','Fuel supply']],['Air and fuel',6,['Lambda 2']]]};
+// How many of these pages the app shows when CFW has no page with icons, as in src/core/ui.h. The others are switched off.
 const PAGES_SHOWN=1;
 const CAR_HAS={diesel:n=>!['Ignition','Lambda 1','Lambda 2','Wastegate','Fuel supply'].includes(n),
  turbo:n=>['Boost','Coolant','Oil','Manifold','Ambient','Intake','Airflow','Ignition','Lambda 1'].includes(n),
  aspirated:n=>['Coolant','Oil','Manifold','Intake','Ignition','Lambda 1','Lambda 2'].includes(n)};
-let engine='diesel';
+/* The rows CFW takes. A list of values leaves five for Off, Lower values, Higher values, Back to Alerts and a warning. */
+const ROOM=31,VALUES=ROOM-5;
+/* service: saved service mode. stopping: the reader is still closing. idle: a minute passed in the BMW menu.
+   onDisk: the limits on the disk. tried: the limits of the last save, which fails on a read-only disk.
+   first: the first value of the list. held: rows just moved, and a push does not count yet. */
+let service,saved,stopping,idle,link,full,unsaved,onDisk,tried,limitsUnsaved,engine='diesel';
+/* cfw: whether CFW has our change, hmi_dashboard. bar: the icon the controller is on, or -1 when it is in the list. */
+let cfw='ours',bar=-1;
+let mode,page,focus,temp,peaks,limits,sensor,minimum,first,asking,acked,note,held,pushing=false,timer,holding;
+const by=n=>S.find(s=>s.name===n),none=()=>({min:null,max:null});
 const has=s=>CAR_HAS[engine](s.name);
-function layout(){const used=new Set,pages=[];
- for(const[title,limit,names]of GROUPS[engine]){if(pages.length===PAGES_SHOWN)break;const first=!pages.length,list=[];
-  for(const n of names)if(list.length<limit&&(first||CAR_HAS[engine](n))&&!used.has(n)){used.add(n);list.push(by(n))}
-  if(list.length)pages.push({title,list})}
- return{pages}}
-const visible=()=>layout().pages.flatMap(p=>p.list).filter(has);
+function pages(){const used=new Set,out=[];
+ for(const[title,limit,names]of GROUPS[engine]){if(out.length===(cfw==='ours'?3:PAGES_SHOWN))break;const start=!out.length,list=[];
+  for(const n of names)if(list.length<limit&&(start||CAR_HAS[engine](n))&&!used.has(n)){used.add(n);list.push(by(n))}
+  if(list.length)out.push({title,list})}
+ return out}
+const table=()=>cfw==='ours'&&!asking&&(mode==='dash'||mode==='peaks'),barred=()=>table()&&mode==='dash';
+const visible=()=>pages().flatMap(p=>p.list).filter(has);
 const reading=()=>!service&&!stopping&&!idle&&!link;
 const val=s=>!reading()||!has(s)?null:s.name==='Coolant'?temp:s.value;
-const fmt=(s,v)=>v===null?'--':(s.name==='Regeneration'?(v?'ON':'OFF'):v.toFixed(s.decimals)+(s.unit?' '+s.unit:''));
-function reset(){service=saved=stopping=idle=full=unsaved=false;link=0;mode='dash';page=focus=0;temp=92;sensor=by('Coolant');popup=edit=null;acked={};note='';
- limits=Object.fromEntries(S.map(s=>[s.name,{min:null,max:null,alert:false}]));limits.Coolant={min:80,max:100,alert:true};onDisk=tried=JSON.stringify(limits);limitsUnsaved=false;
+const fmt=(s,v)=>v===null?'--':s.name==='Regeneration'?(v?'ON':'OFF'):v.toFixed(s.decimals)+(s.unit?' '+s.unit:'');
+function reset(){clearTimeout(timer);clearTimeout(holding);service=saved=stopping=idle=full=unsaved=limitsUnsaved=asking=held=false;
+ link=0;mode='menu';page=focus=first=0;temp=92;sensor=by('Coolant');minimum=false;acked={};note='';
+ limits=Object.fromEntries(S.map(s=>[s.name,none()]));limits.Coolant={min:80,max:100};onDisk=tried=JSON.stringify(limits);
  peaks=Object.fromEntries(S.map(s=>[s.name,s.value]));Object.assign(peaks,{Exhaust:612,Boost:1.42,Coolant:97})}
-const color=s=>{const l=limits[s.name],v=val(s);return v===null?'':l.min!==null&&v<l.min?'#2a74d8':l.max!==null&&v>l.max?'#c4281a':''};
-/* Only a maximum ever notifies. A minimum is color only. */
-const pending=s=>{const l=limits[s.name],v=val(s);return l.alert&&l.max!==null&&v!==null&&v>l.max&&!acked[s.name]};
+const level=s=>{const l=limits[s.name],v=val(s);return v===null?'':l.max!==null&&v>l.max?' HIGH':l.min!==null&&v<l.min?' LOW':''};
+/* A maximum always warns. A minimum never does. */
+const pending=s=>!acked[s.name]&&level(s)===' HIGH';
 const warned=()=>S.find(pending);
-const pagePlaces=()=>layout().pages[page].list;
-/* BMW lists, drawn by the CIC: its own menu, and the app's menu, Dashboards, Alerts and Settings. */
-const ours=()=>['menu','dash','alerts','settings'].includes(mode),native=()=>ours()||mode==='exit';
-/* The lists where a warning adds a row. */
-const moves=()=>ours()&&mode!=='dash';
-const summary=s=>{const l=limits[s.name];return(l.min===null&&l.max===null?'Off':l.min===null?'max '+fmt(s,l.max):l.max===null?'min '+fmt(s,l.min):fmt(s,l.min)+' to '+fmt(s,l.max))+(l.alert?', alert':'')};
-/* One detent: a round step giving at most about 250 detents, never finer than the display. */
-function step(s){const raw=(s.max-s.min)/250,p=10**Math.floor(Math.log10(raw));return Math.max(10**-s.decimals,[1,2,5,10].map(x=>x*p).find(x=>x>=raw-1e-9))}
-const turn=(s,v,d)=>{const st=step(s);return +Math.max(s.min,Math.min(s.max,(Math.round(v/st)+d)*st)).toFixed(s.decimals)};
-/* A row: t label, box value, on checkbox, off disabled, a action. */
+const summary=s=>{const l=limits[s.name];return l.min===null&&l.max===null?'Off':l.min===null?'max '+fmt(s,l.max):l.max===null?'min '+fmt(s,l.min):fmt(s,l.min)+' to '+fmt(s,l.max)};
+/* The values offered for a limit, as whole numbers of the last digit shown: round steps, both ends of
+   the range and the limit as it is set now. */
+const whole=(s,v)=>Math.round(v*10**s.decimals),real=v=>+(v/10**sensor.decimals).toFixed(sensor.decimals);
+function step(s){const range=whole(s,s.max)-whole(s,s.min);let n=1;for(let i=0;n*250<range;i++)n=i%3===1?n/2*5:n*2;return n}
+const set=()=>{const v=limits[sensor.name][minimum?'min':'max'];return v===null?null:whole(sensor,v)};
+function allowed(v){const l=limits[sensor.name];if(v<whole(sensor,sensor.min)||v>whole(sensor,sensor.max))return false;
+ return minimum?l.max===null||v<whole(sensor,l.max):l.min===null||v>whole(sensor,l.min)}
+function neighbor(way,v){const n=step(sensor),rest=(v%n+n)%n,end=whole(sensor,way>0?sensor.max:sensor.min),now=set();
+ let next=way>0?v-rest+n:v-(rest||n);if(way*next>way*end)next=end;
+ if(now!==null&&way*now>way*v&&way*now<way*next)next=now;
+ return way*next<=way*v||!allowed(next)?null:next}
+function lower(count){for(let v;count-->0&&(v=neighbor(-1,first))!==null;)first=v}
+/* The list starts around the limit, the reading or the middle of the range, whichever is there first. */
+function openValues(min){const low=whole(sensor,sensor.min),high=whole(sensor,sensor.max),l=limits[sensor.name],v=val(sensor),n=step(sensor);
+ minimum=min;go('values');first=set();
+ if(first===null){let around=v===null?Math.trunc((low+high)/2):whole(sensor,v);
+  if(min&&l.max!==null)around=Math.min(around,whole(sensor,l.max));if(!min&&l.min!==null)around=Math.max(around,whole(sensor,l.min));
+  first=Math.max(low,Math.min(high,around-(around%n+n)%n));if(!allowed(first))first=neighbor(min?-1:1,first)??first}
+ lower(Math.floor(VALUES/2))}
+/* A row: t is its text, a what a push does. */
 function rows(){
- if(mode==='exit')return[{t:'Onboard info',a:'none'},{t:'Engine Data Display',a:'launch'}];
- const warn=ours()&&warned()?[{t:`! ${warned().name} ${fmt(warned(),val(warned()))}, limit ${fmt(warned(),limits[warned().name].max)}`,a:'warn'}]:[];
- /* The first row of Dashboards is always there, so a warning does not move the readings. */
- if(mode==='dash'){const level=s=>{const c=color(s);return c&&(c==='#c4281a'?' HIGH':' LOW')},n=layout().pages.length;
-  return[warn[0]??{t:linkText()||'Engine data OK',a:'none'},...pagePlaces().map(s=>({t:s.name+': '+fmt(s,val(s))+level(s),a:'none'})),
-   ...(n>1?[{t:'Next page: '+layout().pages[(page+1)%n].title,a:'page'}]:[])]}
- if(mode==='menu')return[...warn,...MENU.map((t,a)=>({t,a}))];
- if(mode==='settings')return[...warn,{t:service?(stopping?'Service mode: On. Stopping engine reading...':'Service mode: On. Engine reading is stopped'):'Service mode: Off',a:'service'}];
-  if(mode==='alerts')return[...warn,...visible().map(s=>({t:s.name+': '+summary(s),a:s}))];
- if(mode==='editor')return[
-  {t:'Maximum at:',box:fmt(sensor,draft.max),off:draft.max===null,a:'max'},
-  {t:'Maximum',on:draft.max!==null,a:'maxon'},
-  {t:'Minimum at:',box:fmt(sensor,draft.min),off:draft.min===null,a:'min'},
-  {t:'Minimum',on:draft.min!==null,a:'minon'},
-  {t:'Alert above maximum',on:draft.alert&&draft.max!==null,off:draft.max===null,a:'alert'},
-  {t:'Save',a:'save'},{t:'Cancel',a:'cancel'}];
- return[]}
+ if(mode==='exit')return[{t:'Onboard info'},{t:'Engine Data Display',a:()=>go('menu')}];
+ const w=warned(),warn=w?[{t:`! ${w.name} ${fmt(w,val(w))}, limit ${fmt(w,limits[w.name].max)}`,a:()=>{acked[w.name]=true}}]:[];
+ const now=pages()[mode==='dash'?page:0],next=()=>{page=(page+1)%pages().length},more=pages().length>1&&cfw!=='ours'?[{t:'Next page: '+pages()[(page+1)%pages().length].title,a:next}]:[];
+ const back={t:'Back to Alerts',a:()=>go('alerts')},l=limits[sensor.name];
+ /* The first row of Monitoring is always there, so a warning does not move the readings. */
+ /* On our page a row has two columns, l and v. */
+ if(barred())return[w?{l:'! '+w.name+level(w),v:fmt(w,val(w)),a:warn[0].a}:{l:CELLS[link][0],v:CELLS[link][1]},...now.list.map(s=>({l:s.name+level(s),v:fmt(s,val(s))}))].map(x=>({t:x.l+'\t'+x.v,...x}));
+ if(mode==='dash')return[warn[0]??{t:LINKS[link]},...now.list.map(s=>({t:s.name+': '+fmt(s,val(s))+level(s)})),...more];
+ if(table())return[...(w?[{l:'! '+w.name+level(w),v:fmt(w,val(w)),a:warn[0].a}]:[]),...now.list.map(s=>({l:s.name,v:fmt(s,has(s)?peaks[s.name]:null)}))].map(x=>({t:x.l+'\t'+x.v,...x})).concat({t:'Reset peaks',l:'Reset peaks',v:'',a:()=>{for(const s of S)peaks[s.name]=null}});
+ if(mode==='peaks')return[...warn,...now.list.map(s=>({t:s.name+': '+fmt(s,has(s)?peaks[s.name]:null)})),...more,
+  {t:'Reset peaks',a:()=>{for(const s of S)peaks[s.name]=null}}];
+ if(mode==='alerts')return[...warn,...visible().map(s=>({t:s.name+': '+summary(s),a:()=>{sensor=s;go('sensor')}}))];
+ if(mode==='sensor')return[...warn,{t:'Maximum: '+(l.max===null?'Off':fmt(sensor,l.max)),a:()=>openValues(false)},
+  {t:'Minimum: '+(l.min===null?'Off':fmt(sensor,l.min)),a:()=>openValues(true)},back];
+ if(mode==='values'){const list=[];let v=allowed(first)?first:null;
+  for(;v!==null&&list.length<VALUES;v=neighbor(1,v))list.push(v);
+  return[...warn,{t:'Off',a:()=>setLimit(null)},...(list.length&&neighbor(-1,first)!==null?[{t:'Lower values',a:()=>{lower(VALUES);selectFirst()}}]:[]),
+   ...list.map(x=>({t:fmt(sensor,real(x)),a:()=>setLimit(real(x))})),...(v!==null?[{t:'Higher values',a:()=>{first=v;selectFirst()}}]:[]),back]}
+ if(mode==='settings')return[...warn,{t:service?(stopping?'Service mode: On. Stopping engine reading...':'Service mode: On. Engine reading is stopped'):'Service mode: Off',a:()=>setService(!service)}];
+ return[...warn,...MENU.map((t,i)=>({t,a:()=>{page=0;if(service&&i<3){asking=true;focus=1}else go(['dash','peaks','alerts','settings'][i])}}))]}
+/* A choice counts at once. A new limit warns again, also when the old one was confirmed. */
+function setLimit(v){const l=limits[sensor.name];l[minimum?'min':'max']=v;acked[sensor.name]=false;go('sensor')}
+/* A BMW popup. The app cannot open a list while the CIC closes it, so Turn off ends on the menu. */
+const QUESTION=[{t:'Service mode is on. Turn it off?'},{t:'Turn off',a:()=>setService(false)},{t:'Keep on',a(){}}];
+const list=()=>asking?QUESTION:rows();
+const title=()=>asking?'Service mode':{exit:'Vehicle information',menu:'Engine Data Display',dash:pages()[page].title,peaks:'Session peaks',alerts:'Alerts',sensor:sensor.name,values:sensor.name+(minimum?' minimum':' maximum'),settings:'Settings'}[mode];
+const moves=()=>!['dash','exit'].includes(mode);
+const selectFirst=()=>{focus=moves()&&warned()?1:0};
+function go(m){mode=m;bar=-1;idle=m==='exit'&&idle;selectFirst()}
+/* Everything the driver does or the car reports goes through here, as in the app every reading and
+   every push ends in new rows. */
+function change(f){const before=mode,had=!!warned(),count=rows().length,at=focus;f();
+ if(reading())for(const s of S){const v=val(s);if(v===null)continue;peaks[s.name]=peaks[s.name]===null?v:Math.max(peaks[s.name],v);const l=limits[s.name];if(l.max===null||v<=l.max)acked[s.name]=false}
+ if(mode===before&&moves()&&focus===at)focus+=!!warned()-had;
+ focus=Math.max(0,Math.min(focus,list().length-1));
+ if(!pushing&&mode!=='exit'&&(mode!==before||rows().length!==count))hold();keep()}
+/* A row that came or went moved the others. For a second a push could hit another row than the driver saw. */
+function hold(){clearTimeout(holding);held=true;holding=setTimeout(()=>{held=false;render()},1000)}
+/* The app saves the limits whenever they differ from its last save, and does not try a failed save again. */
+function keep(){const now=JSON.stringify(limits);if(now===tried)return;tried=now;limitsUnsaved=full;if(!full)onDisk=now}
+function setService(on){clearTimeout(timer);stopping=on&&!idle;service=on;unsaved=full;if(!full)saved=on;
+ if(stopping)timer=setTimeout(()=>{stopping=false;render()},1500)}
+function restart(){const s=saved,f=full,l=link,t=temp,k=onDisk;reset();service=saved=s;full=f;link=l;temp=t;idle=true;
+ limits=JSON.parse(k);onDisk=tried=k;for(const x of S)peaks[x.name]=null;
+ mode='exit';focus=1;note='Peaks are gone, as on the CIC. Saved limits stay.'}
+function setEngine(e){engine=e;page=0;bar=-1;const kept=visible();
+ for(const s of S)if(!kept.includes(s))limits[s.name]=none();
+ if(['sensor','values'].includes(mode)&&!kept.includes(sensor))go('alerts')}
+
 const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-const T=(x,y,t,size=36,fill='#fff',more='')=>`<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" ${more}>${esc(t)}</text>`;
-const DEFS=`<defs>${M.defs}
-<linearGradient id="arc" x2="0" y2="1"><stop stop-color="#4f7396"/><stop offset=".45" stop-color="#eaf7ff"/><stop offset=".62" stop-color="#b9dcf3"/><stop offset="1" stop-color="#4f7396"/></linearGradient>
-<linearGradient id="darc" x2="0" y2="1"><stop stop-color="#26313d"/><stop offset=".5" stop-color="#64798c"/><stop offset="1" stop-color="#26313d"/></linearGradient>
+const T=(x,y,t,size=36,fill='#fff')=>`<text x="${x}" y="${y}" font-size="${size}" fill="${fill}">${esc(t)}</text>`;
+const VISIBLE=8,ROWH=52,TOP=62,ORANGE='#ff7a2f';
+const DEFS=`<defs><linearGradient id="arc" x2="0" y2="1"><stop stop-color="#4f7396"/><stop offset=".45" stop-color="#eaf7ff"/><stop offset=".62" stop-color="#b9dcf3"/><stop offset="1" stop-color="#4f7396"/></linearGradient>
 <linearGradient id="head" x2="0" y2="1"><stop stop-color="#35465c"/><stop offset="1" stop-color="#151c27"/></linearGradient>
 <linearGradient id="panel" x2="0" y2="1"><stop stop-color="#191e27"/><stop offset="1" stop-color="#465162"/></linearGradient>
 <linearGradient id="skin" x2="0" y2="1"><stop stop-color="#3a4452"/><stop offset=".6" stop-color="#6d7a8b"/><stop offset="1" stop-color="#a4b1c1"/></linearGradient>
@@ -105,148 +176,83 @@ const DEFS=`<defs>${M.defs}
 <radialGradient id="knob" cy=".25"><stop stop-color="#5d6570"/><stop offset=".5" stop-color="#1b1f26"/><stop offset="1" stop-color="#050608"/></radialGradient>
 <linearGradient id="sep"><stop stop-color="#8b99aa" stop-opacity=".1"/><stop offset=".3" stop-color="#8b99aa" stop-opacity=".45"/><stop offset="1" stop-color="#8b99aa" stop-opacity=".2"/></linearGradient>
 <linearGradient id="row" x2="0" y2="1"><stop stop-color="#4b5768"/><stop offset="1" stop-color="#222935"/></linearGradient>
-<clipPath id="warnleft"><path d="M0 0H42Q114 240 42 480H0Z"/></clipPath><clipPath id="leftpane"><path d="M0 0H362Q440 240 378 480H0Z"/></clipPath><clipPath id="rightpane"><path d="M362 0Q440 240 378 480H1280V0Z"/></clipPath></defs>`;
-const ARC='M362 -4Q440 240 378 484',O='#ff7a2f';
-const clock=()=>'<rect x="753" y="9" width="450" height="38" rx="3" fill="#0d1219" stroke="#5c6c7e" stroke-width="2"/>'+T(795,39,'21:23',31,'#e6f0fa');
-const knob=()=>'<circle cx="405" cy="268" r="70" fill="#10151c"/><circle cx="405" cy="268" r="66" fill="none" stroke="url(#arc)" stroke-width="5" opacity=".7"/><circle cx="400" cy="268" r="60" fill="url(#rim)"/><circle cx="400" cy="268" r="50" fill="url(#knob)"/><path d="M371 262v12l-12-6zM429 262v12l12-6z" fill="#cdd6df"/>';
-function connector(y,x){const a=Math.atan2(y-268,x-60-400),px=400+56*Math.cos(a),py=268+56*Math.sin(a);
- return`<path d="M${px} ${py}L${x-34} ${y+(py-y)*.12}Q${x-26} ${y} ${x-14} ${y}H${x}" fill="none" stroke="${O}" stroke-width="3"/><circle cx="${px}" cy="${py}" r="6" fill="${O}"/>`}
-const check=(x,y,on,c)=>`<rect x="${x}" y="${y-24}" width="26" height="26" fill="#10151c" stroke="${c}" stroke-width="3"/>`+(on?`<path d="M${x+5} ${y-13}l8 10 17-25" fill="none" stroke="${c}" stroke-width="5"/>`:'');
-function body(list,active,editing){const start=Math.max(0,Math.min(active-VISIBLE+2,list.length-VISIBLE)),L=482,E=1196;let o='';
- for(let i=1;i<VISIBLE;i++)o+=`<rect x="425" y="${TOP+i*ROWH-1}" width="${E-425}" height="2" fill="url(#sep)"/>`;
- list.slice(start,start+VISIBLE).forEach((r,i)=>{const n=start+i,y=TOP+i*ROWH,c=r.off?'#7d8896':'#fff',now=n===active;let x=L+22;
- o+=`<g ${r.info?'':`data-row="${n}"`}><rect x="425" y="${y}" width="${E-425}" height="${ROWH-2}" fill="url(#row)" fill-opacity="${now&&!r.info?1:.01}"/>`;
- if(r.on!==undefined){o+=check(x,y+38,r.on,c);x+=44}o+=T(x,y+38,r.t,35,c);
- if(r.right)o+=T(E-24,y+38,r.right,32,r.right==='Off'?'#94a1b0':'#fff','text-anchor="end"');
- if(r.box!==undefined)o+=`<rect x="800" y="${y+5}" width="380" height="${ROWH-11}" rx="2" fill="${r.fill||'#0d1219'}" stroke="${now&&editing?O:'#5c6c7e'}" stroke-width="${now&&editing?4:2}"/>`+T(990,y+38,r.box,33,r.off?'#7d8896':'#fff','text-anchor="middle"')+(now&&editing?`<path d="M836 ${y+25}l12-9v18zM1144 ${y+25}l-12-9v18z" fill="${O}"/>`:'');
- o+='</g>';if(now&&!r.info)o+=`<rect x="${L}" y="${y+1}" width="${editing?306:E-L}" height="${ROWH-3}" rx="3" fill="none" stroke="${O}" stroke-opacity="${editing?.45:1}" stroke-width="${editing?2:4}"/>`+connector(y+ROWH/2,L)});
- if(list.length>VISIBLE)o+=`<rect x="${E+6}" y="65" width="5" height="410" fill="#10151c"/><rect x="${E+6}" y="${65+start/list.length*410}" width="5" height="${410*VISIBLE/list.length}" fill="#c4d6e6"/>`;
+<clipPath id="leftpane"><path d="M0 0H362Q440 240 378 480H0Z"/></clipPath></defs>`;
+const shift=()=>table()?250:0;
+const KNOB=()=>`<g transform="translate(${-shift()})">`+'<circle cx="405" cy="268" r="70" fill="#10151c"/><circle cx="405" cy="268" r="66" fill="none" stroke="url(#arc)" stroke-width="5" opacity=".7"/><circle cx="400" cy="268" r="60" fill="url(#rim)"/><circle cx="400" cy="268" r="50" fill="url(#knob)"/><path d="M371 262v12l-12-6zM429 262v12l12-6z" fill="#cdd6df"/></g>';
+function connector(y,x){const K=400-shift(),a=Math.atan2(y-268,x-60-K),px=K+56*Math.cos(a),py=268+56*Math.sin(a);
+ return`<path d="M${px} ${py}L${x-34} ${y+(py-y)*.12}Q${x-26} ${y} ${x-14} ${y}H${x}" fill="none" stroke="${ORANGE}" stroke-width="3"/><circle cx="${px}" cy="${py}" r="6" fill="${ORANGE}"/>`}
+/* The icon bar, the picture and the tooltip of our page. An icon is red while a reading of its category is above its maximum. */
+const FILES={Engine:'icon-engine','Air and fuel':'icon-air',Filter:'icon-filter'},hot=list=>list.some(s=>level(s)===' HIGH');
+const picture=(file,x,y,w,h)=>`<image x="${x}" y="${y}" width="${w}" height="${h}" href="../../assets/${file}.png"/>`;
+function dashboard(){if(!table())return'';if(!barred())return picture('gauge',330,108,290,300);let o=picture(hot(visible())?'engine-red':'engine-normal',330,108,290,300);
+ pages().forEach((p,i)=>{const y=92+i*106;
+  o+=`<g data-icon="${i}"><rect x="240" y="${y}" width="76" height="84" rx="4" fill="#232b37" fill-opacity=".6"/>${picture(FILES[p.title]+(hot(p.list)?'-red':''),253,y+17,50,50)}`
+   +(i===bar?`<rect x="240" y="${y}" width="76" height="84" rx="4" fill="none" stroke="${ORANGE}" stroke-width="4"/>`:'')+'</g>'});
+ if(bar>=0){const t=pages()[bar].title,y=92+bar*106;
+  o+=`<rect x="326" y="${y+18}" width="${t.length*15+34}" height="46" rx="4" fill="#10151c" stroke="#62748a" stroke-width="2"/>${T(343,y+51,t,29)}`}
  return o}
-/* The CIC panel: whatever it was opened from stays dimmed at the left. */
-function panel(left,title,list,active,o={}){const slide=o.slide?'class="slide"':'';
- return`<g clip-path="url(#leftpane)">${left}</g><g ${slide}><path d="M362 0Q440 240 378 480H1280V0Z" fill="url(#panel)"/><path d="M362 0Q380 56 383 56H1280V0Z" fill="url(#head)"/><rect x="383" y="56" width="897" height="2" fill="#62748a"/>
- ${T(462,39,title,33,'#e6f0fa')}${clock()}
- <path d="${ARC}" fill="none" stroke="url(#arc)" stroke-width="9"/>${body(list,active,o.editing)}${knob()}</g>`}
-const dim=x=>x+'<rect width="450" height="480" fill="#05070b" fill-opacity=".58"/>';
-function parentList(head,items,active){const st=Math.max(0,Math.min(active-3,items.length-7));
- return`<rect width="450" height="480" fill="#0d1016"/><rect x="60" y="55" width="330" height="2" fill="#38424e"/>${T(120,39,head,32,'#93a0ae')}
- ${items.slice(st,st+7).map((r,i)=>T(196,107+i*58,r,34,'#8995a3')+(i+st===active?`<path d="M158 ${97+i*58}l8 11 14-24" fill="none" stroke="#b9c6d3" stroke-width="4"/>`:'')).join('')}
- <path d="M0 0H30Q105 240 50 480H0Z" fill="#1b222b"/><path d="M30 -4Q105 240 50 484" fill="none" stroke="url(#darc)" stroke-width="7"/><circle cx="66" cy="268" r="38" fill="#141a22" stroke="#5a6d80" stroke-width="6"/><path d="M50 275a17 17 0 0 1 34 0M67 275l9-13" fill="none" stroke="#a9bccd" stroke-width="4"/>`}
-function root(list){let rings='';for(let i=0;i<19;i++)rings+=`<ellipse cx="150" cy="520" rx="${70+i*25}" ry="${60+i*22}" fill="none" stroke="#dcebf8" stroke-opacity=".28" stroke-width="3"/>`;
- return panel('<rect width="450" height="480" fill="url(#skin)"/>'+rings,{exit:'Vehicle information',menu:'Engine Data Display',dash:layout().pages[page].title,alerts:'Alerts',settings:'Settings'}[mode],list,focus)}
-function icon(s,x,y,k){return`<g transform="translate(${x} ${y}) scale(${k})">${s.icon}</g>`}
-// A reading is its icon, value and unit in one line. The readings of a column start on one vertical line:
-// the widest is centered and the others start where it starts, as in src/drawing/draw.c
-const GROUP=316,HALF=38,ICON=80,wide=t=>[...t].reduce((w,c)=>w+(c==='.'?.278:c==='-'?.333:c>='0'&&c<='9'?.556:.75),0)*42;
-const parts=(s,peak)=>{const t=fmt(s,peak?peaks[s.name]:val(s)).split(' ');return[t[0],t.slice(1).join(' ')]};
-function inset(sensors,peak){const widest=Math.max(...sensors.map(s=>{const[v,unit]=parts(s,peak);return ICON+wide(v)+(unit?10+wide(unit)*24/42:0)}));
- return Math.max(0,Math.round((GROUP-widest)/2))}
-function cell(s,x,y,peak,start){const c=peak?"":color(s),ink=c?'#fff':'#dbe7ff',t=parts(s,peak),unit=t[1],at=x+start;
- return`<g role="img" aria-label="${s.name}: ${t.join(' ').trim()}">${c?`<rect x="${x}" y="${y-HALF}" width="${GROUP}" height="${2*HALF}" fill="${c}"/>`:''}${icon(s,at,y-30,1.25)}
- ${T(at+ICON,y+15,t[0],42,ink)}${T(at+ICON+wide(t[0])+10,y+15,unit,24,ink)}</g>`}
-const LEFT=162,RIGHT=802;
-function helper(peak){const mark=peak?'<path d="M25 429H51M38 460V437M28 446L38 436L48 446"/>':'';
- return`<g role="img" aria-label="Tilt iDrive to change page, ${page+1} of ${layout().pages.length}"><rect x="38" y="418" width="112" height="50" rx="4" fill="#07090d" stroke="#4a5563" stroke-width="1.5"/>
- <circle cx="38" cy="443" r="31" fill="#07090d"/><circle cx="38" cy="443" r="29" fill="url(#rim)"/><circle cx="38" cy="443" r="24" fill="url(#knob)"/><g fill="none" stroke="#f3f7fb" stroke-width="3.5" stroke-linecap="round">${mark}</g>
- ${layout().pages.length>1?`<path d="M70 443l10-8v16zM144 443l-10 8v-16z" fill="${O}"/>`:''}${T(107,454,(page+1)+'/'+layout().pages.length,31,O,'text-anchor="middle"')}</g>`}
-/* Why there are no readings. Only on Dashboards. */
-const linkText=()=>LINKS[link];
-function grid(peak){const list=pagePlaces();const rs=Math.ceil(list.length/2),h=(peak?480:416)/rs;let o='';
- for(let i=1;i<rs+!peak;i++)for(const x of[8,648])o+=`<rect x="${x}" y="${Math.round(i*h)}" width="624" height="2" fill="url(#divider)"/>`;
- const alone=list.length%2,paired=list.slice(0,list.length-alone),side=k=>paired.filter((s,i)=>i%2===k);
- const starts=[0,1].map(k=>side(k).length?inset(side(k),peak):0);
- list.forEach((s,i)=>{const last=alone&&i===list.length-1;
-  o+=cell(s,last?(1280-GROUP)/2:i%2?RIGHT:LEFT,(Math.floor(i/2)+.5)*h,peak,last?inset([s],peak):starts[i%2])});return o}
-const peakGrid=()=>'<g class="dash"><rect width="1280" height="480" fill="url(#navy)"/>'+grid(true)+helper(true)+'</g>';
-function base(){const l=rows();
- if(mode==='peaks')return peakGrid();if(native())return root(l);
- return panel(parentList('Alerts',visible().map(s=>s.name),visible().indexOf(sensor)),sensor.name,l,focus,{editing:!!edit})}
-/* A warning fills the screen, laid out like a BMW Check Control message. The reading stays live. */
-const RED='#ff3b24';
-function warning(p){const s=p.sensor,now=val(s),book=(x,y,way)=>`<g transform="translate(${x} ${y}) scale(${way} 1)" fill="none" stroke="#66717d" stroke-width="2.5"><path d="M0 -10Q-9 -16 -19 -12V10Q-9 6 0 12Q9 6 19 10V-12Q9 -16 0 -10V12"/><path d="M5 -1H13M10 -5L14 -1L10 3"/></g>`;
- let rings='';for(let i=0;i<13;i++)rings+=`<ellipse cx="-70" cy="560" rx="${40+i*13}" ry="${130+i*30}"/>`;
- return`<g role="alertdialog" aria-label="${esc(p.title)}"><rect width="1280" height="480" fill="#11131c"/>
- <g clip-path="url(#warnleft)"><rect width="100" height="480" fill="#161b22"/><g fill="none" stroke="#8fa3b5" stroke-opacity=".3" stroke-width="3">${rings}</g></g>
- <path d="M42 -4Q114 240 42 484" fill="none" stroke="url(#arc)" stroke-width="9"/>
- <rect x="217" width="2" height="480" fill="#3d4753"/>${book(184,38,-1)}${book(184,442,1)}<g transform="translate(0 -38)">
- <path d="M96 232L128 170Q134 156 146 156H154" fill="none" stroke="${O}" stroke-width="3"/>
- <circle cx="78" cy="278" r="62" fill="#0d1116"/><circle cx="78" cy="278" r="57" fill="url(#rim)"/><circle cx="78" cy="278" r="46" fill="url(#knob)"/><circle cx="96" cy="232" r="5" fill="${O}"/>
- <g data-row="0"><rect x="154" y="133" width="63" height="46" rx="3" fill="#12161c" stroke="${O}" stroke-width="4"/>${T(185.5,167,'OK',30,'#fff','text-anchor="middle" font-weight="700"')}</g>
- <g class="red">${icon(s,244,76,1.5)}</g>${T(350,118,s.name,38,'#f1f5f9')}
- ${T(244,232,'Now '+fmt(s,now)+'. Your limit is '+fmt(s,limits[s.name].max)+'.',38,'#f1f5f9')}
- ${T(244,280,'You set this limit in CIC Data Display.',38,'#f1f5f9')}${T(244,328,'It is not a BMW warning.',38,'#f1f5f9')}</g></g>`}
-const alertBox=(s=warned())=>({kind:'alert',sensor:s,title:s.name+' above limit!',focus:0,close(){acked[s.name]=true;if(moves()&&!warned())focus=Math.max(0,focus-1)},
- list:[{t:'OK',a:'ok'}]});
-const optionBox=()=>({kind:'options',title:'Options',focus:0,list:[{t:'Reset peaks',a:'reset'}],close(a){if(a==='reset'){S.forEach(s=>peaks[s.name]=val(s));note='Peaks reset.'}}});
-/* A BMW popup. The app cannot open a screen while the CIC closes it, so Turn off ends on the menu. */
-const serviceBox=()=>({kind:'service',title:'Service mode',focus:1,list:[{t:'Service mode is on. Turn it off?',info:1},{t:'Turn off',a:'off'},{t:'Keep on'}],close(x){if(x==='off')setService(false)}});
-const errorBox=()=>({kind:'error',title:sensor.name,focus:1,list:[{t:'Minimum must be below maximum',info:1},{t:'OK'}],close(){}});
-const where=()=>layout().pages[page].title+', '+(page+1)+' of '+layout().pages.length;
+function body(items){const start=Math.max(0,Math.min(focus-VISIBLE+2,items.length-VISIBLE)),wide=table(),B=wide?642:425,L=wide?642:482,E=1196;let o='';
+ for(let i=1;i<VISIBLE;i++)o+=`<rect x="${B}" y="${TOP+i*ROWH-1}" width="${E-B}" height="2" fill="url(#sep)"/>`;
+ items.slice(start,start+VISIBLE).forEach((r,i)=>{const n=start+i,y=TOP+i*ROWH,now=n===focus&&bar<0;
+  o+=`<g data-row="${n}"><rect x="${B}" y="${y}" width="${E-B}" height="${ROWH-2}" fill="url(#row)" fill-opacity="${now?1:.01}"/>${wide?T(L+22,y+38,r.l,35)+T(E-16,y+38,r.v,35).replace('<text','<text text-anchor="end"'):T(L+22,y+38,r.t,35)}</g>`;
+  if(now)o+=`<rect x="${L}" y="${y+1}" width="${E-L}" height="${ROWH-3}" rx="3" fill="none" stroke="${ORANGE}" stroke-width="4"/>`+(wide?'':connector(y+ROWH/2,L))});
+ if(items.length>VISIBLE)o+=`<rect x="${E+6}" y="65" width="5" height="410" fill="#10151c"/><rect x="${E+6}" y="${65+start/items.length*410}" width="5" height="${410*VISIBLE/items.length}" fill="#c4d6e6"/>`;
+ return o}
+/* A sketch of how the CIC shows a list. */
+function panel(){let rings='';for(let i=0;i<19;i++)rings+=`<ellipse cx="150" cy="520" rx="${70+i*25}" ry="${60+i*22}" fill="none" stroke="#dcebf8" stroke-opacity=".28" stroke-width="3"/>`;
+ const D=shift();
+ return`<g transform="translate(${-D})"><g clip-path="url(#leftpane)"><rect width="450" height="480" fill="url(#skin)"/>${rings}</g><path d="M362 0Q440 240 378 480H1530V0Z" fill="url(#panel)"/><path d="M362 0Q380 56 383 56H1530V0Z" fill="url(#head)"/><rect x="383" y="56" width="1147" height="2" fill="#62748a"/>
+ ${T(462,39,title(),33,'#e6f0fa')}</g><rect x="753" y="9" width="450" height="38" rx="3" fill="#0d1219" stroke="#5c6c7e" stroke-width="2"/>${T(795,39,'21:23',31,'#e6f0fa')}
+ <path transform="translate(${-D})" d="M362 -4Q440 240 378 484" fill="none" stroke="url(#arc)" stroke-width="9"/>${body(list())}${dashboard()}${KNOB()}`}
 function describe(){
- if(popup)return{alert:['Alert','Opens by itself over any of our screens. Push or Back confirms it and returns to exactly where you were.'],options:['Peaks options','Push resets the peaks at once. Back closes.'],service:['Service mode','A BMW popup. Back keeps service mode on. After Turn off you are on the menu again: choose the screen once more.'],error:['Invalid limits','Push or Back returns to your unsaved values.']}[popup.kind];
- if(edit)return['Entering a value','Turn to change the value, Push to accept, Back to restore the old value.'];
- return{exit:['BMW menu','You left the app. Push on Engine Data Display to open it again.'],menu:['Main menu','Push opens a section, Back leaves the app. A high value shows as the first row of every BMW list, because an app cannot open a dialog over one by itself.'],
- dash:['Dashboards: '+layout().pages[page].title,'A BMW list of the sensors that matter for this engine, updated at most once a second. The first row says whether there is engine data, or shows a warning: push confirms it. HIGH and LOW mark a reading outside your limits. Back opens the menu.'],peaks:['Session peaks: '+where(),'Highest values since the CIC started, for the same sensors as Dashboards. Push opens Options. Back returns to the menu.'],
- settings:['Settings','A BMW list. Push switches service mode. While it is on, the app sends nothing to the car, and this stays so after a restart.'],alerts:['Alerts','A BMW list of the sensors on Dashboards. Turn to a sensor and Push to set it up. Saved limits stay after a restart.'],editor:['Alert setup','Push a value to enter it, Push a checkbox to switch it. Only the maximum can notify; below minimum is only colored blue. Back or Cancel drops changes. Leaving ends on the main menu: the app cannot open a BMW list from a drawn screen.']}[mode]}
+ if(asking)return['Service mode','A BMW popup. Back keeps service mode on. After Turn off you are on the menu again: choose the screen once more.'];
+ return{exit:['BMW menu','You left the app. Push on Engine Data Display to open it again.'],
+ menu:['Main menu','Push opens a section, Back leaves the app. A reading above your maximum shows as the first row of every list. Push that row to confirm it.'],
+ dash:['Monitoring: '+title(),'The sensors that matter for this engine, updated at most once a second. The first row says whether there is engine data, or shows a warning: push confirms it. HIGH and LOW mark a reading outside your limits.'+(cfw==='ours'?' Tilt left to reach the icons, turn to choose one and push to open that category. An icon and the engine are red while a reading is above your maximum.':'')],
+ peaks:['Session peaks','Highest values since the CIC started, for the same sensors as Monitoring. The last row resets them at once.'],
+ alerts:['Alerts','The sensors on Monitoring with your limits. Push a sensor to set them. Limits stay after a restart.'],
+ sensor:['Limits: '+title(),'Push Maximum or Minimum to choose a value. A reading above its maximum warns, one below its minimum is only marked. Back on the controller leads to the main menu from every list, because CFW does it that way. The last row leads to Alerts.'],
+ values:['Values: '+title(),'Push a value to set it at once. Values that would put the minimum at or above the maximum are not offered.'],
+ settings:['Settings','Push switches service mode. While it is on, the app sends nothing to the car, and this stays so after a restart.']}[mode]}
 const label=()=>unsaved?'Service mode could not be saved':limitsUnsaved?'Alerts could not be saved':service?'Service mode is on':'';
-const reader=()=>stopping?'stopping':service?'stopped by service mode':idle?'stopped, a minute after the menu opened':link===6?'ended by an error':native()&&(mode==='menu'||mode==='exit')?'running, for up to a minute':'running';
-/* Every change goes through here, as every reading goes through ui_sample() in the app. */
-function change(f){const before=!!warned();f();
- if(reading())for(const s of S){const v=val(s);peaks[s.name]=peaks[s.name]===null?v:Math.max(peaks[s.name],v);const l=limits[s.name];if(l.max===null||v<=l.max)acked[s.name]=false}
- if(popup?.kind==='alert'&&!pending(popup.sensor))popup=null;
- if(moves())focus=Math.max(0,focus+!!warned()-before);announce();keep()}
-/* The app saves the limits whenever they differ from its last save, and does not try a failed save again. */
-function keep(){const now=JSON.stringify(limits);if(now===tried)return;tried=now;limitsUnsaved=full;if(!full)onDisk=now}
-let timer;
-function setService(on){clearTimeout(timer);stopping=on&&!idle;service=on;unsaved=full;if(!full)saved=on;
- if(stopping)timer=setTimeout(()=>{stopping=false;render()},1500)}
-function restart(){const s=saved,f=full,l=link,t=temp,k=onDisk;clearTimeout(timer);reset();service=saved=s;full=f;link=l;temp=t;popup=null;idle=true;
- limits=JSON.parse(k);onDisk=tried=k;peaks=Object.fromEntries(S.map(x=>[x.name,null]));
- mode='exit';focus=1;note='Peaks are gone, as on the CIC. Saved limits stay.'}
-function announce(){if(!popup&&!native()&&warned())popup=alertBox()}
-function setEngine(e){engine=e;page=0;const kept=visible();
- for(const s of S)if(!kept.includes(s))limits[s.name]={min:null,max:null,alert:false};
- if(mode==='alerts')focus=0;if(mode==='editor'&&!kept.includes(sensor))go('menu',2)}
-function render(){
- const b=base(),fresh=popup&&popup!==shown;shown=popup;
- el('screen').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 480">'+DEFS+(popup?.kind==='alert'?warning(popup):popup?(fresh?b:'')+panel(dim(b),popup.title,popup.list,popup.focus,{slide:fresh&&!location.hash}):b)+'</svg>';
- const d=describe();el('heading').textContent=d[0];el('surface').textContent=!popup&&native()?'BMW list, drawn by the CIC':popup?.kind==='service'?'BMW popup, drawn by the CIC':'Drawn by us in CIC style';el('note').textContent=(note?note+' ':'')+d[1];
- el('status').textContent='Engine reader: '+reader()+'.'+(label()?' BMW status label: '+label()+'.':'');el('disk').textContent=full?'Make the disk writable':'Make the disk read-only'}
-const go=(m,f=0)=>{mode=m;edit=null;if(m!=='exit')change(()=>{idle=false});focus=f+(moves()&&warned()?1:0)};
+const reader=()=>stopping?'stopping':service?'stopped by service mode':idle?'stopped, a minute after the menu opened':link===6?'ended by an error':mode==='menu'||mode==='exit'?'running, for up to a minute':'running';
+function render(){const d=describe();
+ el('screen').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 480">'+DEFS+panel()+'</svg>';
+ el('heading').textContent=d[0];el('surface').textContent=(asking?'BMW popup':table()?'BMW page with '+(barred()?'icons, ':'')+'a picture and a list':'BMW list')+', drawn by the CIC';el('note').textContent=(note?note+' ':'')+d[1];
+ el('status').textContent='Engine reader: '+reader()+'.'+(label()?' BMW status label: '+label()+'.':'');el('disk').textContent=full?'Make the disk writable':'Make the disk read-only';
+ for(const b of document.querySelectorAll?.('[data-cfw]')??[])b.setAttribute('aria-pressed',b.dataset.cfw===cfw)}
+function key(k){note='';
+ if(k==='ArrowLeft'){if(barred()&&bar<0)bar=page;return}if(k==='ArrowRight'){bar=-1;return}
+ if(bar>=0&&k!=='Escape'){if(k!=='Enter')bar=Math.max(0,Math.min(pages().length-1,bar+(k==='ArrowDown'?1:-1)));
+  else if(bar!==page){page=bar;focus=0}
+  return}
+ const d=k==='ArrowDown'?1:k==='ArrowUp'?-1:0,ok=k==='Enter',l=list();
+ if(d){focus=Math.max(asking?1:0,Math.min(l.length-1,focus+d));return}
+ if(ok&&held&&!asking&&mode!=='exit'){note='A row just came or went, so this push did not count. Push again after a second.';return}
+ pushing=true;
+ change(()=>{
+  if(asking){const answer=l[Math.max(1,focus)];asking=false;if(ok)answer.a();selectFirst()}
+  else if(ok)l[focus].a?.();
+  else if(mode==='menu'){go('exit');focus=1}
+  else if(mode!=='exit')go('menu')});
+ pushing=false}
 const setTemp=v=>change(()=>{temp=v});
-function select(){const r=rows()[focus],a=r.a;if(a==='none'||r.off)return;
- if(a==='launch')return go('menu');if(a==='page'){page=(page+1)%layout().pages.length;return}
- if(a==='warn'){const s=warned();if(mode==='dash'){acked[s.name]=true;return}go('menu');popup=alertBox(s);return}
- if(a==='service'){setService(!service);return}
- if(mode==='menu'){if(service&&a<3){popup=serviceBox();return}page=0;return go(['dash','peaks','alerts','settings'][a])}
- if(mode==='alerts'){sensor=a;draft={...limits[a.name]};return go('editor',draft.max===null?1:0)}
- const start=turn(sensor,val(sensor)??(sensor.min+sensor.max)/2,0);
- if(a==='max'||a==='min')edit={k:a,old:draft[a]};
- if(a==='maxon'){draft.max=draft.max===null?start:null}if(a==='minon')draft.min=draft.min===null?start:null;
- if(a==='alert')draft.alert=!draft.alert;
- if(a==='cancel')go('menu',2);
- if(a==='save'){if(draft.min!==null&&draft.max!==null&&draft.min>=draft.max){popup=errorBox();return}
-  limits[sensor.name]={...draft,alert:draft.alert&&draft.max!==null};acked[sensor.name]=false;note=sensor.name+' saved.';go('menu',2)}}
-function key(k){note='';const d=k==='ArrowDown'?1:k==='ArrowUp'?-1:0,tilt=k==='ArrowRight'?1:k==='ArrowLeft'?-1:0,ok=k==='Enter',back=k==='Escape';
- const move=(l,f)=>{let n=f+d;while(l[n]&&(l[n].info||l[n].off))n+=d;return l[n]?n:f};
-  if(popup){if(d)popup.focus=move(popup.list,popup.focus);if(ok||back){const p=popup;popup=null;p.close(ok?p.list[p.focus].a:undefined)}}
- else if(edit){if(d)draft[edit.k]=turn(sensor,draft[edit.k],d);if(back)draft[edit.k]=edit.old;if(ok||back)edit=null}
- else if(mode==='peaks'){const n=layout().pages.length;if(tilt)page=(page+tilt+n)%n;else if(back)go('menu',1);else if(ok)popup=optionBox()}
- else{if(d)focus=move(rows(),focus);if(ok)select();else if(back){if(mode==='menu')go('exit',1);else if(mode==='dash')go('menu');else if(mode==='alerts')go('menu',2);else if(mode==='settings')go('menu',3);else if(mode==='editor')go('menu',2)}}
- announce()}
-function jump(g){reset();if(['menu','dash','peaks','alerts','settings'].includes(g))go(g);if(g==='alerts')focus=visible().indexOf(sensor)+!!warned();
- if(g==='options'){go('peaks');popup=optionBox()}
- if(g==='editor'||g==='value'){draft={...limits.Coolant};go('editor');if(g==='value')edit={k:'max',old:100}}
- if(g==='warning')setTemp(101);if(g==='warninglist'){go('alerts',2);setTemp(101)}if(g==='turbo'||g==='aspirated'){go('dash');setEngine(g)}if(g==='warningmenu'){go('menu');setTemp(101)}
-if(g==='low')setTemp(72)}
+function jump(g){reset();const at={sensor:'sensor',values:'sensor',warning:'dash',warninglist:'alerts'}[g]??g;
+ pushing=true;change(()=>go(at));if(g==='values')change(()=>openValues(false));if(g.startsWith('warning'))setTemp(101);pushing=false}
 document.onclick=e=>{const q=s=>e.target.closest(s);let b;
- if(b=q('[data-engine]')){note='';change(()=>setEngine(b.dataset.engine))}
- else if(b=q('[data-link]')){note='';change(()=>{link=+b.dataset.link})}
- else if(b=q('[data-do]')){note='';const d=b.dataset.do;if(d==='restart')restart();else if(d==='disk')full=!full;else if(mode==='menu'||mode==='exit')change(()=>{idle=true});else note='Reading only stops in the menu or after leaving the app.'}
- else if(b=q('[data-key]'))key(b.dataset.key);else if(b=q('[data-temp]')){note='';setTemp(+b.dataset.temp)}else if(b=q('[data-go]'))jump(b.dataset.go);
- else if(b=q('[data-row]')){const n=+b.dataset.row;if(popup)popup.focus=n;else if(edit)return;else if(rows()[n].off)return;else focus=n;key('Enter')}
- else if(q('#screen')&&!popup&&mode==='peaks')key('Enter');else return;render()};
+ if(b=q('[data-key]'))key(b.dataset.key);
+ else if(b=q('[data-icon]')){bar=+b.dataset.icon;key('Enter')}
+ else if(b=q('[data-row]')){bar=-1;const n=+b.dataset.row;if(asking&&!n)return;focus=n;key('Enter')}
+ else if(b=q('[data-go]'))jump(b.dataset.go);
+ else{note='';
+  if(b=q('[data-cfw]'))change(()=>{cfw=b.dataset.cfw;setEngine(engine)});
+  else if(b=q('[data-engine]'))change(()=>setEngine(b.dataset.engine));
+  else if(b=q('[data-link]'))change(()=>{link=+b.dataset.link});
+  else if(b=q('[data-temp]'))setTemp(+b.dataset.temp);
+  else if(b=q('[data-do]')){const d=b.dataset.do;if(d==='restart')restart();else if(d==='disk')full=!full;else if(mode==='menu'||mode==='exit')change(()=>{idle=true});else note='Reading only stops in the menu or after leaving the app.'}
+  else return}
+ render()};
 document.onkeydown=e=>{const k=e.key;if(e.metaKey||e.ctrlKey||e.altKey||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter','Escape'].includes(k))return;e.preventDefault();key(k);render()};
 el('screen').onwheel=e=>{if(!e.deltaY)return;e.preventDefault();if(e.timeStamp-(window.turn||0)<90)return;window.turn=e.timeStamp;key(e.deltaY>0?'ArrowDown':'ArrowUp');render()};
-reset();if(location.hash)jump(location.hash.slice(1));else go('menu');render();
+reset();if(location.hash)jump(location.hash.slice(1));render();
 </script></html>

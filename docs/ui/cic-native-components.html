@@ -54,6 +54,7 @@ const PAGE='docs/develop/bmw-page.md',ENTRIES='docs/develop/menu-entries.md',GRA
 const TEXT='Each text up to 95 characters.';
 const use=(how,calls,since,limits,doc=PAGE)=>({how,calls,since,limits,doc});
 const PAGE_USE='hmi_page: one shared BMW page whose parts are fixed. The app only changes their texts.';
+const DASH_USE='hmi_dashboard: our own page for CFW, with up to three icons, a picture and a list with columns. It is not in a CFW release yet.';
 const C=[
 {type:'hmiState',variant:'base',kind:'screen',cls:'CHmiContainer',number:5001,status:'app',here:true,draw:'screen',from:'sketch',
  purpose:'The normal BMW screen: a title and a column of parts in the application pane.',
@@ -61,12 +62,12 @@ const C=[
 {type:'popupHmiState',variant:'base',kind:'screen',cls:'CHmiContainer',number:5001,status:'app',here:true,draw:'popup',from:'sketch',
  purpose:'A popup window over the screen beneath, for a question or a notice.',
  use:use('hmi_popup: a Yes/No question over the app menu, the page or the list screen.',['hmi_popup'],'CFW 0.9.1','One text and one or two buttons. It opens only in answer to a press, and never over a full-screen drawing. '+TEXT)},
-{type:'terminalUI',variant:'base',kind:'screen',cls:'CHmiContainer',number:5023,status:'app',here:true,draw:'terminal',from:'sketch',
+{type:'terminalUI',variant:'base',kind:'screen',cls:'CHmiContainer',number:5023,status:'app',draw:'terminal',from:'sketch',
  purpose:'A surface that fills the screen and is drawn by a program, not built from BMW parts.',
  use:use('enter_fullscreen, then a renderer program draws every pixel.',['enter_fullscreen','leave_fullscreen'],'Every CFW version','The app draws everything itself, including text. BMW popups do not open over it.',GRAPHICS)},
-{type:'toolbarHmiState',variant:'base',kind:'screen',cls:'CHmiContainer',number:5020,status:'app',draw:'player',from:'shot',
+{type:'toolbarHmiState',variant:'base',kind:'screen',cls:'CHmiContainer',number:5020,status:'app',here:true,draw:'player',from:'shot',
  purpose:'A screen with a column of tool icons at its left edge, as in BMW\'s music player.',
- use:use(PAGE_USE,['hmi_page'],'CFW 0.8.5','Fixed order and number of parts: a label, a separator, a button, a radio option, a list and three tool icons. '+TEXT)},
+ use:use(PAGE_USE+' '+DASH_USE,['hmi_page','hmi_dashboard'],'hmi_page: CFW 0.8.5. hmi_dashboard: only with our change.','hmi_page: fixed order and number of parts: a label, a separator, a button, a radio option, a list and three tool icons. '+TEXT)},
 {type:'label',variant:'base',kind:'control',cls:'CHmiButton',number:2005,status:'app',here:true,draw:'label',from:'shot',
  purpose:'A line of text that cannot be selected.',
  use:use('The status line of the app menu (set_message), and the labels of hmi_page, hmi_screen and hmi_popup.',['set_message','hmi_page','hmi_screen','hmi_popup'],'The status line: every CFW version. The others: CFW 0.8.5 and 0.9.1.','One label per screen. '+TEXT)},
@@ -76,8 +77,9 @@ const C=[
  purpose:'A block of text written as HTML, as BMW Online pages use.',note:'A rule in the firmware. No app screen has shown it.'},
 {type:'label',variant:'Info',kind:'control',cls:'CHmiButton',number:2019,status:'firmware',draw:'labelInfo',from:'sketch',guess:true,
  purpose:'A line of explanatory text.',note:'A rule in the firmware. No app screen has shown it.'},
-{type:'image',variant:'base',kind:'control',cls:'CHmiButton',number:2027,status:'lab',draw:'image',from:'shot',
- purpose:'A picture in the body of a screen, such as an album cover.',note:'Shown in the emulator with a 160 by 160 PNG cover. The framework does not offer it to apps, and its limits are unknown.'},
+{type:'image',variant:'base',kind:'control',cls:'CHmiButton',number:2027,status:'app',here:true,draw:'image',from:'shot',
+ purpose:'A picture in the body of a screen, such as an album cover.',note:'Shown in the emulator with a 160 by 160 PNG cover. No CFW release offers it to apps.',
+ use:use(DASH_USE,['hmi_dashboard'],'Only with our change to CFW','One PNG of 290 x 300, up to 64 KB. The app can replace it while the page is open.')},
 {type:'separator',variant:'base',kind:'control',cls:'CHmiButton',number:2011,status:'app',draw:'separator',from:'sketch',
  purpose:'A line that separates groups of parts.',
  use:use(PAGE_USE+' The separator sits between its label and its button.',['hmi_page'],'CFW 0.8.5','One separator at a fixed place. The app cannot move or hide it.')},
@@ -85,7 +87,7 @@ const C=[
  purpose:'A chart with two axes.',note:'A rule in the firmware. Its data and axes have not been tried.'},
 {type:'list',variant:'base',kind:'control',cls:'CHmiList',number:3047,status:'app',here:true,draw:'list',from:'shot',
  purpose:'The plain BMW list: rows of text, one of them selected with the controller.',
- use:use("The app's menu (rows and select). hmi_page and hmi_screen show the same rows.",['rows','select','hmi_page','hmi_screen'],'Every CFW version','Up to 32 rows of 63 characters, in one column.')},
+ use:use("The app's menu (rows and select). hmi_page and hmi_screen show the same rows.",['rows','select','hmi_page','hmi_screen'],'Every CFW version','Up to 32 rows of 63 characters, in one column. With our hmi_dashboard, up to four columns.')},
 {type:'list',variant:'Richtext',kind:'control',cls:'CHmiList',number:3070,status:'firmware',draw:'listRich',from:'sketch',guess:true,
  purpose:'A list whose rows hold formatted text.',note:'A rule in the firmware. No app screen has shown it.'},
 {type:'list',variant:'HeaderAndDetail',kind:'control',cls:'CHmiList',number:3068,status:'firmware',draw:'listDetail',from:'sketch',guess:true,
@@ -123,9 +125,9 @@ const C=[
  purpose:'Text entry with the controller, with a result and suggestions.',note:'A rule in the firmware. Its models and events are not known yet.'},
 {type:'inputresultlist',variant:'base',kind:'control',cls:'CHmiContainer',number:5001,status:'firmware',draw:'inputResults',from:'sketch',guess:true,
  purpose:'The list of matches shown while a text is being entered.',note:'A helper rule of the text entry. It has not been used by itself.'},
-{type:'toolbarButton',variant:'base',kind:'control',cls:'CHmiButton',number:2018,status:'app',draw:'toolButton',from:'shot',
+{type:'toolbarButton',variant:'base',kind:'control',cls:'CHmiButton',number:2018,status:'app',here:true,draw:'toolButton',from:'shot',
  purpose:'An icon in the tool column of a toolbar screen, with a help text.',
- use:use(PAGE_USE+' Its three tool icons are these buttons.',['hmi_page'],'CFW 0.8.5','Three icons, which the app cannot choose. It sets only their help texts.')},
+ use:use(PAGE_USE+' Its three tool icons are these buttons. '+DASH_USE,['hmi_page','hmi_dashboard'],'hmi_page: CFW 0.8.5. hmi_dashboard: only with our change.','Three icons. The app chooses them on hmi_dashboard only. On hmi_page it sets their help texts.')},
 {type:'toolbarGauge',variant:'base',kind:'control',cls:'CHmiGauge',number:4043,status:'firmware',draw:'toolGauge',from:'sketch',
  purpose:'An indicator in the tool column.',note:'A name found in the firmware. It is not known which screens accept it.'},
 {type:'toolbarGauge',variant:'slidableContent',kind:'control',cls:'CHmiGauge',number:4044,status:'firmware',draw:'toolGaugeSlide',from:'sketch',guess:true,
@@ -223,7 +225,7 @@ function render(){const list=C.filter(r=>(status==='all'||r.status===status)&&(k
  el('count').textContent=`${list.length} of ${C.length}`;
  document.querySelectorAll?.('[data-status],[data-kind]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.status??b.dataset.kind)===(b.dataset.status?status:kind)))}
 const el=id=>document.getElementById(id);
-el('source').innerHTML=`Source: the framework's ${link('docs/research/cic-components.md','list of native components')} at commit <code>61c1e81</code>, CFW 0.9.5. This repository ships CFW 0.9.2, which has every call named here. The page is a copy of that list and does not follow later changes.`;
+el('source').innerHTML=`Source: the framework's ${link('docs/research/cic-components.md','list of native components')} at commit <code>61c1e81</code>, CFW 0.9.5. The page is a copy of that list and does not follow later changes. This repository now ships CFW 0.12.4.`;
 document.onclick=e=>{let b;if(b=e.target.closest('[data-status]'))status=b.dataset.status;else if(b=e.target.closest('[data-kind]'))kind=b.dataset.kind;else return;render()};
 render();
 </script></html>

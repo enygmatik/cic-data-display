@@ -1,91 +1,80 @@
 # Bench checks still to do
 
-No part of the graphical app has run on a head unit. These points come from reading the framework source or from our own choices, and only a CIC can confirm them. Test with the car parked first. Record the CFW version, firmware and screen size with each result. The [installation guide](install.md) covers the first test, and [screens and controls](screens.md) what each screen should do.
+What only a CIC can confirm, in the order to do it. The functions of the app have worked in a car: readings, limits, warnings and Session peaks. The open question is the new page for Monitoring and Session peaks, and its speed. Test with the car parked first, and record the CFW version and firmware with each result. The [installation guide](install.md) covers the first test, and [screens and controls](screens.md) what each screen should do.
 
-## Do this first: Dashboards as a BMW list (version 0.3.0)
+## Monitoring with icons and a picture
 
-Dashboards is now a list that the CIC draws itself. The other drawn screens follow only if this test passes. Do it with the engine running and the car parked. It takes about 15 minutes.
+This is the page we want, built with [our change to CFW](dependencies.md#our-change-to-cfw). It also shows how the CIC copes with a list that keeps changing. Do it parked, with the engine running. It takes about 30 minutes.
 
-Before you start, set **Settings → CFW → Logging** to **On**.
+**The risk:** our build of CFW's main program runs inside BMW's software and has never been in a car. If the display restarts, or anything of BMW's looks or works differently, insert the stick with `usb/`: it brings the released files back. Prepare that stick before you start.
 
-| Do | It passes when | Also note |
-| --- | --- | --- |
-| Open the app and push **Dashboards**. Repeat a few times, and compare with opening one of BMW's own lists. | A list titled *Engine* opens about as fast as BMW's own. The first row is *Engine data OK*, then come seven sensors. | Which row is selected when it opens |
-| Move the selection to *Coolant* and watch for five minutes. Blip the throttle now and then. | Values change by themselves about once a second. The list does not flicker, scroll or lose the selection. | How long boost takes to follow the throttle |
-| During those five minutes, change the volume and the radio station. | They respond as quickly as without the app. | |
-| Set a maximum for coolant below its current value in **Alerts**, with **Alert above maximum** on. Then open Dashboards. | The first row is the warning, and the coolant row ends with *HIGH*. Pushing the first row brings back *Engine data OK*. No other row moves. | |
-| Push a sensor row. | Nothing happens. | |
-| Press MENU while Dashboards is open. Wait two minutes, then open the app again. | The app's menu opens and Dashboards works. | The time you pressed MENU. `framework.log` should then have a `visibility` line with `id=0`. |
-| With Dashboards open, select reverse gear, then go back to park. If you can, also take a phone call. | The list returns and its values change again. | Whether they only change after a push |
-| Go back to the menu, open **Session peaks** and leave it with Back. | It is still a drawn screen and works as before. | |
+### Install it
 
-Then [bring back the logs](install.md#5-bring-back-the-logs). `plugin.log` has a line about every ten seconds from Dashboards:
+1. Prepare two sticks as in the [installation guide](install.md#1-prepare-the-stick): one with what is inside `usb/`, one with what is inside `usb-dashboard/`.
+2. Insert the `usb/` stick first. It moves CFW to 0.12.4 as released. Coming from 0.9 this writes the flash memory once, with the author's own files. An installed app with a lower version is updated by itself.
+3. In **Settings → CFW**, set **Logging** to **On**. Open the app and **Monitoring**: it is a plain list. Check that values change and that BMW's own screens are as before.
+4. Remove that stick and insert the `usb-dashboard/` one. It changes two files and the pages of the apps, all on the hard disk, and the CIC restarts by itself. The app keeps its version: `APP_SAME` in `CFWINSTALL.TXT` is right.
+5. Open the app from **Vehicle information**. From the menu of CFW it has the plain list.
 
-`list: 10012 ms, refreshes 9, longest 14 ms, Boost 38/410 ms, ...`
+### Look at the page
 
-It means nine updates of the list in ten seconds, the slowest took 14 ms, and boost arrived 38 times with at most 410 ms between two values. This tells a slow engine controller apart from a slow screen. The line appears only when a value changes.
-
-**If the list flickers, jumps or slows the CIC down, stop here** and report it. The other screens then stay as they are.
-
-## All checks
-
-Some rows below still describe Dashboards as a drawn screen. They are rewritten once the test above has decided how the screens stay.
+Take a photo of each category.
 
 | Check | Expected |
 | --- | --- |
-| Open the app from Vehicle Information, leave it with Back and repeat several times | The menu with Dashboards first, every time. No screen opens by itself. |
-| Choose Dashboards right after opening | The Engine dashboard. CIC Live Monitor once saw a black screen here in a car. Note whether another push brings the picture. |
-| Back on a dashboard, then each menu row, then Back | The BMW list keeps its focus. Back from the list leaves the app. |
-| Leave the menu with Back and open the app again | The menu, with peaks and limits kept |
-| Press MENU on a dashboard, then open the app again | Same as above |
-| Reverse camera, PDC and a phone call over each screen | The overlay disappears at once and returns to the same place |
-| Tilt right and tilt left on a dashboard and on Session peaks | The next and the previous page, going round. **Tilt left has never been handled by this app.** If it does not arrive, note it: tilt right alone still reaches every page. |
-| The first dashboard, once the engine is recognized | The pages of this engine type, as in the [table of dashboards](screens.md#dashboards): boost on the dial for a diesel or a petrol turbo, ignition for a petrol engine without one. Note the controller name from the CFW log if the pages are those of another type. |
-| The first dashboard in the seconds before the engine is recognized | The pages of a diesel with `--`, then the pages of this engine. On a petrol engine, note whether the change is disturbing. |
-| Turn and push on a dashboard | Nothing changes, and nothing flickers. The CFW log has a `screen:` line with drawing and sending times every five seconds: note them. |
-| A petrol engine: tilt right until the first page returns | Two pages, or one, and the hint counts them: `1/2`, `2/2`. With one page the hint has no arrows. |
-| An engine that lacks a sensor of its Engine page, such as airflow on an N52 or exhaust temperature on a petrol turbo | The place stays where it is and shows `--`. The top and bottom rows stay aligned, and Alerts has no row for that sensor. |
-| An engine without the reading of its dial, such as boost on an N63 | The dial stays, with `--` under it and no pointer |
-| Each page at arm's length | Seven readings on Engine and up to six on the others. Every value is read together with its icon, and no reading touches the page hint or the status box. |
-| The boost dial under full load, on an engine that passes 2 bar | The lit part and the pointer follow the value up to 3.5 bar, and the value under the dial is the same number. Note the highest boost seen. |
-| The ignition dial while driving | It follows the timing, and a negative value stays between -20 and 0. Note whether the value is steady enough to read. |
-| Open Alerts and compare with the dashboards | The same sensors, page by page, the dial's sensor first. |
-| Push on Session peaks | Options opens. Turning does nothing there. |
-| Clock in the panel header | Matches the head unit. It uses the system time zone and shows `--:--` before the clock is set. |
-| Kill the `renderer` process | The BMW screen returns and the BMW status label reports a display failure. Dashboards starts it again. |
-| Restart the interface with a dashboard open | No leftover overlay |
-| Execute permission of `renderer` after USB installation | Kept by the app manager |
-| Fonts and colors at arm's length, by day and night | Legible |
-| A real warning on the menu, in Alerts, in Settings, on a dashboard and during setup | The first row of the BMW list, or the full-screen warning with a live reading. It is legible at arm's length and opens without a visible delay. The setup draft survives. Pushing the row in Alerts or Settings opens the warning, and OK leads to the menu. |
+| Open the app the first time after a restart | Note how long it takes, compared with the `usb/` stick |
+| Open **Monitoring** a few times | A title, three icons, the engine and the list, about as fast as BMW's own lists. Nothing is cut off or overlaps. Note how much room is left at the right. |
+| Turn the controller | The selection moves through all rows |
+| The two columns | Names on the left, values lined up on the right. Note a name or a value that is cut. |
+| Tilt to the icons and back | The selection moves there and back. Note whether tilting or turning does it, and where it starts. |
+| Turn to an icon | Its name appears: *Engine*, *Air and fuel*, *Filter* |
+| Push an icon | The title and the list change, without a flash of the menu. Note where the selection is afterwards. |
+| Watch for five minutes, and blip the throttle | Values change about once a second. No flicker, no scrolling, and the selection stays. |
+| Change the volume and the radio station meanwhile | They respond as quickly as without the app |
+| Set a maximum for coolant below its value, then open **Monitoring** | The engine and the icon of *Engine* turn red, also in another category. Pushing the first row confirms the warning. |
+| Remove the maximum | They turn back |
+| Reverse gear, then back to park. If you can, also take a phone call. | The camera covers the page at once. The page returns with its pictures and its category, and values change again. |
+| Back | The app's menu. The page opens again with *Engine*. |
+| MENU, wait two minutes, open the app again | The app's menu, and Monitoring works |
+| **Session peaks** | A gauge on the left, two columns on the right and no icons. Note whether the bar of the icons leaves a gap. **Reset peaks** works. |
+| **Alerts**, **Settings** | Plain lists, as before |
+| BMW's radio, navigation and vehicle information | As before |
+
+Restart the CIC, open Monitoring once more, then [bring back the logs](install.md#5-bring-back-the-logs).
+
+### In the logs
+
+- `framework.log` has a line with `dashboard refused` and the reason when CFW could not show the page.
+- `plugin.log` says why Monitoring or Session peaks stayed a plain list, in a line that starts with `dashboard:`.
+- `plugin.log` has a line about every ten seconds, such as `list: 10012 ms, refreshes 9, longest 14 ms, ..., Boost 38/410 ms, ...`. It means nine updates of the list, the slowest took 14 ms, and boost arrived 38 times with at most 410 ms between two values. This tells a slow engine controller apart from a slow screen.
+- Three lines that start with `pictures:` list the files of BMW's car models. The app only looks for their names. We need them to show the picture of your car later.
+
+These lines are there for this test and will be removed afterwards.
+
+### What the result decides
+
+| Result | Next |
+| --- | --- |
+| It works | We propose the change to the author of CFW. Then comes the picture of your car. |
+| The list is empty, or has only the names | Photos and `framework.log` show whether the table or the column settings are the reason |
+| Something is cut, or the page is not wide | Other positions in the page file |
+| The icons are empty or do not react | The categories need another way, such as the last row *Next page* |
+| It is slow or flickers, or BMW's own screens change | Insert the `usb/` stick. Monitoring stays a list. |
+
+## Engine and storage
+
+| Check | Expected |
+| --- | --- |
+| Monitoring in the first seconds, before the engine is recognized | The sensors of a diesel with `--`. On a petrol engine, note whether the change is disturbing. |
+| An engine that lacks one of its seven sensors | The row stays and shows `--`, and Alerts has no row for it |
 | Coolant and rail pressure compared with INPA or ISTA, one tool at a time | Same values, units and signs |
-| Reader processes (`n57-collect`) | One while reading. None after an interruption, or one minute after the menu appears. Opening the menu again starts it. |
-| Turn on Service mode, then look for `n57-collect` | Gone within a few seconds, and the row changes from *Stopping engine reading...* to *Engine reading is stopped* by itself |
-| Restart the CIC with Service mode on and open the app | *Service mode is on* above or below the menu. No `n57-collect`. Dashboards asks whether to turn it off, in a BMW popup. |
-| Use an OBD scanner with Service mode on | Connects and reads as it does without the app |
-| Set a limit in Alerts, restart the CIC and open Alerts | The row shows the same limit. Repeat after a night with the car locked. |
-| Set a maximum below the current reading with **Alert above maximum** on, restart the CIC and open the app | The warning is the first row of the menu within a few seconds, without opening Alerts |
-| Open Alerts on several starts, cold and warm | The same rows every time. If a sensor is missing on one start, its limit is gone for good: note the controller name from the CFW log. |
-| Save a limit and switch the ignition off at once | After the next start the row shows the new limit or the one before, never *Off* by mistake and never another value |
-
-## BMW screens for Settings, Alerts and the service question
-
-These three are no longer drawn by the app. They use the list screen and the popup of CFW 0.9.1, and have only run on a computer, against a stand-in written from the CFW 0.9.2 source. Check each point on the CIC.
-
-| Check | Expected |
-| --- | --- |
-| Open **Settings** | A BMW list titled *Settings*, with one row. No picture of ours over it. |
-| Push **Service mode** several times | The row changes between Off and On each time, and the focus stays on it |
-| Back from Settings or Alerts | The app's menu, with its focus kept. No extra back row in the lists. |
-| Open **Alerts** | A BMW list titled *Alerts*, one row per sensor of this engine, such as *Coolant: Off*. Note where long rows are cut. |
-| The number of rows in **Alerts** | Every sensor of the engine has a row, 17 on a diesel. If the CIC takes fewer rows, the last row is *More sensors*, and pushing it shows the rest with *First sensors* at the end. |
-| Push a sensor in Alerts | The list closes and the drawn setup opens. **This is the least certain step:** CFW shows nothing drawn over its list, so the app closes the list first and asks for the drawn screen when the menu reports back. Note a flash of the menu, a black screen, or a setup that never opens. |
-| Save, Cancel or Back in the setup | The app's menu. Open Alerts again: the new limits are in the row. |
-| With service mode on, choose Dashboards | A BMW popup *Service mode is on. Turn it off?* with **Turn off** and **Keep on**. Note which button has the focus. |
-| Answer **Keep on**, then again with Back | The menu, and service mode stays on |
-| Answer **Turn off** | The menu, without *Service mode is on*. Dashboards then opens with one more push. |
-| Open the popup, then press MENU and open the app again | The menu. Every row still works. |
-| Reverse camera or PDC over Settings and over Alerts | The list returns in the same place, and nothing of ours is drawn over it |
-| Install on a CFW older than 0.9.1 | Dashboards and Session peaks work. Alerts, Settings and the service question show *This screen needs a newer CFW*. |
+| Reader processes (`n57-collect`), also with other apps of CFW 0.12 that use the engine closed | One while a list is open. None one minute after the menu appears. Opening the menu again starts it. |
+| Leave a list open for ten minutes | The values still change |
+| Open Alerts on several starts, cold and warm | The same sensors every time. If one is missing on one start, its limit is gone for good: note the controller name from the CFW log. |
+| Set a limit, restart the CIC and open Alerts | The row shows the same limit. Repeat after a night with the car locked. |
+| Set a limit and switch the ignition off at once | After the next start the row shows the new limit or the one before, never *Off* by mistake and never another value |
+| Update from version 0.2.0 with limits set | The limits of the sensors that are still shown are there |
+| Install on a CFW older than 0.9.1 | Every row of the menu shows *This screen needs a newer CFW* |
 
 ## Finding the unit setting
 

@@ -1,31 +1,28 @@
-#include "drawing/draw.h"
+/* Prints the lists of the app as text, with test values or those of a recorded session. */
 #include "values.h"
+#include "core/ui.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 static struct Ui ui;
-static char rows[SENSOR_COUNT + 1][ROW_MAX];
-static unsigned char pixels[1280 * 480 * 4], line[1280 * 3];
-static const char *folder;
+static char rows[32][ROW_MAX];
 static int count;
 
-static void shot(const char *caption) {
-    char path[400];
-    snprintf(path, sizeof path, "%s/%02d.ppm", folder, count);
-    FILE *f = fopen(path, "wb");
-    if (!f) exit(3);
-    draw_ui(&ui, "21:23", pixels, 1280, 480);
-    fputs("P6 1280 480 255\n", f);
-    for (int y = 0; y < 480; ++y) {
-        const unsigned char *p = pixels + y * 5120;
-        for (int x = 0; x < 1280; ++x) for (int c = 0; c < 3; ++c) line[x * 3 + c] = p[x * 4 + 2 - c];
-        if (fwrite(line, 1, sizeof line, f) != sizeof line) exit(3);
-    }
-    if (fclose(f)) exit(3);
-    printf("%02d.ppm\t%s\n", count++, caption);
+static void render(void) { count = ui_rows(&ui, rows, 31); }
+static void show(const char *what) {
+    char title[ROW_MAX] = "Menu";
+    if (ui_list(&ui)) ui_title(&ui, title);
+    render();
+    printf("%s, %s:\n", title, what);
+    for (int i = 0; i < count; ++i) printf("  %s\n", rows[i]);
 }
-static void key(enum UiKey k, int steps) { ui_key(&ui, k, steps, 0); }
+/* Pushes the row that starts with this text. */
+static void push(const char *text) {
+    render();
+    for (int i = 0; i < count; ++i) if (!strncmp(rows[i], text, strlen(text))) { ui_select(&ui, i, 0); return; }
+    fprintf(stderr, "no row \"%s\"\n", text);
+}
+static void open_list(const char *name) { ui_home(&ui); push(name); }
 static void coolant(int value) {
     struct DashboardFrame f = ui.now;
     f.sensors[COOLANT_C].value = value;
@@ -41,29 +38,11 @@ static int load(const char *path, struct DashboardFrame *f) {
     if (in) fclose(in);
     return in && got == EOF ? 0 : -1;
 }
-static void pages(const char *what) {
-    for (int i = 0, n = ui_pages(&ui); i < n; ++i) {
-        char caption[80];
-        snprintf(caption, sizeof caption, "%s: %s", what, ui_page_title(&ui, i));
-        shot(caption);
-        key(UI_RIGHT, 0);
-    }
-}
-/* Dashboards is a BMW list. Its lines have no tab, unlike those of the pictures. */
-static void dashboard(const char *what) {
-    if (ui.screen != UI_DASH) {
-        ui_home(&ui);
-        ui_rows(&ui, rows, SENSOR_COUNT + 1);
-        ui_select(&ui, ui.menu_alert ? 1 : 0);
-    }
-    printf("Dashboards, %s:\n", what);
-    for (int i = 0, n = ui_rows(&ui, rows, SENSOR_COUNT + 1); i < n; ++i) printf("  %s\n", rows[i]);
-}
-static void begin(const struct DashboardFrame *frame) {
+static void begin(const struct DashboardFrame *frame, const char *engine, unsigned capabilities) {
     memset(&ui, 0, sizeof ui);
-    ui_identify(&ui, "DDE / D73N57B0 N57", 0x03ffffffu);
-    ui_select(&ui, 0);
+    ui_identify(&ui, engine, capabilities);
     ui_sample(&ui, frame);
+    open_list("Monitoring");
 }
 
 int main(int argc, char **argv) {
@@ -72,57 +51,52 @@ int main(int argc, char **argv) {
     memset(&frame, 0, sizeof frame);
     if (argc > 1 && !strcmp(argv[1], "--fahrenheit")) { frame.unit = FAHRENHEIT; --argc; ++argv; }
     if (argc > 2 && !strcmp(argv[1], "--engine")) { engine = argv[2]; argc -= 2; argv += 2; }
-    if (argc != 2 && argc != 4) return 2;
-    folder = argv[1];
-    if (argc == 4) {
-        if (load(argv[3], &frame)) return 2;
-        begin(&frame);
-        if (engine) ui_identify(&ui, engine, ~0u);
-        memset(frame.sensors, 0, sizeof frame.sensors);
+    if (argc != 1 && argc != 3) return 2;
+    if (argc == 3) {
         if (load(argv[2], &frame)) return 2;
+        begin(&frame, engine ? engine : "DDE", ~0u);
+        memset(frame.sensors, 0, sizeof frame.sensors);
+        if (load(argv[1], &frame)) return 2;
         ui_sample(&ui, &frame);
-        dashboard(engine ? engine : "recorded");
-        ui_home(&ui); ui_select(&ui, 1);
-        pages("Session peaks");
+        show(engine ? engine : "recorded");
+        open_list("Session peaks");
+        show(engine ? engine : "recorded");
         return 0;
     }
     test_frame(&frame);
-    begin(&frame);
-    dashboard("diesel");
-    ui_identify(&ui, "DME / MSD80 N54", ~0u);
-    dashboard("petrol turbo");
-    ui_identify(&ui, "DME / MSV70 N52", ~0u);
-    dashboard("petrol without turbo");
+    begin(&frame, "DDE / D73N57B0 N57", 0x03ffffffu);
+    show("diesel");
+    begin(&frame, "DME / MSD80 N54", ~0u);
+    show("petrol turbo");
+    begin(&frame, "DME / MSV70 N52", ~0u);
+    show("petrol without turbo");
     unsigned few = sensor_inputs(COOLANT_C) | sensor_inputs(INTAKE_C) | sensor_inputs(AIRFLOW);
     struct DashboardFrame partial = frame;
     for (int i = 0; i < SENSOR_COUNT; ++i) partial.sensors[i].valid = sensor_inputs(i) && !(sensor_inputs(i) & ~few);
-    ui_identify(&ui, "DME / ME9N62 N62", few);
-    ui_sample(&ui, &partial);
-    dashboard("an engine with few sensors");
-    begin(&frame);
+    begin(&partial, "DME / ME9N62 N62", few);
+    show("an engine with few sensors");
+    begin(&frame, "DDE / D73N57B0 N57", 0x03ffffffu);
     frame.sensors[EXHAUST_C].value = 612;
     ui_sample(&ui, &frame);
     test_frame(&frame);
     ui_sample(&ui, &frame);
-    ui_home(&ui); ui_select(&ui, 1);
-    pages("Session peaks");
-    key(UI_PUSH, 0); shot("Session peaks, Push: Options");
-    key(UI_BACK, 0); key(UI_BACK, 0); ui_select(&ui, 2);
-    ui_rows(&ui, rows, SENSOR_COUNT + 1); ui_select(&ui, 2);
-    key(UI_PUSH, 0);                                                        /* maximum on */
-    key(UI_TURN, 1); key(UI_PUSH, 0); key(UI_TURN, 1); key(UI_PUSH, 0);     /* minimum and alert on */
-    key(UI_TURN, -2); key(UI_PUSH, 0); key(UI_TURN, -12); key(UI_PUSH, 0);  /* minimum 80 */
-    key(UI_TURN, -2); key(UI_PUSH, 0); key(UI_TURN, 8);                     /* maximum 100 */
-    shot("Alert setup: turn to change the maximum");
-    key(UI_PUSH, 0); key(UI_TURN, 5); shot("Alert setup: Save");
-    key(UI_PUSH, 0);
-    coolant(72); dashboard("below the minimum");
-    coolant(101); dashboard("above the maximum");
-    ui_select(&ui, 0); dashboard("after confirming the warning");
-    coolant(92); coolant(101); ui_home(&ui); ui_select(&ui, 1);
-    shot("Above the maximum: a warning opens over a drawn screen");
+    open_list("Session peaks"); show("after a drive");
+    open_list("Alerts"); show("no limits");
+    push("Coolant"); show("no limits");
+    push("Maximum"); show("around the reading");
+    push(frame.unit == FAHRENHEIT ? "212 " : "100 "); show("maximum chosen");
+    push("Minimum"); push(frame.unit == FAHRENHEIT ? "176 " : "80 "); show("all set");
+    push("Back"); show("limits set");
+    open_list("Monitoring");
+    coolant(72); show("below the minimum");
+    coolant(101); show("above the maximum");
+    ui_home(&ui); show("above the maximum");
+    push("!"); show("after confirming the warning");
+    open_list("Monitoring"); show("after confirming the warning");
     ui_suspend(&ui);
     ui.engine = ENGINE_UNKNOWN; ui.link = LINK_NO_ANSWER; ui.capabilities = 0;
-    dashboard("the engine does not answer");
+    show("the engine does not answer");
+    open_list("Settings"); show("reading");
+    push("Service mode"); show("service mode");
     return 0;
 }

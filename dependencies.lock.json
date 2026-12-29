@@ -1,22 +1,23 @@
 {
   "cfw": {
     "project": "josemalm32/cic-plugin-framework",
-    "version": "0.9.2",
-    "revision": "dfc0380717a4cff4a57212db3a09d8d3bc3f446c",
-    "framework_abi": 4,
+    "version": "0.12.4",
+    "commit": "c1b1e943cc3ee6cfcff5b395adc7e88674e980bf",
+    "framework_abi": 7,
     "module_abi": 1,
-    "gfx_abi": 1,
     "installer": {
-      "file": "CFW-0.9.2-usb.zip",
-      "url": "https://github.com/josemalm32/cic-plugin-framework/releases/download/v0.9.2/CFW-0.9.2-usb.zip",
-      "sha256": "153c846ee962ef5a66b8d1ae96a5a3132a1c3aae09ff72f00cb624b490bbe220",
+      "file": "CFW-0.12.4-usb.zip",
+      "url": "https://github.com/josemalm32/cic-plugin-framework/releases/download/v0.12.4/CFW-0.12.4-usb.zip",
+      "sha256": "566262d2c0383c64e41b773c3c4d91ecacb4df9d6e4c05180bd029b9c0c37c8b",
       "files": [
         "CFW/CFW.manifest",
         "CFW/CFW.so",
         "CFW/CFW.xml",
         "CFW/LVGL-LICENCE.txt",
+        "CFW/cfwdiagd",
         "CFW/cfwsplash",
         "CFW/cfwtool",
+        "CFW/cicfw-app",
         "CFW/libcicfw-gfx.so",
         "CFW/pkg.sh",
         "CFW/runtime.so",
@@ -27,15 +28,7 @@
         "copie_scr.sh"
       ]
     },
-    "sdk": {
-      "file": "CFW-sdk.zip",
-      "url": "https://github.com/josemalm32/cic-plugin-framework/releases/download/v0.9.2/CFW-sdk.zip",
-      "sha256": "62b8251b3ea6b3df83a5fd35d07df5e5b833d26ef78137da5ec1296673783926",
-      "headers": {
-        "cicfw/gfx.h": "45ec95833d910fb3088c6b251a7a9d4b3556bbc1b0f014adda1b7babb070aadd",
-        "cicfw/module.h": "885f0d9e93f59620e37fa08c1acb808f8fcacc38ccaf13cd90f877954c82caeb"
-      }
-    }
+    "source_sha256": "3ade5bbe99e6192e0b0d5a32f20178b4083a96f6c4851512d2a2f261189c094c"
   },
   "reader": {
     "project": "josemalm32/cic-live-monitor",

@@ -1,4 +1,5 @@
 #include "adapters/cfw/app.h"
+#include "adapters/cfw/dashboard.h"
 #include "adapters/os/os.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -9,10 +10,12 @@
 #include <unistd.h>
 
 #ifdef HOST_TEST
-extern unsigned test_keep_ms;
+extern unsigned test_keep_ms, test_unseen_ms;
 #define KEEP_MS test_keep_ms
+#define UNSEEN_MS test_unseen_ms
 #else
 #define KEEP_MS 60000
+#define UNSEEN_MS 1800000
 #endif
 enum { REFRESH_MS = 1000 };
 
@@ -22,11 +25,17 @@ pid_t app_spawn(struct App *app, const char *path, char *const argv[]) { return 
 
 /* CFW does not report that the user left the menu. Stop a minute after it appeared. It does report
  * when one of its lists is hidden, so reading goes on for as long as that is open. */
-int app_recent(const struct App *app) { return now_ms() - app->keep_from < KEEP_MS; }
+static int recent(const struct App *app) { return now_ms() - app->keep_from < KEEP_MS; }
+
+/* The CFW.so in the flash of a released CFW does not say whether the dashboard is in front. The driver
+ * may have left it with MENU, so reading stops half an hour after the last push. */
+static int unseen(const struct App *app) {
+    return app->watched && app->ui.table && !app->reported && now_ms() - app->used_at >= UNSEEN_MS;
+}
 
 static int wanted(const struct App *app) {
-    return !app->closed && app->loaded && !app->ui.service &&
-           (app->front == SHOWN || (app->front == MENU && app->generation && (app->watched || app_recent(app))));
+    return !app->closed && app->loaded && !app->ui.service && app->generation &&
+           ((app->watched && !unseen(app)) || recent(app));
 }
 
 static void keep_limits(struct App *app);
@@ -45,11 +54,28 @@ struct Need app_need(struct App *app) {
 static int outdated(const struct App *app) {
     struct Ui copy = app->ui;
     char rows[CICFW_ROWS_MAX][CICFW_ROW_MAX];
-    if (app->front != MENU || app->closed || app->room <= 0) return 0;
+    if (app->closed || app->room <= 0) return 0;
     int n = ui_rows(&copy, rows, app->room);
     if (n != app->sent_count) return 1;
+    if (dashboard_outdated(app)) return 1;
     for (int i = 0; i < n; ++i) if (strcmp(rows[i], app->sent[i])) return 1;
     return 0;
+}
+
+static void moved(struct App *app) {
+    app->moved = 1;
+    app->moved_at = now_ms();
+}
+
+/* Remembers what CFW shows. A push does not count for a moment after this worker added or removed a
+ * row, and then this returns 1. A row that the driver's own push moved is no surprise. */
+int app_sent(struct App *app, char rows[][CICFW_ROW_MAX], int count) {
+    int other = app->loaded && pthread_equal(pthread_self(), app->reader) && app->sent_count && count != app->sent_count;
+    if (other) moved(app);
+    memcpy(app->sent, rows, (size_t)count * sizeof *rows);
+    app->sent_count = count;
+    app->sent_at = now_ms();
+    return other;
 }
 
 /* At most once a second. A change that comes too early is found again later. */
@@ -61,11 +87,12 @@ static void refresh_list(struct App *app) {
     uint32_t from = now_ms();
     pthread_mutex_lock(&app->lock);
     struct Ui copy = app->ui;
-    app->sent_count = ui_rows(&copy, app->sent, app->room);
-    app->sent_at = from;
+    char rows[CICFW_ROWS_MAX][CICFW_ROW_MAX];
+    int other = app_sent(app, rows, ui_rows(&copy, rows, app->room));
     pthread_mutex_unlock(&app->lock);
     app->refresh(app->ctx);
     pthread_mutex_lock(&app->lock);
+    if (other) moved(app);      /* from when the new rows are there */
     uint32_t took = now_ms() - from;
     ++app->trial.refreshes;
     if (took > app->trial.longest) app->trial.longest = took;
@@ -86,16 +113,19 @@ static void trial_sample(struct Trial *t, const struct DashboardFrame *f) {
 void app_publish(struct App *app, const struct DashboardFrame *frame, unsigned capabilities,
                  const char *identity) {
     pthread_mutex_lock(&app->lock);
-    int changed = 0;
     if (identity) {
         int renamed = strcmp(identity, app->identity) != 0;
         if (renamed) {
             if (*app->identity) ui_new_session(&app->ui);
             snprintf(app->identity, sizeof app->identity, "%s", identity);
         }
-        if (renamed || capabilities != app->ui.capabilities) changed = ui_identify(&app->ui, identity, capabilities);
+        if (renamed || capabilities != app->ui.capabilities) {
+            int screen = app->ui.screen;
+            ui_identify(&app->ui, identity, capabilities);
+            if (app->ui.screen != screen) moved(app);
+        }
     }
-    if (ui_sample(&app->ui, frame) || changed) ++app->revision;
+    ui_sample(&app->ui, frame);
     trial_sample(&app->trial, frame);
     int redraw = may_refresh(app) && outdated(app);
     pthread_mutex_unlock(&app->lock);
@@ -104,19 +134,8 @@ void app_publish(struct App *app, const struct DashboardFrame *frame, unsigned c
 
 void app_link(struct App *app, enum Link link) {
     pthread_mutex_lock(&app->lock);
-    if (app->ui.link != link) ++app->revision;
     app->ui.link = link;
     pthread_mutex_unlock(&app->lock);
-}
-
-void app_release(struct App *app) {
-    pthread_mutex_lock(&app->lock);
-    int last = !--app->threads;
-    pthread_mutex_unlock(&app->lock);
-    if (!last) return;
-    pthread_cond_destroy(&app->wake);
-    pthread_mutex_destroy(&app->lock);
-    free(app);
 }
 
 static int data_file(struct App *app, const char *name, char *path, size_t size) {
@@ -141,7 +160,8 @@ static int save_service(struct App *app, int on) {
 }
 
 /* The limits file is "limits 1", then a line for each sensor with a limit: the reader's number of
- * the sensor, then "min <value>", "max <value>" and "alert" as they apply. Change the 1 when a
+ * the sensor, then "min <value>", "max <value>" as they apply. Versions before 0.4
+ * added "alert", which no longer means anything. Change the 1 when a
  * stored value comes to mean something else; a file of another version counts as no limits. */
 #define LIMITS_HEAD "limits 1\n"
 enum { STORED_MAX = 64 };
@@ -160,22 +180,23 @@ static int number(const char **text, int *value) {
 }
 
 static int stored_line(const char *line, struct Stored *out) {
+    int alert = 0;
     memset(out, 0, sizeof *out);
     if (!number(&line, &out->id)) return 0;
     while (*line == ' ') {
         struct Limit *l = &out->limit;
         ++line;
-        if (!strncmp(line, "min ", 4) && !l->has_min && !l->has_max && !l->alert) {
+        if (!strncmp(line, "min ", 4) && !l->has_min && !l->has_max && !alert) {
             line += 4;
             if (!number(&line, &l->min)) return 0;
             l->has_min = 1;
-        } else if (!strncmp(line, "max ", 4) && !l->has_max && !l->alert) {
+        } else if (!strncmp(line, "max ", 4) && !l->has_max && !alert) {
             line += 4;
             if (!number(&line, &l->max)) return 0;
             l->has_max = 1;
-        } else if (!strncmp(line, "alert", 5) && !l->alert) {
+        } else if (!strncmp(line, "alert", 5) && !alert) {
             line += 5;
-            l->alert = 1;
+            alert = 1;
         } else {
             return 0;
         }
@@ -220,7 +241,7 @@ static int save_limits(struct App *app, const struct Limit *limits) {
         fprintf(f, "%d", signals[i].id);
         if (l->has_min) fprintf(f, " min %d", l->min);
         if (l->has_max) fprintf(f, " max %d", l->max);
-        fputs(l->alert && l->has_max ? " alert\n" : "\n", f);
+        fputc('\n', f);
     }
     int ok = !ferror(f) && !fflush(f) && !fsync(fileno(f));
     ok = !fclose(f) && ok;
@@ -229,13 +250,13 @@ static int save_limits(struct App *app, const struct Limit *limits) {
     return ok;
 }
 
-/* A value behind a limit that is off does not count: the editor leaves it as it was. */
+/* A value behind a limit that is off does not count. */
 static int limits_changed(const struct App *app) {
     if (!app->loaded) return 0;
     if (app->rewrite) return 1;
     for (int i = 0; i < SENSOR_COUNT; ++i) {
         const struct Limit *a = &app->ui.limits[i], *b = &app->tried[i];
-        if (a->has_min != b->has_min || a->has_max != b->has_max || a->alert != b->alert ||
+        if (a->has_min != b->has_min || a->has_max != b->has_max ||
             (a->has_min && a->min != b->min) || (a->has_max && a->max != b->max)) return 1;
     }
     return 0;
@@ -264,6 +285,7 @@ void *app_source_thread(void *arg) {
     struct App *app = arg;
     unsigned done = 0;
     struct Stored list[STORED_MAX];
+    dashboard_load(app);
     int stored = load_service(app), found = load_limits(app, list);
     pthread_mutex_lock(&app->lock);
     app->rewrite = found < 0;
@@ -271,8 +293,7 @@ void *app_source_thread(void *arg) {
     memcpy(app->tried, app->ui.limits, sizeof app->tried);
     app->reader = pthread_self();
     app->loaded = 1;
-    ui_service(&app->ui, stored);
-    ++app->revision;
+    app->ui.service = stored;
     pthread_mutex_unlock(&app->lock);
     if (stored) app->refresh(app->ctx);
     for (;;) {
@@ -313,11 +334,12 @@ void *app_source_thread(void *arg) {
         pthread_mutex_lock(&app->lock);
         ui_suspend(&app->ui);
         app->ui.reading = 0;
-        if (!broken) app->ui.link = LINK_SEARCHING;
-        ++app->revision;
+        if (!broken) app->ui.link = unseen(app) ? LINK_STOPPED : LINK_SEARCHING;
         done = broken ? app->generation : 0;
         pthread_mutex_unlock(&app->lock);
     }
-    app_release(app);
+    pthread_cond_destroy(&app->wake);
+    pthread_mutex_destroy(&app->lock);
+    free(app);
     return NULL;
 }

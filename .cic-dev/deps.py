@@ -1,5 +1,5 @@
 """What the app takes from outside, as dependencies.lock.json pins it: the CIC Plugin Framework
-(its installer and its SDK), the engine reader of CIC Live Monitor and the compiler image.
+(its installer and its source, with our change to it), the engine reader of CIC Live Monitor and the compiler image.
 Nothing else is downloaded."""
 import argparse
 import difflib
@@ -10,6 +10,8 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
+import subprocess
+import tempfile
 import urllib.request
 import zipfile
 
@@ -19,7 +21,10 @@ LOCAL = ROOT / ".local"
 SDK = LOCAL / "sdk"
 READER = LOCAL / "reader"
 READY = LOCAL / "ready"
-ABI = {"module_abi": ("cicfw/module.h", "CICFW_MODULE_ABI_MAJOR"), "gfx_abi": ("cicfw/gfx.h", "CICFW_GFX_ABI_MAJOR")}
+CFW = LOCAL / "cfw"        # the source of CFW with our change
+PATCH = ROOT / "cfw/hmi_dashboard.patch"
+HEADER = "include/cicfw/module.h"
+ABI = {"module_abi": (HEADER, "CICFW_MODULE_ABI_MAJOR"), "framework_abi": ("src/runtime/runtime.c", "CF_FRAMEWORK_ABI")}
 RELEASES = "https://github.com/{project}/releases/download/v{version}/{file}"
 LATEST = "https://api.github.com/repos/{project}/releases/latest"
 COMMIT = "https://api.github.com/repos/{project}/commits/{ref}"
@@ -60,8 +65,8 @@ def download(url, accept="*/*"):
         return response.read()
 
 
-def fetch(part, cfw):
-    entry = cfw[part]
+def fetch_installer(cfw):
+    entry = cfw["installer"]
     path = cached(cfw["version"], entry["file"])
     if not path.exists():
         data = download(entry["url"])
@@ -73,71 +78,89 @@ def fetch(part, cfw):
     return path
 
 
-def abi(header, name):
-    found = re.search(rf"^#define\s+{name}\s+(\d+)u?\s*$", header.decode(), re.M)
+def abi(source, name):
+    found = re.search(rf"^#define\s+{name}\s+(\d+)u?\b", source.decode(), re.M)
     if not found:
-        raise ValueError(f"The SDK no longer defines {name}")
+        raise ValueError(f"CFW no longer defines {name}")
     return int(found[1])
 
 
-def describe_sdk(path):
-    with zipfile.ZipFile(path) as kit:
-        inventories = [n for n in kit.namelist() if PurePosixPath(n).name == "sdk.json"]
-        if len(inventories) != 1:
-            raise ValueError("Expected one sdk.json in the SDK")
-        about = json.loads(kit.read(inventories[0]))
-        headers = {}
-        for member in kit.infolist():
-            name = PurePosixPath(member.filename)
-            if name.suffix != ".h" or "include" not in name.parts:
-                continue
-            if name.is_absolute() or ".." in name.parts:
-                raise ValueError("Unsafe SDK path")
-            rel = PurePosixPath(*name.parts[name.parts.index("include") + 1:]).as_posix()
-            if rel in headers:
-                raise ValueError(f"Duplicate SDK header: {rel}")
-            headers[rel] = kit.read(member)
-    return about, headers
-
-
-def sdk_headers(cfw):
-    about, headers = describe_sdk(fetch("sdk", cfw))
-    if about.get("framework_version") != cfw["version"] or about.get("revision") != cfw["revision"]:
-        raise ValueError("The SDK is not the version and revision in dependencies.lock.json")
-    used = {}
-    for name, digest in cfw["sdk"]["headers"].items():
-        if name not in headers:
-            raise ValueError(f"SDK missing include/{name}")
-        if sha(headers[name]) != digest:
-            raise ValueError(f"include/{name} does not match dependencies.lock.json")
-        used[name] = headers[name]
-    for key, (name, constant) in ABI.items():
-        if abi(used[name], constant) != cfw[key]:
-            raise ValueError(f"{constant} is not the {key} in dependencies.lock.json")
-    return used
-
-
-def read_reader(reader):
-    """The listed files of the reader at its commit, unchecked. GitHub makes the archive on request and
-    its bytes may differ from one day to the next, so the files are pinned and the archive is not."""
-    name = f"{reader['project'].split('/')[1]}-{reader['commit']}"
+def read_archive(pin, what):
+    """Every file of a project at its commit, unchecked. GitHub makes the archive on request and its bytes
+    may differ from one day to the next, so what is in it is pinned and the archive is not."""
+    name = f"{pin['project'].split('/')[1]}-{pin['commit']}"
     path = LOCAL / "upstream" / f"{name}.zip"
     kept = path.exists()
-    data = path.read_bytes() if kept else download(SOURCE.format(**reader))
+    data = path.read_bytes() if kept else download(SOURCE.format(**pin))
+    files = {}
     try:
-        archive = zipfile.ZipFile(io.BytesIO(data))
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for member in z.infolist():
+                if member.is_dir():
+                    continue
+                inside = PurePosixPath(member.filename)
+                if inside.parts[0] != name or ".." in inside.parts:
+                    raise ValueError(f"Unsafe path in the archive of {what}: {member.filename}")
+                files[PurePosixPath(*inside.parts[1:]).as_posix()] = z.read(member)
     except zipfile.BadZipFile:
         path.unlink(missing_ok=True)
-        raise ValueError(f"The archive of the reader at {reader['commit']} is not a zip file. Run this again "
+        raise ValueError(f"The archive of {what} at {pin['commit']} is not a zip file. Run this again "
                          "to download it again") from None
-    with archive as z:
-        missing = sorted(set(reader["files"]) - {n.removeprefix(name + "/") for n in z.namelist()})
-        if missing:
-            raise ValueError("The reader at this commit has no " + ", ".join(missing))
-        files = {n: z.read(f"{name}/{n}") for n in reader["files"]}
     if not kept:
         save(path, data)
     return files
+
+
+def digest(files):
+    """One SHA-256 for the names and contents of all files."""
+    return sha("".join(f"{sha(files[name])}  {name}\n" for name in sorted(files)).encode())
+
+
+def cfw_source(cfw):
+    files = read_archive(cfw, "CFW")
+    if digest(files) != cfw["source_sha256"]:
+        raise ValueError("The source of CFW does not match dependencies.lock.json")
+    for key, (name, constant) in ABI.items():
+        if abi(files[name], constant) != cfw[key]:
+            raise ValueError(f"{constant} is not the {key} in dependencies.lock.json")
+    check_notice(files, cfw["commit"], "CFW")
+    return files
+
+
+def check_notice(files, commit, what):
+    ours = (ROOT / "NOTICE.md").read_text(encoding="utf-8")
+    required = [line.strip() for line in files["NOTICE.md"].decode().splitlines() if line.startswith("Required Notice:")]
+    if not required or any(line not in ours for line in required) or commit not in ours:
+        raise ValueError(f"NOTICE.md does not carry the notice and the commit of the pinned {what}")
+
+
+def write_tree(folder, files):
+    if folder.exists():
+        shutil.rmtree(folder)
+    for name, data in files.items():
+        save(folder / name, data)
+
+
+def apply_patch(folder):
+    """Without the ceiling, git would take the paths from our own repository and skip them all."""
+    done = subprocess.run(["git", "apply", "--whitespace=nowarn", str(PATCH)], cwd=folder, capture_output=True, text=True,
+                          env={**os.environ, "GIT_CEILING_DIRECTORIES": str(folder.resolve().parent)})
+    if done.returncode or b"CICFW_HOST_CAP_HMI_DASHBOARD" not in (folder / HEADER).read_bytes():
+        raise ValueError(f"{PATCH.name} does not fit this source of CFW\n{done.stderr}".strip())
+
+
+def sdk_headers():
+    """The header of CFW our module is built with, by the name it is included with. After unpack()."""
+    return {HEADER.removeprefix("include/"): (CFW / HEADER).read_bytes()}
+
+
+def read_reader(reader):
+    """The listed files of the reader at its commit, unchecked."""
+    everything = read_archive(reader, "the reader")
+    missing = sorted(set(reader["files"]) - set(everything))
+    if missing:
+        raise ValueError("The reader at this commit has no " + ", ".join(missing))
+    return {name: everything[name] for name in reader["files"]}
 
 
 def reader_version(files):
@@ -159,10 +182,7 @@ def reader_files(reader):
     files = pinned_reader(reader)
     if reader_version(files) != reader["version"]:
         raise ValueError("The reader is not the version in dependencies.lock.json")
-    ours = (ROOT / "NOTICE.md").read_text(encoding="utf-8")
-    required = [line.strip() for line in files["NOTICE.md"].decode().splitlines() if line.startswith("Required Notice:")]
-    if not required or any(line not in ours for line in required) or reader["commit"] not in ours:
-        raise ValueError("NOTICE.md does not carry the notice and the commit of the pinned engine reader")
+    check_notice(files, reader["commit"], "engine reader")
     if not (ROOT / "LICENSE.md").read_bytes().endswith(files["LICENSE.md"]):
         raise ValueError("The license of the engine reader has changed. Review it first")
     return files
@@ -170,14 +190,12 @@ def reader_files(reader):
 
 def unpack():
     pins = lock()
-    trees = {SDK: {"include/" + name: data for name, data in sdk_headers(pins["cfw"]).items()},
-             READER: reader_files(pins["reader"])}
+    source, reader = cfw_source(pins["cfw"]), reader_files(pins["reader"])
     READY.unlink(missing_ok=True)
-    for folder, files in trees.items():
-        if folder.exists():
-            shutil.rmtree(folder)
-        for name, data in files.items():
-            save(folder / name, data)
+    write_tree(CFW, source)
+    apply_patch(CFW)
+    write_tree(SDK, {"include/" + name: data for name, data in sdk_headers().items()})
+    write_tree(READER, reader)
     READY.touch()
 
 
@@ -216,9 +234,7 @@ def bump_reader(ref):
         number(ref)
         ref = "v" + ref
     before = pinned_reader(dict(old, files={name: digest for name, digest in old["files"].items() if digest}))
-    commit = download(COMMIT.format(project=old["project"], ref=ref), "application/vnd.github.sha").decode().strip()
-    if not re.fullmatch(r"[0-9a-f]{40}", commit):
-        raise ValueError(f"No commit for {ref}")
+    commit = commit_of(old["project"], ref)
     new = dict(old, commit=commit)
     after = read_reader(new)
     new["version"] = reader_version(after)
@@ -233,44 +249,52 @@ def bump_reader(ref):
           "usb and the bench checks.")
 
 
+def commit_of(project, ref):
+    commit = download(COMMIT.format(project=project, ref=ref), "application/vnd.github.sha").decode().strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise ValueError(f"No commit for {ref}")
+    return commit
+
+
 def bump(version):
     number(version)
     pins = lock()
     old = pins["cfw"]
-    before = sdk_headers(old)
-    new = dict(old, version=version, installer=dict(old["installer"]), sdk=dict(old["sdk"]))
-    new["installer"]["file"] = f"CFW-{version}-usb.zip"
-    for part in ("installer", "sdk"):
-        new[part]["url"] = RELEASES.format(project=new["project"], version=version, file=new[part]["file"])
-        data = download(new[part]["url"])
-        new[part]["sha256"] = sha(data)
-        save(cached(version, new[part]["file"]), data)
-    with zipfile.ZipFile(fetch("installer", new)) as z:
-        new["installer"]["files"] = sorted(z.namelist())
-    about, headers = describe_sdk(fetch("sdk", new))
-    if about.get("framework_version") != version:
-        raise ValueError(f"The SDK of release {version} says it is {about.get('framework_version')}")
-    new["revision"] = about["revision"]
-    new["sdk"]["headers"] = {name: sha(headers[name]) for name in sorted(old["sdk"]["headers"])}
+    before = cfw_source(old)
+    file = f"CFW-{version}-usb.zip"
+    url = RELEASES.format(project=old["project"], version=version, file=file)
+    data = download(url)
+    save(cached(version, file), data)
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        names = sorted(z.namelist())
+    new = dict(old, version=version, commit=commit_of(old["project"], "v" + version),
+               installer={"file": file, "url": url, "sha256": sha(data), "files": names})
+    after = read_archive(new, "CFW")
+    new["source_sha256"] = digest(after)
     for key, (name, constant) in ABI.items():
-        new[key] = abi(headers[name], constant)
-    changes(before, {name: headers[name] for name in before}, set(before))
-    for change in sorted(set(old["installer"]["files"]) ^ set(new["installer"]["files"])):
-        print(("installer adds " if change in new["installer"]["files"] else "installer drops ") + change)
+        new[key] = abi(after[name], constant)
+    changes({HEADER: before[HEADER]}, {HEADER: after[HEADER]}, {HEADER})
+    for change in sorted(set(old["installer"]["files"]) ^ set(names)):
+        print(("installer adds " if change in names else "installer drops ") + change)
     for key in ABI:
         if new[key] != old[key]:
-            print(f"{key} changes from {old[key]} to {new[key]}: the app must be adapted")
+            print(f"{key} changes from {old[key]} to {new[key]}: check whether the app must be adapted")
     pins["cfw"] = new
     write_lock(pins)
-    print(f"dependencies.lock.json now pins CFW {version}. Review the changes above, set framework_abi and "
-          "min_framework by hand if the app needs a newer framework, update NOTICE.md and the documents, "
-          "then run make test usb and the bench checks.")
+    with tempfile.TemporaryDirectory() as tmp:
+        write_tree(Path(tmp) / "cfw", after)
+        try:
+            apply_patch(Path(tmp) / "cfw")
+        except ValueError as exc:
+            print(f"Our change must be adapted: {exc}")
+    print(f"dependencies.lock.json now pins CFW {version}. Review the changes above, update NOTICE.md and the "
+          "documents, then run make test usb usb-dashboard and the bench checks.")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["unpack", "sources", "check", "bump"])
-    parser.add_argument("--cfw", default="", help="the CFW release to move to, such as 0.9.5")
+    parser.add_argument("--cfw", default="", help="the CFW release to move to, such as 0.12.4")
     parser.add_argument("--reader", default="", help="the reader's release or commit to move to, such as 0.5.10")
     args = parser.parse_args()
     try:

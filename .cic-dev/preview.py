@@ -1,48 +1,25 @@
+"""Prints the lists of the app, with test values or those of a recorded session, in both units."""
 import argparse
-import base64
 import csv
-from html import escape
-import json
 from pathlib import Path
-import struct
 import subprocess
 import tempfile
-import zlib
 
 from engines import DIESEL, identity_arguments, selected
 from snapshot import encode, snapshot
 
-ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "out"
-
-
-def png(ppm):
-    header, pixels = ppm.split(b"\n", 1)
-    magic, width, height, depth = header.split()
-    width, height = int(width), int(height)
-    if magic != b"P6" or depth != b"255" or len(pixels) != width * height * 3:
-        raise ValueError("unexpected image")
-    stride = width * 3
-    rows = b"".join(b"\0" + pixels[i:i + stride] for i in range(0, len(pixels), stride))
-
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(rows, 6)) + chunk(b"IEND", b""))
+OUT = Path(__file__).resolve().parents[1] / "out"
 
 
 def screens(flags, recording=None):
-    """The drawn screens, and the lines of Dashboards, which is a BMW list."""
+    """The lists as lines of text. The recording is the current values and the peaks."""
     with tempfile.TemporaryDirectory(dir=OUT) as folder:
-        args = [OUT / "screens", *flags, folder]
+        args = [OUT / "screens", *flags]
         for name, data in zip(("current", "peaks"), recording or ()):
             path = Path(folder) / name
             path.write_text(data)
             args.append(path)
-        lines = subprocess.check_output(args, encoding="utf-8").splitlines()
-        return [(caption, png((Path(folder) / name).read_bytes()))
-                for name, caption in (line.split("\t") for line in lines if "\t" in line)], \
-            [line for line in lines if "\t" not in line]
+        return subprocess.check_output(args, encoding="utf-8").splitlines()
 
 
 def named(profile):
@@ -50,12 +27,11 @@ def named(profile):
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--log", type=Path)
     identity_arguments(parser)
     args = parser.parse_args()
-    recording, prefix, source = None, "preview", "Screen check · Test values, not from a car"
-    engine = []
+    recording, engine, source = None, [], "Test values, not from a car"
     if args.log:
         try:
             identity = (args.protocol, args.address, args.variant, args.index)
@@ -65,18 +41,11 @@ def main():
                 current = snapshot(stream, profile, peaks)
         except (OSError, ValueError, csv.Error) as exc:
             parser.error(str(exc))
-        recording, prefix = (current, encode(peaks)), "snapshot"
-        source = f"Recorded data · {profile.family} / {profile.ecu}" if profile else "Recorded data · End of log"
+        recording = current, encode(peaks)
+        source = f"Recorded data, {profile.family} / {profile.ecu}" if profile else "Recorded data, end of the log"
         engine = ["--engine", named(profile)] if profile else []
-    template = (ROOT / ".cic-dev/preview.html").read_text()
-    for suffix, flags in (("", []), ("-f", ["--fahrenheit"])):
-        pictures, rows = screens(flags + engine, recording)
-        data = [dict(caption=caption, image="data:image/png;base64," + base64.b64encode(image).decode())
-                for caption, image in pictures]
-        path = OUT / f"{prefix}{suffix}.html"
-        path.write_text(template.replace("<!-- source -->", escape(source))
-                        .replace("/*DATA*/", json.dumps(data).replace("<", "\\u003c")))
-        print(*rows, path, sep="\n")
+    for unit, flags in (("Celsius", []), ("Fahrenheit", ["--fahrenheit"])):
+        print(f"{source}, {unit}", *screens(flags + engine, recording), "", sep="\n")
 
 
 if __name__ == "__main__":
