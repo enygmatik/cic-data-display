@@ -20,11 +20,11 @@ button[aria-pressed=true]{background:#3a4654;border-color:#ff7a2f}button:hover{b
 <p id="status"></p>
 <nav><b>CFW</b><button data-cfw="ours">With our page</button><button data-cfw="released">As released</button></nav>
 <nav><b>iDrive</b><button data-key="ArrowUp">Turn ↑</button><button data-key="ArrowDown">Turn ↓</button><button data-key="ArrowLeft">Tilt ← (icons)</button><button data-key="ArrowRight">Tilt → (list)</button><button data-key="Enter">Push (Enter)</button><button data-key="Escape">Back (Esc)</button></nav>
-<nav><b>Coolant</b><button data-temp="72">72 °C, low</button><button data-temp="92">92 °C, normal</button><button data-temp="101">101 °C, high</button></nav>
+<nav><b>Coolant</b><button data-temp="92">92 °C, normal</button><button data-temp="101">101 °C, high</button></nav>
 <nav><b>Reader</b><button data-link="0">Answering</button><button data-link="1">Searching</button><button data-link="2">No diagnosis</button><button data-link="3">No answer</button><button data-link="4">Lost</button><button data-link="5">Not supported</button><button data-link="6">Reader stopped</button></nav>
 <nav><b>Engine</b><button data-engine="diesel">Diesel</button><button data-engine="turbo">Petrol turbo</button><button data-engine="aspirated">Petrol, naturally aspirated</button></nav>
-<nav><b>CIC</b><button data-do="minute">Let a minute pass</button><button data-do="restart">Restart the CIC</button><button data-do="disk" id="disk"></button></nav>
-<nav><b>Jump to</b><button data-go="menu">Menu</button><button data-go="dash">Live Data</button><button data-go="peaks">Session peaks</button><button data-go="alerts">Alerts</button><button data-go="sensor">Limits of coolant</button><button data-go="values">Values for a maximum</button><button data-go="settings">Settings</button><button data-go="warning">Warning on Live Data</button><button data-go="warninglist">Warning on another list</button></nav>
+<nav><b>CIC</b><button data-do="ignition" id="ignition"></button><button data-do="minute">Let a minute pass</button><button data-do="restart">Restart the CIC</button><button data-do="disk" id="disk"></button></nav>
+<nav><b>Jump to</b><button data-go="menu">Menu</button><button data-go="dash">Live Data</button><button data-go="peaks">Session peaks</button><button data-go="alerts">Alerts</button><button data-go="values">Values for a maximum</button><button data-go="settings">Settings</button><button data-go="hot">Too high on Live Data</button><button data-go="warning">Warning on the BMW main menu</button></nav>
 <script>
 /* A copy of the logic in src/core/ui.c. Every screen is one of BMW's own, so only the rows and the pictures are ours. */
 const el=id=>document.getElementById(id);
@@ -65,16 +65,19 @@ const PAGES_SHOWN=1;
 const CAR_HAS={diesel:n=>!['Ignition','Lambda 1','Lambda 2','Wastegate','Fuel supply'].includes(n),
  turbo:n=>['Boost','Coolant','Oil','Manifold','Ambient','Intake','Airflow','Ignition','Lambda 1'].includes(n),
  aspirated:n=>['Coolant','Oil','Manifold','Intake','Ignition','Lambda 1','Lambda 2'].includes(n)};
-/* The rows CFW takes. A list of values leaves five for Off, Lower values, Higher values, Back to Alerts and a warning. */
-const ROOM=31,VALUES=ROOM-5;
-/* service: saved service mode. stopping: the reader is still closing. idle: a minute passed in the BMW menu.
+/* The rows CFW takes. A list of values leaves four for Off, Lower values, Higher values and Back to Alerts. */
+const ROOM=31,VALUES=ROOM-4;
+/* service: saved service mode. stopping: the reader is still closing. idle: reading has stopped. lost: because no
+   engine data came for a minute. warning: the sensor in the line of the BMW main menu.
    onDisk: the limits on the disk. tried: the limits of the last save, which fails on a read-only disk.
    first: the first value of the list. held: rows just moved, and a push does not count yet. */
-let service,saved,stopping,idle,link,full,unsaved,onDisk,tried,limitsUnsaved,engine='diesel';
+let service,saved,stopping,idle,lost,warning,link,full,unsaved,onDisk,tried,limitsUnsaved,engine='diesel';
 /* cfw: whether CFW has our change, hmi_dashboard. bar: the icon the controller is on, or -1 when it is in the list. */
 let cfw='ours',bar=-1;
-let mode,page,focus,temp,peaks,limits,sensor,minimum,first,asking,acked,note,held,pushing=false,timer,holding;
-const by=n=>S.find(s=>s.name===n),none=()=>({min:null,max:null});
+let mode,page,focus,temp,peaks,limits,sensor,first,asking,note,held,pushing=false,timer,holding;
+const by=n=>S.find(s=>s.name===n),none=()=>({max:null}),alerts=()=>S.some(s=>limits[s.name].max!==null);
+/* The screens that are not of this app. */
+const away=()=>['exit','main','navigation'].includes(mode);
 const has=s=>CAR_HAS[engine](s.name);
 function pages(){const used=new Set,out=[];
  for(const[title,limit,names]of GROUPS[engine]){if(out.length===(cfw==='ours'?3:PAGES_SHOWN))break;const start=!out.length,list=[];
@@ -86,84 +89,82 @@ const visible=()=>pages().flatMap(p=>p.list).filter(has);
 const reading=()=>!service&&!stopping&&!idle&&!link;
 const val=s=>!reading()||!has(s)?null:s.name==='Coolant'?temp:s.value;
 const fmt=(s,v)=>v===null?'--':s.name==='Regeneration'?(v?'ON':'OFF'):v.toFixed(s.decimals)+(s.unit?' '+s.unit:'');
-function reset(){clearTimeout(timer);clearTimeout(holding);service=saved=stopping=idle=full=unsaved=limitsUnsaved=asking=held=false;
- link=0;mode='menu';page=focus=first=0;temp=92;sensor=by('Coolant');minimum=false;acked={};note='';
- limits=Object.fromEntries(S.map(s=>[s.name,none()]));limits.Coolant={min:80,max:100};onDisk=tried=JSON.stringify(limits);
+function reset(){clearTimeout(timer);clearTimeout(holding);service=saved=stopping=idle=lost=full=unsaved=limitsUnsaved=asking=held=false;
+ link=0;mode='menu';page=focus=first=0;temp=92;sensor=by('Coolant');warning=null;note='';
+ limits=Object.fromEntries(S.map(s=>[s.name,none()]));limits.Coolant={max:100};onDisk=tried=JSON.stringify(limits);
  peaks=Object.fromEntries(S.map(s=>[s.name,s.value]));Object.assign(peaks,{Exhaust:612,Boost:1.42,Coolant:97})}
-const level=s=>{const l=limits[s.name],v=val(s);return v===null?'':l.max!==null&&v>l.max?' HIGH':l.min!==null&&v<l.min?' LOW':''};
-/* A maximum always warns. A minimum never does. */
-const pending=s=>!acked[s.name]&&level(s)===' HIGH';
-const warned=()=>S.find(pending);
-const summary=s=>{const l=limits[s.name];return l.min===null&&l.max===null?'Off':l.min===null?'max '+fmt(s,l.max):l.max===null?'min '+fmt(s,l.min):fmt(s,l.min)+' to '+fmt(s,l.max)};
+const high=s=>{const max=limits[s.name].max,v=val(s);return v!==null&&max!==null&&v>max};
+const named=s=>high(s)?'!- '+s.name+' (HIGH)':s.name;
+function line(){if(!warning||!high(warning))warning=S.find(high)??null;
+ return warning?`${warning.name} ${fmt(warning,val(warning))}, limit ${fmt(warning,limits[warning.name].max)}`:''}
+const summary=s=>limits[s.name].max===null?'Off':'max '+fmt(s,limits[s.name].max);
 /* The values offered for a limit, as whole numbers of the last digit shown: round steps, both ends of
    the range and the limit as it is set now. */
 const whole=(s,v)=>Math.round(v*10**s.decimals),real=v=>+(v/10**sensor.decimals).toFixed(sensor.decimals);
 function step(s){const range=whole(s,s.max)-whole(s,s.min);let n=1;for(let i=0;n*250<range;i++)n=i%3===1?n/2*5:n*2;return n}
-const set=()=>{const v=limits[sensor.name][minimum?'min':'max'];return v===null?null:whole(sensor,v)};
-function allowed(v){const l=limits[sensor.name];if(v<whole(sensor,sensor.min)||v>whole(sensor,sensor.max))return false;
- return minimum?l.max===null||v<whole(sensor,l.max):l.min===null||v>whole(sensor,l.min)}
+const set=()=>{const v=limits[sensor.name].max;return v===null?null:whole(sensor,v)};
 function neighbor(way,v){const n=step(sensor),rest=(v%n+n)%n,end=whole(sensor,way>0?sensor.max:sensor.min),now=set();
  let next=way>0?v-rest+n:v-(rest||n);if(way*next>way*end)next=end;
  if(now!==null&&way*now>way*v&&way*now<way*next)next=now;
- return way*next<=way*v||!allowed(next)?null:next}
+ return way*next<=way*v?null:next}
 function lower(count){for(let v;count-->0&&(v=neighbor(-1,first))!==null;)first=v}
-/* The list starts around the limit, the reading or the middle of the range, whichever is there first. */
-function openValues(min){const low=whole(sensor,sensor.min),high=whole(sensor,sensor.max),l=limits[sensor.name],v=val(sensor),n=step(sensor);
- minimum=min;go('values');first=set();
- if(first===null){let around=v===null?Math.trunc((low+high)/2):whole(sensor,v);
-  if(min&&l.max!==null)around=Math.min(around,whole(sensor,l.max));if(!min&&l.min!==null)around=Math.max(around,whole(sensor,l.min));
-  first=Math.max(low,Math.min(high,around-(around%n+n)%n));if(!allowed(first))first=neighbor(min?-1:1,first)??first}
+function openValues(s){sensor=s;const low=whole(s,s.min),top=whole(s,s.max),v=val(s),n=step(s);
+ go('values');first=set();
+ if(first===null){const around=v===null?Math.trunc((low+top)/2):whole(s,v);first=Math.max(low,Math.min(top,around-(around%n+n)%n))}
  lower(Math.floor(VALUES/2))}
 /* A row: t is its text, a what a push does. */
 function rows(){
+ if(mode==='main')return[{t:'Navigation',a:()=>go('navigation')},{t:'Vehicle information',a:()=>go('exit')}];
+ if(mode==='navigation')return[{t:'Destination input'},{t:'Map'}];
  if(mode==='exit')return[{t:'Onboard info'},{t:'Engine Data',a:()=>go('menu')}];
- const w=warned(),warn=w?[{t:`! ${w.name} ${fmt(w,val(w))}, limit ${fmt(w,limits[w.name].max)}`,a:()=>{acked[w.name]=true}}]:[];
  const now=pages()[mode==='dash'?page:0],next=()=>{page=(page+1)%pages().length},more=pages().length>1&&cfw!=='ours'?[{t:'Next page: '+pages()[(page+1)%pages().length].title,a:next}]:[];
- const back={t:'Back to Alerts',a:()=>go('alerts')},l=limits[sensor.name];
- /* The first row of Live Data is always there, so a warning does not move the readings. */
+ const resetRow={t:'Reset peaks',l:'Reset peaks',v:'',a:()=>{for(const s of S)peaks[s.name]=null}},cell=x=>({t:x.l+'\t'+x.v,...x});
  /* On our page a row has two columns, l and v. */
- if(barred())return[w?{l:'! '+w.name+level(w),v:fmt(w,val(w)),a:warn[0].a}:{l:CELLS[link][0],v:CELLS[link][1]},...now.list.map(s=>({l:s.name+level(s),v:fmt(s,val(s))}))].map(x=>({t:x.l+'\t'+x.v,...x}));
- if(mode==='dash')return[warn[0]??{t:LINKS[link]},...now.list.map(s=>({t:s.name+': '+fmt(s,val(s))+level(s)})),...more];
- if(table())return[...(w?[{l:'! '+w.name+level(w),v:fmt(w,val(w)),a:warn[0].a}]:[]),...now.list.map(s=>({l:s.name,v:fmt(s,has(s)?peaks[s.name]:null)}))].map(x=>({t:x.l+'\t'+x.v,...x})).concat({t:'Reset peaks',l:'Reset peaks',v:'',a:()=>{for(const s of S)peaks[s.name]=null}});
- if(mode==='peaks')return[...warn,...now.list.map(s=>({t:s.name+': '+fmt(s,has(s)?peaks[s.name]:null)})),...more,
-  {t:'Reset peaks',a:()=>{for(const s of S)peaks[s.name]=null}}];
- if(mode==='alerts')return[...warn,...visible().map(s=>({t:s.name+': '+summary(s),a:()=>{sensor=s;go('sensor')}}))];
- if(mode==='sensor')return[...warn,{t:'Maximum: '+(l.max===null?'Off':fmt(sensor,l.max)),a:()=>openValues(false)},
-  {t:'Minimum: '+(l.min===null?'Off':fmt(sensor,l.min)),a:()=>openValues(true)},back];
- if(mode==='values'){const list=[];let v=allowed(first)?first:null;
+ if(barred())return[{l:CELLS[state()][0],v:CELLS[state()][1]},...now.list.map(s=>({l:named(s),v:fmt(s,val(s))}))].map(cell);
+ if(mode==='dash')return[{t:LINKS[state()]},...now.list.map(s=>({t:named(s)+': '+fmt(s,val(s))})),...more];
+ if(table())return[...now.list.map(s=>cell({l:s.name,v:fmt(s,has(s)?peaks[s.name]:null)})),resetRow];
+ if(mode==='peaks')return[...now.list.map(s=>({t:s.name+': '+fmt(s,has(s)?peaks[s.name]:null)})),...more,resetRow];
+ if(mode==='alerts')return visible().map(s=>({t:s.name+': '+summary(s),a:()=>openValues(s)}));
+ if(mode==='values'){const list=[];let v=first;
   for(;v!==null&&list.length<VALUES;v=neighbor(1,v))list.push(v);
-  return[...warn,{t:'Off',a:()=>setLimit(null)},...(list.length&&neighbor(-1,first)!==null?[{t:'Lower values',a:()=>{lower(VALUES);selectFirst()}}]:[]),
-   ...list.map(x=>({t:fmt(sensor,real(x)),a:()=>setLimit(real(x))})),...(v!==null?[{t:'Higher values',a:()=>{first=v;selectFirst()}}]:[]),back]}
- if(mode==='settings')return[...warn,{t:service?(stopping?'Service mode: On. Stopping engine reading...':'Service mode: On. Engine reading is stopped'):'Service mode: Off',a:()=>setService(!service)}];
- return[...warn,...MENU.map((t,i)=>({t,a:()=>{page=0;if(service&&i<3){asking=true;focus=1}else go(['dash','peaks','alerts','settings'][i])}}))]}
-/* A choice counts at once. A new limit warns again, also when the old one was confirmed. */
-function setLimit(v){const l=limits[sensor.name];l[minimum?'min':'max']=v;acked[sensor.name]=false;go('sensor')}
+  return[{t:'Off',a:()=>setLimit(null)},...(neighbor(-1,first)!==null?[{t:'Lower values',a:()=>{lower(VALUES);focus=0}}]:[]),
+   ...list.map(x=>({t:fmt(sensor,real(x)),a:()=>setLimit(real(x))})),...(v!==null?[{t:'Higher values',a:()=>{first=v;focus=0}}]:[]),{t:'Back to Alerts',a:()=>go('alerts')}]}
+ if(mode==='settings')return[{t:service?(stopping?'Service mode: On. Stopping engine reading...':'Service mode: On. Engine reading is stopped'):'Service mode: Off',a:()=>setService(!service)}];
+ return MENU.map((t,i)=>({t,a:()=>{page=0;if(service&&i<3){asking=true;focus=1}else go(['dash','peaks','alerts','settings'][i])}}))}
+/* What the first row of Live Data says. While the app looks for the engine again, it does not answer. */
+const state=()=>!idle?link:lost&&alerts()?3:6;
+function setLimit(v){limits[sensor.name].max=v;go('alerts')}
 /* A BMW popup. The app cannot open a list while the CIC closes it, so Turn off ends on the menu. */
 const QUESTION=[{t:'Service mode is on. Turn it off?'},{t:'Turn off',a:()=>setService(false)},{t:'Keep on',a(){}}];
 const list=()=>asking?QUESTION:rows();
-const title=()=>asking?'Service mode':{exit:'Vehicle information',menu:'Engine Data',dash:pages()[page].title,peaks:'Session peaks',alerts:'Alerts',sensor:sensor.name,values:sensor.name+(minimum?' minimum':' maximum'),settings:'Settings'}[mode];
-const moves=()=>!['dash','exit'].includes(mode);
-const selectFirst=()=>{focus=moves()&&warned()?1:0};
-function go(m){mode=m;bar=-1;idle=m==='exit'&&idle;selectFirst()}
+const title=()=>asking?'Service mode':{main:'Main menu',navigation:'Navigation',exit:'Vehicle information',menu:'Engine Data',dash:pages()[page].title,peaks:'Session peaks',alerts:'Alerts',values:sensor.name+' maximum',settings:'Settings'}[mode];
+function go(m){mode=m;bar=-1;focus=0;if(!away())idle=lost=false}
 /* Everything the driver does or the car reports goes through here, as in the app every reading and
    every push ends in new rows. */
-function change(f){const before=mode,had=!!warned(),count=rows().length,at=focus;f();
- if(reading())for(const s of S){const v=val(s);if(v===null)continue;peaks[s.name]=peaks[s.name]===null?v:Math.max(peaks[s.name],v);const l=limits[s.name];if(l.max===null||v<=l.max)acked[s.name]=false}
- if(mode===before&&moves()&&focus===at)focus+=!!warned()-had;
+function change(f){const before=mode,count=rows().length;f();line();
+ if(reading())for(const s of S){const v=val(s);if(v!==null)peaks[s.name]=peaks[s.name]===null?v:Math.max(peaks[s.name],v)}
  focus=Math.max(0,Math.min(focus,list().length-1));
- if(!pushing&&mode!=='exit'&&(mode!==before||rows().length!==count))hold();keep()}
+ if(!pushing&&!away()&&(mode!==before||rows().length!==count))hold();keep()}
 /* A row that came or went moved the others. For a second a push could hit another row than the driver saw. */
 function hold(){clearTimeout(holding);held=true;holding=setTimeout(()=>{held=false;render()},1000)}
+function minute(){
+ if(service)note='Service mode: nothing is read.';
+ else if(idle&&lost&&alerts()){if(link)note='The app looked for the engine. It does not answer.';else{idle=lost=false;note='The app looked for the engine, and it answers.'}}
+ else if(idle)note='Reading has already stopped.';
+ else if(link){idle=lost=true;note='A minute without engine data: reading has stopped.'}
+ else if(alerts())note='An alert is set, so reading goes on.';
+ else if(mode==='menu'||away()){idle=true;note='A minute after you left the lists, reading has stopped.'}
+ else note='Reading goes on while a list is open.'}
 /* The app saves the limits whenever they differ from its last save, and does not try a failed save again. */
 function keep(){const now=JSON.stringify(limits);if(now===tried)return;tried=now;limitsUnsaved=full;if(!full)onDisk=now}
 function setService(on){clearTimeout(timer);stopping=on&&!idle;service=on;unsaved=full;if(!full)saved=on;
  if(stopping)timer=setTimeout(()=>{stopping=false;render()},1500)}
-function restart(){const s=saved,f=full,l=link,t=temp,k=onDisk;reset();service=saved=s;full=f;link=l;temp=t;idle=true;
- limits=JSON.parse(k);onDisk=tried=k;for(const x of S)peaks[x.name]=null;
- mode='exit';focus=1;note='Peaks are gone, as on the CIC. Saved limits stay.'}
+function restart(){const s=saved,f=full,l=link,t=temp,k=onDisk;reset();service=saved=s;full=f;link=l;temp=t;
+ limits=JSON.parse(k);idle=!alerts();onDisk=tried=k;for(const x of S)peaks[x.name]=null;
+ mode='main';note='Peaks are gone, as on the CIC. '+(idle?'Without an alert nothing is read until you open the app.':'An alert is set, so the app reads the engine without being opened.')}
 function setEngine(e){engine=e;page=0;bar=-1;const kept=visible();
  for(const s of S)if(!kept.includes(s))limits[s.name]=none();
- if(['sensor','values'].includes(mode)&&!kept.includes(sensor))go('alerts')}
+ if(mode==='values'&&!kept.includes(sensor))go('alerts')}
 
 const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const T=(x,y,t,size=36,fill='#fff')=>`<text x="${x}" y="${y}" font-size="${size}" fill="${fill}">${esc(t)}</text>`;
@@ -182,7 +183,7 @@ const KNOB=()=>`<g transform="translate(${-shift()})">`+'<circle cx="405" cy="26
 function connector(y,x){const K=400-shift(),a=Math.atan2(y-268,x-60-K),px=K+56*Math.cos(a),py=268+56*Math.sin(a);
  return`<path d="M${px} ${py}L${x-34} ${y+(py-y)*.12}Q${x-26} ${y} ${x-14} ${y}H${x}" fill="none" stroke="${ORANGE}" stroke-width="3"/><circle cx="${px}" cy="${py}" r="6" fill="${ORANGE}"/>`}
 /* The icon bar, the picture and the tooltip of our page. An icon is red while a reading of its category is above its maximum. */
-const FILES={Engine:'icon-engine','Air and fuel':'icon-air',Filter:'icon-filter'},hot=list=>list.some(s=>level(s)===' HIGH');
+const FILES={Engine:'icon-engine','Air and fuel':'icon-air',Filter:'icon-filter'},hot=list=>list.some(s=>high(s));
 const picture=(file,x,y,w,h)=>`<image x="${x}" y="${y}" width="${w}" height="${h}" href="../../assets/${file}.png"/>`;
 function dashboard(){if(!table())return'';if(!barred())return picture('gauge',330,108,290,300);let o=picture(hot(visible())?'engine-red':'engine-normal',330,108,290,300);
  pages().forEach((p,i)=>{const y=92+i*106;
@@ -203,23 +204,31 @@ function panel(){let rings='';for(let i=0;i<19;i++)rings+=`<ellipse cx="150" cy=
  const D=shift();
  return`<g transform="translate(${-D})"><g clip-path="url(#leftpane)"><rect width="450" height="480" fill="url(#skin)"/>${rings}</g><path d="M362 0Q440 240 378 480H1530V0Z" fill="url(#panel)"/><path d="M362 0Q380 56 383 56H1530V0Z" fill="url(#head)"/><rect x="383" y="56" width="1147" height="2" fill="#62748a"/>
  ${T(462,39,title(),33,'#e6f0fa')}</g><rect x="753" y="9" width="450" height="38" rx="3" fill="#0d1219" stroke="#5c6c7e" stroke-width="2"/>${T(795,39,'21:23',31,'#e6f0fa')}
- <path transform="translate(${-D})" d="M362 -4Q440 240 378 484" fill="none" stroke="url(#arc)" stroke-width="9"/>${body(list())}${dashboard()}${KNOB()}`}
+ <path transform="translate(${-D})" d="M362 -4Q440 240 378 484" fill="none" stroke="url(#arc)" stroke-width="9"/>${body(list())}${dashboard()}${KNOB()}${mode==='main'&&line()?`<rect x="425" y="418" width="771" height="52" rx="4" fill="#10151c" stroke="#62748a" stroke-width="2"/><path d="M462 428l18 32h-36z" fill="#ffb400"/>${T(500,456,line(),33)}`:''}`}
 function describe(){
  if(asking)return['Service mode','A BMW popup. Back keeps service mode on. After Turn off you are on the menu again: choose the screen once more.'];
- return{exit:['BMW menu','You left the app. Push on Engine Data to open it again.'],
- menu:['Main menu','Push opens a section, Back leaves the app. A reading above your maximum shows as the first row of every list. Push that row to confirm it.'],
- dash:['Live Data: '+title(),'The sensors that matter for this engine, updated at most once a second. The first row says whether there is engine data, or shows a warning: push confirms it. HIGH and LOW mark a reading outside your limits.'+(cfw==='ours'?' Tilt left to reach the icons, turn to choose one and push to open that category. An icon and the engine are red while a reading is above your maximum.':'')],
+ return{main:['BMW main menu','The CIC\'s own main menu, and the only place where BMW shows its line for messages. A warning of the app stays there until the reading is at your maximum or lower.'],
+ navigation:['BMW navigation','No warning shows here. Back leads to the BMW main menu.'],
+ exit:['BMW menu','You left the app. Push on Engine Data to open it again. Back leads to the BMW main menu.'],
+ menu:['Main menu','Push opens a section, Back leaves the app.'],
+ dash:['Live Data: '+title(),'The sensors that matter for this engine, updated at most once a second. The first row says whether there is engine data. A reading above your maximum has !- before its name and (HIGH) after it.'+(cfw==='ours'?' Tilt left to reach the icons, turn to choose one and push to open that category. An icon and the engine are red while a reading is above your maximum.':'')],
  peaks:['Session peaks','Highest values since the CIC started, for the same sensors as Live Data. The last row resets them at once.'],
- alerts:['Alerts','The sensors on Live Data with your limits. Push a sensor to set them. Limits stay after a restart.'],
- sensor:['Limits: '+title(),'Push Maximum or Minimum to choose a value. A reading above its maximum warns, one below its minimum is only marked. Back on the controller leads to the main menu from every list, because CFW does it that way. The last row leads to Alerts.'],
- values:['Values: '+title(),'Push a value to set it at once. Values that would put the minimum at or above the maximum are not offered.'],
+ alerts:['Alerts','The sensors on Live Data with your maximums. Push a sensor to choose one. They stay after a restart. While one is set, the app reads the engine in the background.'],
+ values:['Values: '+title(),'Push a value to set it at once. Off removes the alert. Back on the controller leads to the main menu from every list, because CFW does it that way.'],
  settings:['Settings','Push switches service mode. While it is on, the app sends nothing to the car, and this stays so after a restart.']}[mode]}
 const label=()=>unsaved?'Service mode could not be saved':limitsUnsaved?'Alerts could not be saved':service?'Service mode is on':'';
-const reader=()=>stopping?'stopping':service?'stopped by service mode':idle?'stopped, a minute after the menu opened':link===6?'ended by an error':mode==='menu'||mode==='exit'?'running, for up to a minute':'running';
+function reader(){
+ if(stopping)return'stopping';
+ if(service)return'stopped by service mode';
+ if(idle&&!lost)return'stopped';
+ if(idle)return'stopped without engine data'+(alerts()?', looks once a minute':'');
+ if(link===6)return'ended by an error';
+ if(alerts())return'running, because an alert is set';
+ return mode==='menu'||away()?'running, for up to a minute':'running'}
 function render(){const d=describe();
  el('screen').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 480">'+DEFS+panel()+'</svg>';
  el('heading').textContent=d[0];el('surface').textContent=(asking?'BMW popup':table()?'BMW page with '+(barred()?'icons, ':'')+'a picture and a list':'BMW list')+', drawn by the CIC';el('note').textContent=(note?note+' ':'')+d[1];
- el('status').textContent='Engine reader: '+reader()+'.'+(label()?' BMW status label: '+label()+'.':'');el('disk').textContent=full?'Make the disk writable':'Make the disk read-only';
+ el('status').textContent='Engine reader: '+reader()+'.'+(label()?' BMW status label: '+label()+'.':'');el('ignition').textContent=link===3?'Ignition on':'Ignition off';el('disk').textContent=full?'Make the disk writable':'Make the disk read-only';
  for(const b of document.querySelectorAll?.('[data-cfw]')??[])b.setAttribute('aria-pressed',b.dataset.cfw===cfw)}
 function key(k){note='';
  if(k==='ArrowLeft'){if(barred()&&bar<0)bar=page;return}if(k==='ArrowRight'){bar=-1;return}
@@ -228,17 +237,18 @@ function key(k){note='';
   return}
  const d=k==='ArrowDown'?1:k==='ArrowUp'?-1:0,ok=k==='Enter',l=list();
  if(d){focus=Math.max(asking?1:0,Math.min(l.length-1,focus+d));return}
- if(ok&&held&&!asking&&mode!=='exit'){note='A row just came or went, so this push did not count. Push again after a second.';return}
+ if(ok&&held&&!asking&&!away()){note='A row just came or went, so this push did not count. Push again after a second.';return}
  pushing=true;
  change(()=>{
-  if(asking){const answer=l[Math.max(1,focus)];asking=false;if(ok)answer.a();selectFirst()}
-  else if(ok)l[focus].a?.();
+  if(asking){const answer=l[Math.max(1,focus)];asking=false;if(ok)answer.a();focus=0}
+  else if(ok){if(!away())idle=lost=false;l[focus].a?.()}
   else if(mode==='menu'){go('exit');focus=1}
-  else if(mode!=='exit')go('menu')});
+  else if(mode==='exit'||mode==='navigation')go('main');
+  else if(mode!=='main')go('menu')});
  pushing=false}
 const setTemp=v=>change(()=>{temp=v});
-function jump(g){reset();const at={sensor:'sensor',values:'sensor',warning:'dash',warninglist:'alerts'}[g]??g;
- pushing=true;change(()=>go(at));if(g==='values')change(()=>openValues(false));if(g.startsWith('warning'))setTemp(101);pushing=false}
+function jump(g){reset();const at={values:'alerts',hot:'dash',warning:'main'}[g]??g;
+ pushing=true;change(()=>go(at));if(g==='values')change(()=>openValues(by('Coolant')));if(g==='hot'||g==='warning')setTemp(101);pushing=false}
 document.onclick=e=>{const q=s=>e.target.closest(s);let b;
  if(b=q('[data-key]'))key(b.dataset.key);
  else if(b=q('[data-icon]')){bar=+b.dataset.icon;key('Enter')}
@@ -249,7 +259,7 @@ document.onclick=e=>{const q=s=>e.target.closest(s);let b;
   else if(b=q('[data-engine]'))change(()=>setEngine(b.dataset.engine));
   else if(b=q('[data-link]'))change(()=>{link=+b.dataset.link});
   else if(b=q('[data-temp]'))setTemp(+b.dataset.temp);
-  else if(b=q('[data-do]')){const d=b.dataset.do;if(d==='restart')restart();else if(d==='disk')full=!full;else if(mode==='menu'||mode==='exit')change(()=>{idle=true});else note='Reading only stops in the menu or after leaving the app.'}
+  else if(b=q('[data-do]')){const d=b.dataset.do;if(d==='restart')restart();else if(d==='disk')full=!full;else if(d==='ignition')change(()=>{link=link===3?0:3});else change(minute)}
   else return}
  render()};
 document.onkeydown=e=>{const k=e.key;if(e.metaKey||e.ctrlKey||e.altKey||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter','Escape'].includes(k))return;e.preventDefault();key(k);render()};

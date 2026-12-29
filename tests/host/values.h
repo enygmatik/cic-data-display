@@ -2,6 +2,8 @@
 #define TEST_VALUES_H
 #include "core/readings.h"
 
+enum { MUTE_ALL = 1, MUTE_REPEATED };
+
 static inline void test_frame(struct DashboardFrame *frame) {
     static const int values[SENSOR_COUNT] = {
         [EXHAUST_C] = 328,

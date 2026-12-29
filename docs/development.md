@@ -29,9 +29,9 @@ make test preview
 
 ## UI demo
 
-Open [`docs/ui/ui-demo.html`](ui/ui-demo.html) in a browser to try the app without a car: the controller, alerts, missing engine data, Service mode, the one-minute limit and a restart of the CIC. The look of the list is a sketch. The rows and what a push does are those of the app. It is a separate copy of the logic, in JavaScript, so change it together with the app. New ideas can be tried there first. Its **Engine** buttons switch between the three engine types. The pictures in `docs/images/` are taken from it: replace them when a screen changes. Its **CFW** buttons switch between a CFW with [our page](hmi-dashboard.md) and a released one. The pictures in `assets/` are those the app sends to the CIC: the engine and the gauge are 290 × 300, an icon 50 × 50.
+Open [`docs/ui/ui-demo.html`](ui/ui-demo.html) in a browser to try the app without a car: the controller, alerts with BMW's line on its main menu, the ignition, Service mode, the one-minute limits and a restart of the CIC. The look of the list is a sketch. The rows and what a push does are those of the app. It is a separate copy of the logic, in JavaScript, so change it together with the app. New ideas can be tried there first. Its **Engine** buttons switch between the three engine types. The pictures in `docs/images/` are taken from it: replace them when a screen changes. Its **CFW** buttons switch between a CFW with [our page](hmi-dashboard.md) and a released one. The pictures in `assets/` are those the app sends to the CIC: the engine and the gauge are 290 × 300, an icon 50 × 50.
 
-`make demo` checks its behavior, that its texts, sensors and sensor groups match the C code, and that its lists of limits have the same rows as those of `make preview`.
+`make demo` checks its behavior, that its texts, sensors and sensor groups match the C code, and that its lists for alerts have the same rows as those of `make preview`.
 
 ## Native components
 

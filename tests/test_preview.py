@@ -28,11 +28,9 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(rows(celsius, "Session peaks, after a drive"), [
             "Coolant: 92 °C", "Oil: 99 °C", "Intake: 42 °C", "Exhaust: 612 °C", "Boost: 0.84 bar",
             "Lambda 1: 1.01", "Rail: 1210 bar", "Reset peaks"])
-        self.assertEqual(rows(celsius, "Coolant, all set"), [
-            "Maximum: 100 °C", "Minimum: 80 °C", "Back to Alerts"])
-        self.assertEqual(rows(fahrenheit, "Coolant, all set")[:2], ["Maximum: 212 °F", "Minimum: 176 °F"])
-        self.assertIn("Coolant: 72 °C LOW", rows(celsius, "Engine, below the minimum"))
-        self.assertEqual(rows(celsius, "Engine, above the maximum")[0], "! Coolant 101 °C, limit 100 °C")
-        after = rows(celsius, "Engine, after confirming the warning")
-        self.assertEqual((after[0], after[1]), ("Engine data OK", "Coolant: 101 °C HIGH"))
+        self.assertEqual(rows(celsius, "Alerts, a maximum set")[:2], ["Coolant: max 100 °C", "Oil: Off"])
+        self.assertEqual(rows(fahrenheit, "Alerts, a maximum set")[0], "Coolant: max 212 °F")
+        above = rows(celsius, "Engine, above the maximum")
+        self.assertEqual(above[:2], ["Engine data OK", "!- Coolant (HIGH): 101 °C"])
+        self.assertEqual(rows(celsius, "BMW's line, above the maximum"), ["Coolant 101 °C, limit 100 °C"])
         self.assertEqual(rows(celsius, "Engine, the engine does not answer")[0], "No answer. Ignition on?")

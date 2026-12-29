@@ -23,23 +23,32 @@ struct App {
     void *ctx;
     void (*refresh)(void *);
     int (*spawn)(void *, const char *, char *const []);
+    int (*notice)(void *, const CicFwNoticeV1 *);
+    void (*log)(void *, const char *);
     char dir[384], data[384];
     struct Ui ui;
-    unsigned generation;                    /* counts the times the app was opened or used */
+    int opened;                             /* since the start, and when it was last opened or left */
     uint32_t keep_from;
+    uint32_t heard_at;                      /* the newest engine data, or the start of this session */
+    int stopped;                            /* reading ended without data or by an error, and when */
+    uint32_t stopped_at;
+    int checking;                           /* this session only looks whether the engine answers again */
+    unsigned checks;                        /* since the engine last answered, and when that was */
+    uint32_t quiet_from;
+    char warning[ROW_MAX];                  /* the text BMW's line has from us */
     int watched;                            /* a BMW list of ours is open and in front */
     int closed;
     pthread_t reader;
     int loaded;
     int unsaved;
     struct Limit tried[SENSOR_COUNT];       /* the limits of the last save, whether it worked or not */
-    int rewrite;                            /* the file had more in it than was loaded */
+    int rewrite;                            /* the file had more in it than is kept */
     int limits_unsaved;
     int refused;
     int labelled;
     char identity[192];
     char sent[CICFW_ROWS_MAX][CICFW_ROW_MAX];       /* the rows CFW has, when it got them and how many it takes */
-    int sent_count, room;
+    int sent_count, sent_screen, room;
     uint32_t sent_at;
     int moved;                              /* a row came or went while the driver looked, and when */
     uint32_t moved_at;
@@ -55,5 +64,7 @@ struct App {
 #define OFFERS(h, call) ((h)->struct_size >= offsetof(CicFwHostV1, call) + sizeof (h)->call && (h)->call)
 
 int app_sent(struct App *, char rows[][CICFW_ROW_MAX], int count);
+void app_used(struct App *);
+void app_warn(struct App *);
 void *app_source_thread(void *);
 #endif

@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <pthread.h>
 #include <spawn.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +18,7 @@
 
 extern char **environ;
 unsigned test_keep_ms = 60000, test_trial_ms = 60000, test_unseen_ms = 60000;
+unsigned test_silent_ms = 60000, test_check_ms = 60000, test_answer_ms = 20000, test_minute_ms = 60000;
 const char *const test_folders[3] = {"out/pictures", "out/none", "out/none"};
 extern const CicFwModuleV1 *cicfw_module_query(void);
 static const CicFwModuleV1 *module;
@@ -137,6 +139,18 @@ static void set_message(void *ctx, const char *text) {
     snprintf(label, sizeof label, "%s", text ? text : "");
 }
 
+/* BMW's line. CFW keeps one fixed text, and an empty one removes it. */
+static char line[96];
+static _Atomic int notices, refuse_notice;
+static int hmi_notice(void *ctx, const CicFwNoticeV1 *n) {
+    (void)ctx;
+    assert(n->struct_size == sizeof *n && n->ms == CICFW_NOTICE_FIXED && n->style <= CICFW_NOTICE_STYLE_MAX);
+    if (refuse_notice) return -1;
+    snprintf(line, sizeof line, "%s", n->text);
+    ++notices;
+    return 0;
+}
+
 static char logged_text[400];
 static int log_lines;
 static void log_line(void *ctx, const char *text) {
@@ -187,6 +201,16 @@ static void choose_row(int row) {
     render();
     unlock();
 }
+static int row_of(const char *text) {
+    for (int i = 0; i < count; ++i) if (!strcmp(list[i], text)) return i;
+    return -1;
+}
+static void choose(const char *text) {
+    int row = row_of(text);
+    if (row < 0) { fprintf(stderr, "no row \"%s\" in %s\n", text, title); for (int i = 0; i < count; ++i) fprintf(stderr, "  %s\n", list[i]); }
+    assert(row >= 0);
+    choose_row(row);
+}
 /* Back on CFW's list screen returns to the app's menu. */
 static void back_list(void) { pthread_mutex_lock(&runtime); assert(native && !asking); pending = MENU_OPENS; unlock(); }
 /* A button of the popup, or Back, which CFW reports as the second button. */
@@ -214,7 +238,7 @@ static void boot(char *data) {
     host = (CicFwHostV1){.abi_major = CICFW_MODULE_ABI_MAJOR, .struct_size = sizeof host, .refresh = refresh,
         .set_message = set_message,
         .log = log_line, .parcel_bytes = parcel_bytes,
-        .hmi_screen = hmi_screen, .hmi_popup = hmi_popup,
+        .hmi_screen = hmi_screen, .hmi_popup = hmi_popup, .hmi_notice = hmi_notice,
         .hmi_dashboard = has_dashboard ? hmi_dashboard : NULL, .hmi_dashboard_image = has_dashboard ? hmi_dashboard_image : NULL,
         .dir = "tests/host", .data_dir = data, .spawn_logged = spawn_child};
     assert(module->init(NULL, &self));

@@ -74,4 +74,4 @@ The guide with the sizes, the rules and the ids is part of the patch, in CFW's f
 | `CFW.so`, in the flash memory | It also reports when the page is in front or covered |
 | Tests, examples, guide, changelog | For all of the above |
 
-Our stick takes only the first two. The flash memory gets the author's own files, because a mistake there is the hardest to repair. The page works without the other two, with one limit: CFW does not tell the app that the driver left the page with MENU. The app therefore stops reading the engine half an hour after the last push.
+Our stick takes only the first two. The flash memory gets the author's own files, because a mistake there is the hardest to repair. The page works without the other two, with one limit: CFW does not tell the app that the driver left the page with MENU. The app therefore stops reading the engine half an hour after the last push, unless an alert is set.

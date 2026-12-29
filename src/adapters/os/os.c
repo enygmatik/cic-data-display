@@ -1,7 +1,6 @@
 #include "adapters/os/os.h"
 #include <errno.h>
 #include <fcntl.h>
-#include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
@@ -28,6 +27,40 @@ void pause_ms(unsigned ms) {
     struct timespec ts = {0, (long)ms * 1000000L};
     nanosleep(&ts, NULL);
 }
+
+static struct timespec span(uint32_t ms) { return (struct timespec){ms / 1000, (long)(ms % 1000) * 1000000L}; }
+
+#ifdef __APPLE__
+/* macOS cannot give a condition another clock, but it waits for a time from now. */
+int os_cond_init(pthread_cond_t *cond) { return pthread_cond_init(cond, NULL); }
+
+void os_cond_wait_ms(pthread_cond_t *cond, pthread_mutex_t *lock, uint32_t ms) {
+    struct timespec left = span(ms);
+    pthread_cond_timedwait_relative_np(cond, lock, &left);
+}
+#else
+int os_cond_init(pthread_cond_t *cond) {
+    pthread_condattr_t steady;
+    int failed = pthread_condattr_init(&steady);
+    if (failed) return failed;
+    failed = pthread_condattr_setclock(&steady, CLOCK_MONOTONIC);
+    if (!failed) failed = pthread_cond_init(cond, &steady);
+    pthread_condattr_destroy(&steady);
+    return failed;
+}
+
+void os_cond_wait_ms(pthread_cond_t *cond, pthread_mutex_t *lock, uint32_t ms) {
+    struct timespec until, left = span(ms);
+    clock_gettime(CLOCK_MONOTONIC, &until);
+    until.tv_sec += left.tv_sec;
+    until.tv_nsec += left.tv_nsec;
+    if (until.tv_nsec >= 1000000000L) {
+        ++until.tv_sec;
+        until.tv_nsec -= 1000000000L;
+    }
+    pthread_cond_timedwait(cond, lock, &until);
+}
+#endif
 
 void stop_child(pid_t pid) {
     if (pid <= 0) return;

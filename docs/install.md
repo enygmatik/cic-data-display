@@ -70,11 +70,11 @@ The installer writes `CFWINSTALL.TXT` on the stick. It is normal that it lists `
    | --- | --- |
    | Engine data OK | The app reads the engine |
    | Finding the engine... | Normal at the start |
-   | No answer. Ignition on? | The CIC works, the engine controller does not answer. It keeps trying. |
+   | No answer. Ignition on? | The CIC works, the engine controller does not answer. The app keeps trying for a minute, and with an alert set once a minute after that. With an alert set, this also shows when the reading program ended: send the log if it stays with the engine running. |
    | Diagnosis not available | The CIC's own diagnosis service does not respond. It keeps trying. Restart the CIC if it stays. |
    | Lost. Reconnecting... | It had data and is reconnecting |
    | Engine not supported | No reading profile fits this engine. Send the log. |
-   | Stopped. Reopen app | The reading program ended. Send the log if it repeats. |
+   | Stopped. Reopen app | No alert is set, and there was no engine data for a minute or the reading program ended. Open Live Data again. Send the log if it repeats with the engine running. |
 
    *Engine data OK* and still `--`: that reading does not exist on your engine.
 
@@ -83,7 +83,7 @@ The installer writes `CFWINSTALL.TXT` on the stick. It is normal that it lists `
 6. Select reverse gear with the brake held. The camera or parking view must cover the app at once, and the list must come back afterwards.
 7. Continue with the checks in `docs/bench.md` of the project.
 
-Use only one app that reads the engine at a time. Close other engine monitors, BMW Diagnostics and any OBD tool first. To use an OBD scanner, turn on **Settings → Service mode** in the app and wait for *Engine reading is stopped* before connecting it. This only stops our reader, not other apps. It stays on until you turn it off. While driving, let a passenger operate it.
+Use only one app that reads the engine at a time. Close other engine monitors, BMW Diagnostics and any OBD tool first. To use an OBD scanner, turn on **Settings → Service mode** in the app and wait for *Engine reading is stopped* before connecting it. This only stops our reader, not other apps. It stays on until you turn it off. With an alert set the app reads the engine even when it is closed, so do not skip this. While driving, let a passenger operate it.
 
 Temperatures are in °C.
 
@@ -107,6 +107,6 @@ The app only reads. It does not code, clear faults or change settings in the car
 - **Update the app:** run `make usb` with a higher `version` in `plugin.ini`, prepare the stick again and insert it. CFW updates installed apps by itself. It does so only when both versions are plain numbers and the one on the stick is higher. For any other version choose **Settings → CFW → Install and manage apps → Engine Data → Update to …**, also to go back to an older one.
 - **Remove the app:** **Settings → CFW → Install and manage apps → Engine Data → Remove**.
 - **Remove CFW:** create an empty file `CFW/uninstall` on the stick and insert it. To delete the apps and their data too, also create an empty `CFW/uninstall_apps`. The names have no extension.
-- **The CIC restarts again and again:** this app does not start by itself, so do not open it. Remove it from the CFW menu, or remove CFW as above.
+- **The CIC restarts again and again:** this app starts by itself about ten seconds after the CIC. After two short starts in a row CFW no longer starts it. To prevent it at once, create an empty file `cicfw-noautostart` at the top level of a stick and leave it inserted. Then remove the app from the CFW menu, or remove CFW as above.
 
 More: [installing CFW](https://github.com/josemalm32/cic-plugin-framework/blob/main/docs/user/install.md) and [using CFW](https://github.com/josemalm32/cic-plugin-framework/blob/main/docs/user/using-cfw.md).

@@ -16,16 +16,16 @@ Every screen is made of BMW's own elements, which the CIC draws itself. The pict
 
 - **Live Data** shows the readings that tell you how the engine is doing. The app finds the engine and picks seven sensors for it: a diesel, a petrol engine with a turbocharger or one without.
 - **Session peaks** keep the highest value of each reading, until you reset them or the head unit restarts.
-- **Alerts** let you set your own maximum and minimum for a reading. A reading outside its limits is marked *HIGH* or *LOW*, and a warning can appear as the first row of every list.
+- **Alerts** let you set your own maximum for a reading. The app then reads the engine in the background, and BMW's own line on the main menu warns you while the reading is too high.
 - **Service mode** stops the app's engine reader, so an OBD scanner can work without the app in the way.
 
 <table>
   <tr>
     <td><img src="docs/images/session-peaks.png" alt="Session peaks"><br><sub>Session peaks</sub></td>
-    <td><img src="docs/images/alert-warning.png" alt="A warning in the first row of Live Data"><br><sub>A reading above your maximum</sub></td>
+    <td><img src="docs/images/alert-warning.png" alt="A warning in the line of BMW's main menu"><br><sub>A warning on BMW's main menu</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/images/alert-setup.png" alt="The limits of coolant"><br><sub>Your limits for coolant</sub></td>
+    <td><img src="docs/images/alert-setup.png" alt="Alerts with a maximum for coolant and exhaust"><br><sub>Your alerts</sub></td>
     <td><img src="docs/images/alert-values.png" alt="A list of values for the maximum of coolant"><br><sub>Choosing a maximum</sub></td>
   </tr>
 </table>

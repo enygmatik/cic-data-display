@@ -46,11 +46,11 @@ static void choose(const struct App *app, const struct Picture *out[PICTURE_PLAC
         out[CICFW_DASH_PICTURE] = gauge.size ? &gauge : NULL;
         return;
     }
-    for (int i = 0; i < SENSOR_COUNT; ++i) any |= ui_level(&app->ui, i) > 0;
+    for (int i = 0; i < SENSOR_COUNT; ++i) any |= ui_high(&app->ui, i);
     out[CICFW_DASH_PICTURE] = engine[any].size ? &engine[any] : NULL;
     for (int page = 0; page < ICONS; ++page) {
         int list[MAX_PLACES], red = 0;
-        for (int n = ui_places(&app->ui, page, list); n--;) red |= ui_level(&app->ui, list[n]) > 0;
+        for (int n = ui_places(&app->ui, page, list); n--;) red |= ui_high(&app->ui, list[n]);
         out[page] = NULL;
         for (int i = 0; i < ICONS; ++i)
             if (icons[i].pictures[red].size && !strcmp(icons[i].title, ui_page_title(&app->ui, page)))

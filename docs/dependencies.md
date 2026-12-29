@@ -9,7 +9,7 @@
 | CIC Live Monitor, engine reader | The 16 files `n57-collect` is compiled from, unchanged, `n57/core.h` for our module, its notice and license, and two of its tests | Version, commit, SHA-256 of every file |
 | QNX SH4 compiler image | The cross compiler | Image digest |
 
-`min_framework` in `plugin.ini` is the oldest framework the app runs on. `make test` fails when it is higher than the pinned one.
+`min_framework` in `plugin.ini` is the oldest framework the app runs on: 7, which is CFW 0.12. `make test` fails when it is higher than the pinned one.
 
 The app has no other dependency. The tools use only Python's standard library and the tests use Node without packages.
 

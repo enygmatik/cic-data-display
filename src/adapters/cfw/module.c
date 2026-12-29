@@ -20,8 +20,7 @@ extern int test_create(pthread_t *, const pthread_attr_t *, void *(*)(void *), v
 _Static_assert(ROW_MAX == CICFW_ROW_MAX, "the core and CFW disagree on the length of a row");
 
 static void forward(struct App *app) {
-    app->keep_from = now_ms();
-    ++app->generation;
+    app_used(app);
     pthread_cond_broadcast(&app->wake);
 }
 
@@ -38,10 +37,12 @@ static int start(const CicFwHostV1 *h, void **state) {
     app->ctx = h->ctx;
     app->refresh = h->refresh;
     app->spawn = h->spawn_logged;
+    app->log = h->log;
+    app->notice = OFFERS(h, hmi_notice) ? h->hmi_notice : NULL;
     app->ui.link = LINK_SEARCHING;
     app->ui.categories = OFFERS(h, hmi_dashboard) != 0;
     if (pthread_mutex_init(&app->lock, NULL)) { free(app); return -1; }
-    if (pthread_cond_init(&app->wake, NULL)) { pthread_mutex_destroy(&app->lock); free(app); return -1; }
+    if (os_cond_init(&app->wake)) { pthread_mutex_destroy(&app->lock); free(app); return -1; }
     pthread_t thread;
     if (pthread_create(&thread, NULL, app_source_thread, app)) {
         pthread_cond_destroy(&app->wake);
@@ -57,6 +58,8 @@ static int start(const CicFwHostV1 *h, void **state) {
 static void stop(void *state) {
     struct App *app = state;
     pthread_mutex_lock(&app->lock);
+    ui_suspend(&app->ui);
+    app_warn(app);
     app->closed = 1;
     pthread_cond_broadcast(&app->wake);
     pthread_mutex_unlock(&app->lock);
@@ -92,7 +95,7 @@ static void log_trial(struct App *app) {
 }
 
 /* CFW does not tell an app that it was opened, but it asks for the rows then. Unless we asked
- * for the redraw ourselves, read the engine for another minute, so that alerts reach the menu. */
+ * for the redraw ourselves, read the engine for another minute. */
 static int rows(void *state, char out[][CICFW_ROW_MAX], int max) {
     struct App *app = state;
     if (!app || max <= 0) return 0;

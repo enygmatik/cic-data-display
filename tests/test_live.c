@@ -94,19 +94,16 @@ static void link_states(void) {
     }
 }
 
-/* The reader's stand-in reports a hot engine while this file exists. */
-static void heat(int on) {
-    if (!on) { unlink("out/hot"); return; }
-    FILE *f = fopen("out/hot", "w");
+#define HOT "Coolant 105 °C, limit 92 °C"
+/* The reader's stand-in reports a hot engine, or answers nothing, while these files exist. */
+static void flag(const char *path, int on) {
+    if (!on) { unlink(path); return; }
+    FILE *f = fopen(path, "w");
     assert(f && !fclose(f));
 }
+static void heat(int on) { flag("out/hot", on); }
+static void mute(int on) { flag("out/mute", on); }
 static void wait_ms(int ms) { for (int i = 0; i < ms / 10; ++i) tick(); }
-static void choose(const char *text) {
-    int row = 0;
-    while (row < count && strcmp(list[row], text)) ++row;
-    assert(row < count);
-    choose_row(row);
-}
 static int list_has(const char *text) { return strstr(list[0], text) != NULL; }
 
 static int running(const char *data) {
@@ -130,22 +127,16 @@ int main(void) {
     back_list(); choose_row(2);
     assert(native && count == 4 && !strcmp(list[0], "Coolant: Off") && !strcmp(list[1], "Intake: Off"));
     assert(!strcmp(list[2], "Exhaust: Off") && !strcmp(list[3], "Boost: Off"));
-    choose_row(0); choose_row(0); choose("92 °C");
-    assert(!strcmp(title, "Coolant") && !strcmp(list[0], "Maximum: 92 °C") && count == 3);
+    choose_row(0); choose("92 °C"); assert(!strcmp(title, "Alerts") && !strcmp(list[0], "Coolant: max 92 °C"));
     back_list();
-    heat(1); eventually(list_has("! Coolant 105")); assert(refreshes > 0 && list_has("limit 92") && count == 5);
-    wait_ms(1100); choose_row(0); assert(!native && count == 4 && !list_has("Coolant"));    /* confirmed on the menu */
-    choose_row(0); eventually(!strcmp(list[1], "Coolant: 105 °C HIGH")); assert(list_has("Engine data OK"));
-    heat(0); eventually(!strcmp(list[1], "Coolant: 92 °C"));
-    heat(1); eventually(list_has("! Coolant 105")); choose_row(0); assert(native && list_has("Engine data OK"));
-    back_list(); heat(0); wait_ms(600);
-    choose_row(1); eventually(!strcmp(title, "Session peaks") && !strcmp(list[0], "Coolant: 105 °C") && count == 8);
-    heat(1); eventually(list_has("! Coolant 105") && count == 9);
-    heat(0); eventually(!list_has("!") && count == 8);
-    back_list(); wait_ms(1100); choose_row(0); eventually(list_has("Engine data OK"));
-    FILE *mute = fopen("out/mute", "w"); assert(mute); fclose(mute);
+    heat(1); eventually(!strcmp(line, HOT)); assert(!native && count == 4);
+    choose_row(0); eventually(!strcmp(list[1], "!- Coolant (HIGH): 105 °C")); assert(list_has("Engine data OK"));
+    heat(0); eventually(!strcmp(list[1], "Coolant: 92 °C") && !*line);
+    back_list(); choose_row(1); eventually(!strcmp(title, "Session peaks") && !strcmp(list[0], "Coolant: 105 °C") && count == 8);
+    back_list(); choose_row(0); eventually(list_has("Engine data OK"));
+    mute(1);
     eventually(list_has("No answer. Ignition on?") && !strcmp(list[1], "Coolant: --"));
-    unlink("out/mute"); eventually(list_has("Engine data OK") && !strcmp(list[1], "Coolant: 92 °C"));
+    mute(0); eventually(list_has("Engine data OK") && !strcmp(list[1], "Coolant: 92 °C"));
     back_list(); choose_row(3); eventually(running(data));
     choose_row(0); eventually(!running(data) && strstr(list[0], "Engine reading is stopped"));
     int before = sources;
@@ -156,27 +147,21 @@ int main(void) {
     assert(sources == before && !running(data));
     choose_row(0); answer(1); choose_row(0);
     eventually(sources == before + 1 && !strcmp(list[1], "Coolant: 92 °C"));
-    /* A phone call hides the list for longer than reading goes on. */
-    test_keep_ms = 300; visible(0); eventually(!running(data)); before = sources; wait_ms(300); assert(sources == before);
-    visible(1); eventually(sources == before + 1 && list_has("Engine data OK") && !strcmp(list[1], "Coolant: 92 °C"));
-    test_keep_ms = 60000;
-    /* The limit from before the restart is still there. */
-    back_list(); choose_row(2); assert(!strcmp(list[0], "Coolant: max 92 °C"));
-    test_keep_ms = 1500; back_list(); eventually(!running(data));
-    before = sources; heat(1); wait_ms(200); assert(sources == before);
-    open_app(); eventually(list_has("! Coolant 105")); assert(sources == before + 1);
-    /* Redrawing for a warning does not keep the reader going. */
-    before = refreshes;
-    for (int i = 0; i < 12; ++i) { heat(i % 2); wait_ms(200); }
-    assert(refreshes > before && !running(data));
-    heat(0);
-    /* Without a limit there is no file, and the folder can go. */
     char limits[64]; snprintf(limits, sizeof limits, "%s/limits", data);
     assert(!access(limits, F_OK));
-    test_keep_ms = 60000; open_app(); choose_row(0); eventually(!strcmp(list[1], "Coolant: 92 °C")); back_list(); wait_ms(1100);
-    choose_row(2); choose("Coolant: max 92 °C"); choose_row(0); choose("Off"); eventually(access(limits, F_OK));
+    test_keep_ms = 300; before = sources; visible(0); wait_ms(900); assert(running(data) && sources == before);
+    heat(1); eventually(!strcmp(line, HOT)); heat(0); eventually(!*line);
+    test_silent_ms = 500; test_check_ms = 1000; test_answer_ms = 500;
+    mute(1);
+    eventually(!running(data)); before = sources; wait_ms(300); assert(!running(data) && sources == before);
+    eventually(sources == before + 1); eventually(!running(data));
+    mute(0); heat(1); test_answer_ms = 3000; eventually(!strcmp(line, HOT)); wait_ms(1200); assert(running(data));
+    heat(0); test_silent_ms = test_check_ms = 60000; test_answer_ms = 20000;
+    visible(1); back_list(); choose_row(2); choose("Coolant: max 92 °C"); choose("Off"); eventually(access(limits, F_OK));
+    visible(0); eventually(!running(data)); before = sources; wait_ms(300); assert(sources == before);
+    visible(1); eventually(sources == before + 1 && running(data));
+    test_keep_ms = 1500; back_list(); eventually(!running(data)); test_keep_ms = 60000;
     /* No reader stays behind, however often the app starts. */
-    back_list();
     for (int i = 0; i < 20; ++i) { choose_row(0); eventually(running(data)); restart_app(); open_app(); }
     shutdown_app(data);
     assert(waitpid(-1, NULL, WNOHANG) < 0 && errno == ECHILD);

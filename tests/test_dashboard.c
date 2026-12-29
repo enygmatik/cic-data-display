@@ -68,25 +68,21 @@ static void on_the_page(void) {
     back_list(); choose_row(2); assert(count == 17 && !strcmp(title, "Alerts"));  /* the sensors of all categories */
 }
 
+static void set_boost(const char *row) {
+    choose_row(2); choose_row(4); assert(!strcmp(title, "Boost maximum"));
+    choose(row); assert(!strcmp(title, "Alerts")); back_list();
+}
 static void red(void) {
-    choose_row(4); choose_row(0);
-    for (int i = 0; i < count; ++i) if (!strcmp(list[i], "1.00 bar")) { choose_row(i); break; }
-    assert(!strcmp(list[0], "Maximum: 1.00 bar"));
-    back_list(); choose_row(0); push_icon(1);
+    back_list(); set_boost("1.00 bar"); choose_row(0); push_icon(1);
     int before = images_sent;
     wait_a_moment(150); assert(images_sent == before);                           /* only what changes */
     test_boost = 171; eventually(images_sent == before + 2);                     /* the engine and its category */
     assert(is(0, "icon-engine-red") && is(1, "icon-air") && is(2, "icon-filter") && is(3, "engine-red") && !strcmp(title, "Air and fuel"));
-    assert(row_is(0, "! Boost HIGH\t1.71 bar"));
-    push_icon(0); assert(row_is(5, "Boost HIGH\t1.71 bar") && is(3, "engine-red")); push_icon(1);
-    wait_a_moment(120);
-    choose_row(0); assert(row_is(0, "Engine data\tOK") && is(3, "engine-red"));    /* confirmed, and still too high */
-    /* On Session peaks a new warning is a row above the readings, and the gauge stays. */
-    test_boost = 84; wait_a_moment(150); back_list(); choose_row(1); test_boost = 171;
-    eventually(row_is(0, "! Boost HIGH\t1.71 bar")); assert(count == 9 && is(3, "gauge") && row_is(5, "Boost\t1.71 bar"));
-    wait_a_moment(120); choose_row(0); assert(count == 8 && row_is(4, "Boost\t1.71 bar") && !strcmp(title, "Session peaks"));
+    eventually(!strcmp(line, "Boost 1.71 bar, limit 1.00 bar")); assert(row_is(0, "Engine data\tOK"));
+    push_icon(0); assert(row_is(5, "!- Boost (HIGH)\t1.71 bar") && is(3, "engine-red"));
+    back_list(); choose_row(1); assert(count == 8 && is(3, "gauge") && row_is(4, "Boost\t1.71 bar"));
     back_list(); choose_row(0); assert(is(3, "engine-red") && is(0, "icon-engine-red")); push_icon(1);
-    test_boost = 84; eventually(is(3, "engine-normal") && is(0, "icon-engine"));
+    test_boost = 84; eventually(is(3, "engine-normal") && is(0, "icon-engine") && !*line);
 }
 
 static void another_engine(void) {
@@ -112,7 +108,8 @@ static void left_with_menu(void) {
     wait_a_moment(60); assert(test_running);
     eventually(!test_running); eventually(!strcmp(list[0], "Reopen app\tStopped"));
     push_icon(1); eventually(test_running && !strcmp(list[0], "Engine data\tOK"));    /* a push starts it again */
-    test_unseen_ms = 60000; back_list();
+    back_list(); set_boost("1.00 bar"); choose_row(0); wait_a_moment(250); assert(test_running);
+    back_list(); set_boost("Off"); test_unseen_ms = 60000;
     /* With a CFW.so that reports it, reading goes on for as long as the page is in front. */
     unreported = 0; test_unseen_ms = 300;
     choose_row(0); wait_a_moment(100); assert(test_running);
@@ -133,16 +130,16 @@ int main(void) {
     on_the_page();
     red();
     another_engine();
-    back_list(); refuse_page = 1; choose_row(0); assert(strstr(all, "refused by CFW")); plain_list();
+    back_list(); set_boost("Off"); refuse_page = 1; choose_row(0); assert(strstr(all, "refused by CFW")); plain_list();
     choose_row(1); assert(!on_page && count == 8 && !strncmp(list[1], "Oil: ", 5)); back_list(); refuse_page = 0;
     left_with_menu();
     /* The question about Service mode, then the page again. */
     choose_row(3); choose_row(0); back_list(); choose_row(0); assert(asking && !on_page); answer(1); assert(!native && !asking);
     choose_row(0); assert(on_page && !strcmp(title, "Engine")); back_list();
     /* Opened from the menu of CFW: the app has the page, but not there. Limits of other categories stay. */
-    choose_row(2); choose_row(16); assert(!strcmp(title, "Since regen")); choose_row(0); choose_row(5);
-    assert(strcmp(list[0], "Maximum: Off"));
-    snprintf(limits, sizeof limits, "%s/limits", data); eventually(lines(limits) == 3);     /* the head, Boost and this one */
+    choose_row(2); choose_row(16); assert(!strcmp(title, "Since regen maximum")); choose_row(5);
+    assert(!strncmp(list[16], "Since regen: max ", 17));
+    snprintf(limits, sizeof limits, "%s/limits", data); eventually(lines(limits) == 2);
     restart_app(); offered = COMPLETE; open_app(); wait_a_moment(50);
     choose_row(0); eventually(!strcmp(list[0], "Engine data OK")); plain_list();
     choose_row(2); assert(count == 17 && strcmp(list[16], "Since regen: Off"));

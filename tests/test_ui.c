@@ -33,8 +33,13 @@ static int titled(const char *text) {
     ui_title(&ui, title);
     return !strcmp(title, text);
 }
-static void limit(int sensor, int min, int max) {
-    ui.limits[sensor] = (struct Limit){min, max, min != -999, max != -999};
+enum { NONE = -999 };
+static void limit(int sensor, int max) { ui.limits[sensor] = (struct Limit){max, max != NONE}; }
+static int warns(const char *expected) {
+    char text[ROW_MAX];
+    ui_warning(&ui, text);
+    if (strcmp(text, expected)) fprintf(stderr, "warning \"%s\", not \"%s\"\n", text, expected);
+    return !strcmp(text, expected);
 }
 static int count, room = 31;
 static const char *row(int n) {
@@ -104,7 +109,9 @@ static void navigation(void) {
     push(9); at(UI_ALERTS); assert(!strcmp(row(0), "Airflow: Off") && count == 9 && !strcmp(row(8), "First sensors"));
     push(10); assert(!strcmp(row(0), "Airflow: Off"));
     push(8); at(UI_ALERTS); assert(!strcmp(row(0), "Coolant: Off"));
-    push(9); row(0); push(0); at(UI_SENSOR); assert(titled("Airflow")); choose("Back to Alerts"); assert(!strcmp(row(0), "Coolant: Off"));
+    push(9); row(0); push(0); at(UI_VALUES); assert(titled("Airflow maximum")); choose("Back to Alerts"); assert(!strcmp(row(0), "Coolant: Off"));
+    room = LEAST_ROWS; menu(); push(1);
+    assert(!strcmp(row(LEAST_ROWS - 1), "Reset peaks") && count == LEAST_ROWS);
     room = 31;
 }
 
@@ -126,24 +133,13 @@ static void dashboard(void) {
     ui.link = LINK_OK;
     ui_suspend(&ui); assert(!strcmp(row(1), "Coolant: --"));
     ui_sample(&ui, &frame);
-    /* A warning takes the place of the status. Confirming it leaves the reading marked. */
-    limit(COOLANT_C, 80, 110);
-    feed(COOLANT_C, 110, 1); assert(!strcmp(row(0), "Engine data OK") && !strcmp(row(1), "Coolant: 110 °C"));
+    limit(COOLANT_C, 110);
+    feed(COOLANT_C, 110, 1); assert(!strcmp(row(1), "Coolant: 110 °C"));
     feed(COOLANT_C, 118, 1);
-    assert(!strcmp(row(0), "! Coolant 118 °C, limit 110 °C") && !strcmp(row(1), "Coolant: 118 °C HIGH") && count == 8 + ALL_PAGES);
-    ui.link = LINK_LOST; assert(!strncmp(row(0), "! Coolant", 9)); ui.link = LINK_OK; row(0);
-    push(3); assert(!strncmp(row(0), "! Coolant", 9));
-    push(0); at(UI_DASH);
-    assert(!strcmp(row(0), "Engine data OK") && !strcmp(row(1), "Coolant: 118 °C HIGH"));
-    feed(COOLANT_C, 119, 1); assert(!strcmp(row(0), "Engine data OK"));
-    feed(COOLANT_C, 110, 1); feed(COOLANT_C, 111, 1); assert(!strncmp(row(0), "! Coolant 111", 13));
-    /* The row on the screen can be older than the readings: a push counts for what it showed. */
-    feed(COOLANT_C, 100, 1); push(0); feed(COOLANT_C, 111, 1); assert(!strncmp(row(0), "! Coolant 111", 13));
-    feed(COOLANT_C, 100, 1); row(0); feed(COOLANT_C, 111, 1); push(0); assert(!strncmp(row(0), "! Coolant 111", 13));
-    limit(OIL_C, -999, 90); feed(OIL_C, 99, 1);
-    int first = !strncmp(row(0), "! Coolant", 9); push(0);
-    assert(!strncmp(row(0), first ? "! Oil" : "! Coolant", 5)); push(0); assert(!strcmp(row(0), "Engine data OK"));
-    feed(COOLANT_C, 79, 1); assert(!strcmp(row(1), "Coolant: 79 °C LOW") && !strcmp(row(0), "Engine data OK"));
+    assert(!strcmp(row(0), "Engine data OK") && !strcmp(row(1), "!- Coolant (HIGH): 118 °C") && count == 8 + ALL_PAGES);
+    push(0); at(UI_DASH); assert(!strcmp(row(1), "!- Coolant (HIGH): 118 °C"));
+    ui.table = 1; assert(!strcmp(row(0), "Engine data\tOK") && !strcmp(row(1), "!- Coolant (HIGH)\t118 °C") && count == 8); ui.table = 0;
+    feed(COOLANT_C, -40, 1); assert(!strcmp(row(1), "Coolant: -40 °C"));
     feed(COOLANT_C, 0, 0); assert(!strcmp(row(1), "Coolant: --"));
     fresh(); ui_identify(&ui, "DME / MSD80 N54", ~0u);
     ROWS("Engine data OK", "Coolant: 92 °C", "Oil: 99 °C", "Intake: 42 °C", "Exhaust: 328 °C", "Boost: 0.84 bar", "Lambda 1: 1.01", "Ignition: 14.5 °");
@@ -164,7 +160,7 @@ static void peaks(void) {
     feed(MANIFOLD, 2400, 1); feed(MANIFOLD, 1800, 1); feed(MANIFOLD, 4000, 0);
     assert(ui.peaks.sensors[MANIFOLD].value == 2400 && !ui.now.sensors[MANIFOLD].valid);
     feed(BOOST_CENTIBAR, -50, 1); assert(ui.peaks.sensors[BOOST_CENTIBAR].value == 84);
-    fresh(); limit(COOLANT_C, 80, 85); feed(COOLANT_C, 84, 1); feed(COOLANT_C, 90, 1); feed(COOLANT_C, 84, 1); feed(LAMBDA1, 0, 0);
+    fresh(); limit(COOLANT_C, 85); feed(COOLANT_C, 84, 1); feed(COOLANT_C, 90, 1); feed(COOLANT_C, 84, 1); feed(LAMBDA1, 0, 0);
     menu(); push(1); at(UI_PEAKS);
     /* The highest values, without a mark for a limit. */
     ui.peaks.sensors[LAMBDA1].valid = 0; ui.peaks.sensors[COOLANT_C].value = 90;
@@ -185,13 +181,10 @@ static void peaks(void) {
     ui_new_session(&ui); assert(!ui.peaks.sensors[COOLANT_C].valid && ui.limits[COOLANT_C].has_max);
 }
 
-static void open_sensor(int sensor) {
+static void open_limit(int sensor) {
     int list[SENSOR_COUNT];
-    menu(); push(!!ui.menu_alert + 2); row(0); assert(count == ui_visible(&ui, list) + !!ui.menu_alert);
-    push(!!ui.menu_alert + offered(sensor)); at(UI_SENSOR); assert(ui.sensor == sensor && titled(signals[sensor].name)); row(0);
-}
-static void open_limit(int sensor, int minimum) {
-    open_sensor(sensor); push(!!ui.menu_alert + minimum); at(UI_VALUES); row(0);
+    menu(); push(2); row(0); assert(count == ui_visible(&ui, list));
+    push(offered(sensor)); at(UI_VALUES); assert(ui.sensor == sensor); row(0);
 }
 static int value_of(int sensor, const char *text) {
     char expected[ROW_MAX];
@@ -205,7 +198,7 @@ static int value_of(int sensor, const char *text) {
 /* The values on the screen, between the rows around them. */
 static int values_shown(int sensor, int *values, int *less, int *more) {
     char rows[31][ROW_MAX];
-    int n = ui_rows(&ui, rows, 31), at = !!ui.menu_alert, found = 0;
+    int n = ui_rows(&ui, rows, 31), at = 0, found = 0;
     assert(n <= 31 && !strcmp(rows[at], "Off") && !strcmp(rows[n - 1], "Back to Alerts"));
     *less = !strcmp(rows[++at], "Lower values");
     *more = !strcmp(rows[n - 2], "Higher values");
@@ -234,39 +227,20 @@ static void whole_range(int sensor, int low, int high, int extra) {
 
 static void setup(void) {
     fresh();
-    open_sensor(COOLANT_C);
-    ROWS_ONLY("Maximum: Off", "Minimum: Off", "Back to Alerts");
-    push(3); push(-1); at(UI_SENSOR);
-    push(0); at(UI_VALUES); assert(titled("Coolant maximum") && has("92 °C") && has("Lower values") && has("Higher values") && count == 30);
+    open_limit(COOLANT_C); assert(titled("Coolant maximum") && has("92 °C") && has("Lower values") && has("Higher values") && count == 31);
     push(count); push(-1); at(UI_VALUES);
-    choose("100 °C"); at(UI_SENSOR); assert(ui.limits[COOLANT_C].has_max && ui.limits[COOLANT_C].max == 100);
-    ROWS_ONLY("Maximum: 100 °C", "Minimum: Off", "Back to Alerts");
-    push(1); at(UI_VALUES); assert(titled("Coolant minimum")); choose("80 °C"); at(UI_SENSOR);
-    assert(!strcmp(row(1), "Minimum: 80 °C") && ui.limits[COOLANT_C].min == 80);
-    push(2); at(UI_ALERTS); assert(has("Coolant: 80 °C to 100 °C"));
-    /* Leaving a list of values changes nothing. */
-    open_limit(COOLANT_C, 0); assert(has("100 °C")); choose("Back to Alerts"); at(UI_ALERTS);
-    open_limit(COOLANT_C, 1); menu(); assert(ui.limits[COOLANT_C].min == 80 && ui.limits[COOLANT_C].max == 100);
-    /* A maximum stays above the minimum, and the other way round. */
-    open_limit(COOLANT_C, 0); whole_range(COOLANT_C, 81, 150, 100);
-    open_limit(COOLANT_C, 1); whole_range(COOLANT_C, -50, 99, 80);
-    open_limit(COOLANT_C, 0); choose("Off"); at(UI_SENSOR);
-    assert(!ui.limits[COOLANT_C].has_max && !strcmp(row(0), "Maximum: Off"));
-    push(0); choose("100 °C");
-    push(1); choose("Off"); assert(!ui.limits[COOLANT_C].has_min && ui.limits[COOLANT_C].has_max);
-    /* The list starts around the limit, then the reading, then the middle of the range. */
-    limit(COOLANT_C, -999, 130); open_limit(COOLANT_C, 0); assert(has("130 °C"));
-    limit(COOLANT_C, -999, -999); open_limit(COOLANT_C, 0); assert(has("92 °C") && !has("130 °C"));
-    feed(COOLANT_C, 0, 0); open_limit(COOLANT_C, 0); assert(has("50 °C") && !has("92 °C")); feed(COOLANT_C, 92, 1);
-    limit(COOLANT_C, 120, -999); open_limit(COOLANT_C, 0); assert(!strcmp(row(1), "121 °C"));
-    limit(COOLANT_C, -999, 60); open_limit(COOLANT_C, 1); assert(has("59 °C") && !has("60 °C") && !has("Higher values"));
-    /* A stored limit between two steps is offered as it is. */
-    fresh(); limit(EXHAUST_C, -999, 703); open_limit(EXHAUST_C, 0);
+    choose("100 °C"); at(UI_ALERTS); assert(ui.limits[COOLANT_C].has_max && ui.limits[COOLANT_C].max == 100 && ui_alerts(&ui));
+    assert(!strcmp(row(0), "Coolant: max 100 °C"));
+    open_limit(COOLANT_C); assert(has("100 °C")); choose("Back to Alerts"); at(UI_ALERTS);
+    open_limit(COOLANT_C); menu(); assert(ui.limits[COOLANT_C].max == 100);
+    open_limit(COOLANT_C); whole_range(COOLANT_C, -50, 150, 100);
+    open_limit(COOLANT_C); choose("Off"); at(UI_ALERTS); assert(!ui_alerts(&ui) && !strcmp(row(0), "Coolant: Off"));
+    limit(COOLANT_C, 130); open_limit(COOLANT_C); assert(has("130 °C"));
+    limit(COOLANT_C, NONE); open_limit(COOLANT_C); assert(has("92 °C") && !has("130 °C"));
+    feed(COOLANT_C, 0, 0); open_limit(COOLANT_C); assert(has("50 °C") && !has("92 °C"));
+    fresh(); limit(EXHAUST_C, 703); open_limit(EXHAUST_C);
     assert(find("703 °C") == find("700 °C") + 1 && find("705 °C") == find("703 °C") + 1);
     whole_range(EXHAUST_C, -50, 1100, 703);
-    /* There is no value below the lowest one. */
-    feed(EXHAUST_C, 0, 0); limit(EXHAUST_C, -999, -50); open_limit(EXHAUST_C, 1); ROWS_ONLY("Off", "Back to Alerts"); push(1); at(UI_ALERTS);
-    open_limit(EXHAUST_C, 1); push(0); at(UI_SENSOR);
     static const char *const engines[] = {"DDE", "DME / MSD80 N54", "DME / MSV70 N52"};
     int seen = 0;
     for (int e = 0; e < 3; ++e) for (int i = 0; i < SENSOR_COUNT; ++i) {
@@ -275,65 +249,48 @@ static void setup(void) {
         fresh(); named(engines[e], ~0u);
         if (offered(i) < 0 || i == REGEN) continue;
         ++seen;
-        for (int minimum = 0; minimum < 2; ++minimum) {
-            /* With a warning in the first row, too. */
-            for (int warn = 0; warn < 2; ++warn) {
-                int other = i == COOLANT_C ? OIL_C : COOLANT_C;
-                limit(other, -999, warn ? 0 : -999);
-                open_limit(i, minimum); assert(!!ui.menu_alert == warn);
-                whole_range(i, low, high, low);
-            }
-            limit(i == COOLANT_C ? OIL_C : COOLANT_C, -999, -999);
-        }
+        open_limit(i); whole_range(i, low, high, low);
     }
     assert(seen >= 18);
     assert(ui_step(COOLANT_C) == 1 && ui_step(EXHAUST_C) == 5 && ui_step(SINCE_REGEN) == 200 && ui_step(BOOST_CENTIBAR) == 2);
 }
 
+static int starts_with(const char *text, const char *start) { return !strncmp(text, start, strlen(start)); }
 static void alerts(void) {
-    fresh(); limit(COOLANT_C, 80, 100); menu(); push(1);
-    int before = (row(0), count);
-    feed(COOLANT_C, 72, 1); row(0); assert(count == before && ui_level(&ui, COOLANT_C) == -1);
-    feed(COOLANT_C, 80, 1); assert(!ui_level(&ui, COOLANT_C));
-    feed(COOLANT_C, 100, 1); row(0); assert(count == before && !ui_level(&ui, COOLANT_C));
-    feed(COOLANT_C, 101, 1); assert(!strcmp(row(0), "! Coolant 101 °C, limit 100 °C") && count == before + 1);
-    push(0); at(UI_PEAKS); row(0); assert(count == before && ui_level(&ui, COOLANT_C) == 1);
-    feed(COOLANT_C, 105, 1); row(0); assert(count == before);
-    feed(COOLANT_C, 0, 0); assert(!ui_level(&ui, COOLANT_C)); feed(COOLANT_C, 105, 1); row(0); assert(count == before);
-    feed(COOLANT_C, 100, 1); feed(COOLANT_C, 101, 1); row(0); assert(count == before + 1);
-    feed(COOLANT_C, 0, 0); row(0); assert(count == before);
-    feed(COOLANT_C, 101, 1); row(0); assert(count == before + 1);
-    choose("Reset peaks"); assert(!ui.peaks.sensors[OIL_C].valid && !strncmp(row(0), "! Coolant", 9));     /* the rows below it still work */
-    fresh(); limit(COOLANT_C, 80, -999); feed(COOLANT_C, 120, 1); assert(!strcmp(row(0), "Engine data OK"));      /* a minimum never warns */
-    feed(COOLANT_C, 72, 1); assert(!strcmp(row(0), "Engine data OK") && ui_level(&ui, COOLANT_C) == -1);
-    /* On every list a push on the warning confirms it, and the list stays. */
+    fresh(); limit(COOLANT_C, 105); assert(warns(""));
+    feed(COOLANT_C, 105, 1); assert(warns(""));
+    feed(COOLANT_C, 106, 1); assert(warns("Coolant 106 °C, limit 105 °C"));
+    feed(COOLANT_C, 109, 1); assert(warns("Coolant 109 °C, limit 105 °C"));
+    feed(COOLANT_C, 105, 1); assert(warns(""));
+    feed(COOLANT_C, 109, 1); feed(COOLANT_C, 109, 0); assert(warns(""));
+    feed(COOLANT_C, 109, 1); assert(warns("Coolant 109 °C, limit 105 °C")); ui_suspend(&ui); assert(warns(""));
+    feed(COOLANT_C, 109, 1); open_limit(COOLANT_C); choose("Off"); assert(warns(""));
+    fresh(); limit(COOLANT_C, 100); limit(OIL_C, 110);
+    feed(OIL_C, 111, 1); assert(warns("Oil 111 °C, limit 110 °C"));
+    feed(COOLANT_C, 101, 1); assert(warns("Oil 111 °C, limit 110 °C"));
+    feed(OIL_C, 110, 1); assert(warns("Coolant 101 °C, limit 100 °C"));
+    feed(OIL_C, 111, 1); assert(warns("Coolant 101 °C, limit 100 °C"));
+    feed(COOLANT_C, 100, 1); assert(warns("Oil 111 °C, limit 110 °C"));
+    feed(OIL_C, 110, 1); assert(warns(""));
+    for (int unit = CELSIUS; unit <= FAHRENHEIT; ++unit) for (int i = 0; i < SENSOR_COUNT; ++i) {
+        char text[ROW_MAX];
+        fresh(); frame.unit = (enum TemperatureUnit)unit;
+        limit(i, signals[i].max * sensor_scale(i) - 1); feed(i, signals[i].max * sensor_scale(i), 1);
+        ui_warning(&ui, text); assert(starts_with(text, signals[i].name) && strlen(text) < ROW_MAX - 1);
+    }
     for (int screen = UI_MENU; screen <= UI_SETTINGS; ++screen) {
-        fresh(); limit(COOLANT_C, -999, 100); limit(OIL_C, -999, 100);
-        ui.peaks.sensors[COOLANT_C].value = 101;     /* so that its row in Session peaks stays the same */
-        if (screen == UI_SENSOR) open_sensor(INTAKE_C); else if (screen == UI_VALUES) open_limit(INTAKE_C, 0);
+        fresh(); limit(OIL_C, 100);
+        if (screen == UI_VALUES) open_limit(INTAKE_C);
         else { menu(); if (screen) push(screen == UI_SETTINGS ? 3 : screen - 1); }
         assert(ui.screen == screen);
-        char first[ROW_MAX]; strcpy(first, row(0)); before = count;
-        feed(COOLANT_C, 101, 1); feed(OIL_C, 101, 1);
-        char warning[ROW_MAX]; strcpy(warning, row(0)); assert(warning[0] == '!');
-        push(0); assert(ui.screen == screen && row(0)[0] == '!' && strcmp(row(0), warning));
-        push(0); assert(ui.screen == screen && !strcmp(row(0), first) && count == before && !ui.limits[INTAKE_C].has_max);
-        /* A warning that is over by the time of the push does nothing. */
-        feed(COOLANT_C, 90, 1); feed(COOLANT_C, 101, 1); row(0); feed(COOLANT_C, 90, 1);
-        push(0); assert(ui.screen == screen && !ui.service && !ui.limits[INTAKE_C].has_max && !strcmp(row(0), first));
+        char first[ROW_MAX]; strcpy(first, row(0)); int before = count;
+        feed(OIL_C, 101, 1); assert(!strcmp(row(0), first) && count == before);
     }
-    fresh(); limit(COOLANT_C, -999, 100); menu(); push(3); feed(COOLANT_C, 101, 1);
-    assert(!strcmp(row(1), "Service mode: Off") && count == 2); push(1); assert(ui.service);
-    fresh(); limit(COOLANT_C, -999, 100); menu(); push(2); feed(COOLANT_C, 101, 1);
-    assert(!strcmp(row(1 + offered(COOLANT_C)), "Coolant: max 100 °C")); choose("Coolant: max 100 °C"); at(UI_SENSOR);
-    /* A new maximum warns again. Without one the warning is gone. */
-    row(0); push(0); assert(!strcmp(row(0), "Maximum: 100 °C")); push(0); choose("95 °C"); assert(!strcmp(row(0), "! Coolant 101 °C, limit 95 °C"));
-    push(1); choose("Off"); assert(!strcmp(row(0), "Maximum: Off") && count == 3);
 }
 
 static void service(void) {
     static const int screens[] = {UI_DASH, UI_PEAKS, UI_ALERTS};
-    fresh(); limit(COOLANT_C, 80, 100); menu();
+    fresh(); limit(COOLANT_C, 100); menu();
     push(3); at(UI_SETTINGS); assert(titled("Settings"));
     assert(!strcmp(row(0), "Service mode: Off") && count == 1);
     push(4); assert(!ui.service);
@@ -357,13 +314,12 @@ static void service(void) {
 static void polling(void) {
     car(); named(N57);
     assert(ui_requested(&ui) == 0x129eu);
-    limit(OIL_C, 0, -999); assert(ui_requested(&ui) == 0x129eu); limit(OIL_C, -999, -999);
+    limit(OIL_C, 100); assert(ui_requested(&ui) == 0x129eu); limit(OIL_C, NONE);
     if (ALL_PAGES) {
         next_page(); assert(ui_requested(&ui) == 0xd48u);
         next_page(); assert(ui_requested(&ui) == 0x7e000u);
-        limit(BOOST_CENTIBAR, 0, -999); assert(ui_requested(&ui) == (0x7e000u | 0x18u));
-        open_sensor(DPF_C); assert(ui_requested(&ui) == (0x129eu | 0x18u | 0x2000u)); push(0); at(UI_VALUES);
-        assert(ui_requested(&ui) == (0x129eu | 0x18u | 0x2000u));
+        limit(BOOST_CENTIBAR, 100); assert(ui_requested(&ui) == (0x7e000u | 0x18u));
+        open_limit(DPF_C); assert(ui_requested(&ui) == (0x129eu | 0x18u | 0x2000u));
     }
     car(); assert(!ui_requested(&ui));
 }
@@ -424,7 +380,7 @@ static void one_page(void) {
     car(); named(N55); assert(ui_pages(&ui) == 1 && offered(COOLANT_C) == 0 && offered(MANIFOLD) < 0);
     car(); named(N52); assert(ui_pages(&ui) == 1 && offered(MANIFOLD) == 3 && offered(LAMBDA2) < 0);
     /* A limit on a sensor that is no longer shown goes when the engine is recognized. */
-    car(); assert(ui_restore(&ui, 1, (struct Limit){0, 100, 0, 1}) && ui_restore(&ui, 15, (struct Limit){0, 300, 0, 1}));
+    car(); assert(ui_restore(&ui, 1, 100) && ui_restore(&ui, 15, 300));
     named(N57); assert(ui.limits[COOLANT_C].max == 100 && !ui.limits[SOOT].has_max);
     assert(ui_requested(&ui) == 0x129eu);
 }
@@ -442,40 +398,27 @@ static void engines(void) {
     for (unsigned i = 0; i < sizeof known / sizeof *known; ++i) {
         car(); named(known[i].identity, known[i].capabilities); assert(ui.engine == known[i].engine);
     }
-    car(); named(N57); limit(EXHAUST_C, -999, 700); limit(COOLANT_C, -999, 100);
+    car(); named(N57); limit(EXHAUST_C, 700); limit(COOLANT_C, 100);
     named(N57); assert(ui.limits[EXHAUST_C].has_max);
     named(N55); assert(!ui.limits[EXHAUST_C].has_max && ui.limits[COOLANT_C].max == 100 && offered(EXHAUST_C) < 0);
-    feed(EXHAUST_C, 900, 1); row(0); assert(!ui.menu_alert);
+    feed(EXHAUST_C, 900, 1); assert(warns(""));
     /* The list of a sensor that the engine turns out not to have becomes Alerts. Others stay. */
-    for (int values = 0; values < 2; ++values) {
-        car(); named(N57); if (values) open_limit(EXHAUST_C, 0); else open_sensor(EXHAUST_C);
-        named(N55); at(UI_ALERTS); assert(!strcmp(row(0), "Coolant: Off"));
-        car(); named(N57); if (values) open_limit(COOLANT_C, 0); else open_sensor(COOLANT_C);
-        named(N55); assert(ui.screen == (values ? UI_VALUES : UI_SENSOR) && ui.sensor == COOLANT_C);
-    }
+    car(); named(N57); open_limit(EXHAUST_C); named(N55); at(UI_ALERTS); assert(!strcmp(row(0), "Coolant: Off"));
+    car(); named(N57); open_limit(COOLANT_C); named(N55); at(UI_VALUES); assert(ui.sensor == COOLANT_C);
 }
 
 /* Limits read back from storage name their sensor by the reader's number. */
 static void stored(void) {
     car();
-    assert(ui_restore(&ui, 1, (struct Limit){0, 100, 0, 1}));
-    assert(ui.limits[COOLANT_C].max == 100 && ui.limits[COOLANT_C].has_max && !ui.limits[COOLANT_C].has_min);
-    named(N57); feed(COOLANT_C, 101, 1); assert(ui_level(&ui, COOLANT_C) == 1 && !strncmp(row(0), "! Coolant", 9));
+    assert(ui_restore(&ui, 1, 100) && ui.limits[COOLANT_C].max == 100 && ui.limits[COOLANT_C].has_max);
+    named(N57); feed(COOLANT_C, 101, 1); assert(ui_high(&ui, COOLANT_C) && warns("Coolant 101 °C, limit 100 °C"));
     car();
-    assert(ui_restore(&ui, 12, (struct Limit){100, 650, 1, 1}));
-    assert(ui.limits[EXHAUST_C].min == 100 && ui.limits[EXHAUST_C].max == 650 && ui.limits[EXHAUST_C].has_min);
-    named(N55); assert(!ui.limits[EXHAUST_C].has_max && !ui.limits[EXHAUST_C].has_min);
+    assert(ui_restore(&ui, 12, 650) && ui.limits[EXHAUST_C].max == 650);
+    named(N55); assert(!ui_alerts(&ui));
     car();
-    struct Limit none[SENSOR_COUNT];
-    memcpy(none, ui.limits, sizeof none);
-    assert(!ui_restore(&ui, 99, (struct Limit){0, 100, 0, 1}));       /* no such sensor */
-    assert(!ui_restore(&ui, 1, (struct Limit){0, 151, 0, 1}));        /* above the range of coolant */
-    assert(!ui_restore(&ui, 1, (struct Limit){-51, 0, 1, 0}));
-    assert(!ui_restore(&ui, 1, (struct Limit){90, 90, 1, 1}));
-    assert(!ui_restore(&ui, 1, (struct Limit){80, 90, 0, 0}));
-    assert(!memcmp(none, ui.limits, sizeof none));
-    assert(ui_restore(&ui, 1, (struct Limit){80, 0, 1, 0}) && ui.limits[COOLANT_C].min == 80);
-    assert(ui_restore(&ui, 32, (struct Limit){0, 250, 0, 1}) && ui.limits[BOOST_CENTIBAR].max == 250);
+    assert(!ui_restore(&ui, 99, 100));
+    assert(!ui_restore(&ui, 1, 151) && !ui_restore(&ui, 1, -51) && !ui_alerts(&ui));
+    assert(ui_restore(&ui, 32, 250) && ui.limits[BOOST_CENTIBAR].max == 250);
 }
 
 int main(void) {

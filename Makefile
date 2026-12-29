@@ -66,6 +66,7 @@ test: $(BINARIES)
 	out/test_app
 	out/test_app list
 	out/test_app settle
+	out/test_app background
 	out/test_live
 	out/test_dashboard
 	out/cfw_dashboard

@@ -2,15 +2,14 @@
 #define CIC_UI_H
 #include "core/readings.h"
 
-/* A reading above its maximum warns. One below its minimum is only marked. */
 struct Limit {
-    int min, max;
-    unsigned char has_min, has_max;
+    int max;
+    unsigned char has_max;
 };
-enum UiScreen { UI_MENU, UI_DASH, UI_PEAKS, UI_ALERTS, UI_SENSOR, UI_VALUES, UI_SETTINGS };
+enum UiScreen { UI_MENU, UI_DASH, UI_PEAKS, UI_ALERTS, UI_VALUES, UI_SETTINGS };
 
 enum Engine { ENGINE_UNKNOWN, ENGINE_DIESEL, ENGINE_TURBO, ENGINE_ASPIRATED };
-enum { MAX_PLACES = 7, MENU_ROWS = 4, LEAST_ROWS = 10 };   /* Session peaks can take 10 */
+enum { MAX_PLACES = 7, MENU_ROWS = 4, LEAST_ROWS = 9 };
 
 /* How many pages of core/groups.def the app shows when CFW has no page with icons for them. The sensors
  * of the pages behind it are neither shown nor read. With more than one, the last row opens the next page. */
@@ -22,14 +21,12 @@ enum { MAX_PLACES = 7, MENU_ROWS = 4, LEAST_ROWS = 10 };   /* Session peaks can 
 struct Ui {
     struct DashboardFrame now, peaks;
     struct Limit limits[SENSOR_COUNT];
-    unsigned char acknowledged[SENSOR_COUNT];
     int screen, page;
     int first;          /* the first sensor in Alerts, or the first value in a list of values */
-    int sensor;         /* whose limits are being set */
-    int minimum;        /* the list of values is for the minimum, not the maximum */
+    int sensor;         /* whose maximum is being set */
     int asking;         /* whether to turn service mode off */
     int engine;
-    int menu_alert;     /* sensor + 1 behind the warning in the first row, or 0 */
+    int warning;        /* sensor + 1 of the warning that shows, or 0 */
     int listed, room;   /* the sensors or values in the last list, and the rows it could have */
     enum Link link;
     unsigned capabilities;
@@ -44,7 +41,7 @@ struct Ui {
 void ui_new_session(struct Ui *);
 void ui_sample(struct Ui *, const struct DashboardFrame *);
 void ui_suspend(struct Ui *);
-int ui_restore(struct Ui *, int id, struct Limit);
+int ui_restore(struct Ui *, int id, int max);
 void ui_home(struct Ui *);
 int ui_list(const struct Ui *);         /* a list of its own is open, not the menu */
 void ui_title(const struct Ui *, char title[ROW_MAX]);
@@ -59,6 +56,8 @@ const char *ui_page_title(const struct Ui *, int page);
 int ui_pages(const struct Ui *);
 int ui_places(const struct Ui *, int page, int shows[MAX_PLACES]);
 int ui_visible(const struct Ui *, int sensors[SENSOR_COUNT]);
-int ui_level(const struct Ui *, int sensor);
+int ui_high(const struct Ui *, int sensor);
+int ui_alerts(const struct Ui *);       /* a maximum is set */
+void ui_warning(struct Ui *, char text[ROW_MAX]);
 int ui_step(int sensor);
 #endif
