@@ -122,7 +122,7 @@ static void left_with_menu(void) {
 
 int main(void) {
     char data[] = "out/session-XXXXXX", limits[64];
-    (void)system("mkdir -p out/pictures");
+    assert(!system("mkdir -p out/pictures"));
     touch("out/pictures/ResDB.vehicle-argb8888-e60"); touch("out/pictures/ResDB.vehicle-e60-76617"); touch("out/pictures/ResDB.text");
     has_dashboard = 1;
     boot(data);

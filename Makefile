@@ -49,9 +49,11 @@ out/test_live: tests/test_live.c $(MODULE) src/adapters/os/os.c src/adapters/rea
 out/test_ui_pages: EXTRA_FLAGS = -DPAGES_SHOWN=3
 out/test_dashboard: tests/test_dashboard.c $(MODULE) src/adapters/os/os.c tests/host/source.c $(SHARED) $(HEADERS)
 # The test of our change to CFW, from the patch
+# The test has its own dlopen and dlsym. Under these names the address sanitizer on Linux does not call them.
 out/cfw_dashboard: $(READY)
 	@mkdir -p out
 	cd .local/cfw && $(CC) -std=gnu99 -Wall -Wextra -Werror -g -fsanitize=address,undefined -Iinclude -Isrc \
+		-Ddlopen=test_dlopen -Ddlsym=test_dlsym \
 		tests/host/test_dashboard.c src/runtime/dashboard.c src/runtime/cic_hmi.c -o $(CURDIR)/$@
 out/test_dashboard out/test_app out/test_live: LIBS = -pthread
 out/test_rows out/test_ui out/test_ui_pages out/test_app out/test_dashboard out/test_live: FLAGS = -fsanitize=address,undefined
