@@ -1,6 +1,6 @@
 # Install on the car
 
-You install two things from one USB stick: first the CIC Plugin Framework (CFW), then this app. `make usb` prepares everything in the `usb/` folder. Git ignores that folder. `make usb-dashboard` fills `usb-dashboard/` instead, with the new page for Monitoring and Session peaks, which has not been in a car yet: read the bench checks first.
+You install two things from one USB stick: first the CIC Plugin Framework (CFW), then this app. `make usb` prepares everything in the `usb/` folder. Git ignores that folder. `make usb-dashboard` fills `usb-dashboard/` instead, with the new page for Live Data and Session peaks, which has not been in a car yet: read the bench checks first.
 
 ## Before you start
 
@@ -56,14 +56,14 @@ The installer writes `CFWINSTALL.TXT` on the stick. It is normal that it lists `
 
 1. With the stick inserted, open **Settings → CFW** and set **Logging** to **On**. The logs are needed if anything goes wrong.
 2. Open **Install and manage apps**.
-3. Select **+ Engine Data Display**. The row shows *Working...* until it finishes.
+3. Select **+ Engine Data**. The row shows *Working...* until it finishes.
 4. Go back and choose **Restart CIC (apply changes)**, then press again to confirm.
 5. After the restart, remove the stick.
 
 ## 4. First test, parked
 
 1. Start the engine and wait until the CIC is ready.
-2. Open **Vehicle information → Engine Data Display**. The menu appears. Push the controller on **Monitoring**.
+2. Open **Vehicle information → Engine Data**. The menu appears. Push the controller on **Live Data**.
 3. Wait up to a minute. The app has to find the engine controller first. The first row says what it is doing:
 
    | First row | Meaning |
@@ -104,8 +104,8 @@ The app only reads. It does not code, clear faults or change settings in the car
 ## Update or remove
 
 - **Update CFW:** insert a stick with the newer CFW, as in step 2. It replaces its files and keeps your apps and their data. Coming from CFW 0.9 it also writes the flash memory once, so do not switch off the ignition.
-- **Update the app:** run `make usb` with a higher `version` in `plugin.ini`, prepare the stick again and insert it. CFW updates installed apps by itself. It does so only when both versions are plain numbers and the one on the stick is higher. For any other version choose **Settings → CFW → Install and manage apps → Engine Data Display → Update to …**, also to go back to an older one.
-- **Remove the app:** **Settings → CFW → Install and manage apps → Engine Data Display → Remove**.
+- **Update the app:** run `make usb` with a higher `version` in `plugin.ini`, prepare the stick again and insert it. CFW updates installed apps by itself. It does so only when both versions are plain numbers and the one on the stick is higher. For any other version choose **Settings → CFW → Install and manage apps → Engine Data → Update to …**, also to go back to an older one.
+- **Remove the app:** **Settings → CFW → Install and manage apps → Engine Data → Remove**.
 - **Remove CFW:** create an empty file `CFW/uninstall` on the stick and insert it. To delete the apps and their data too, also create an empty `CFW/uninstall_apps`. The names have no extension.
 - **The CIC restarts again and again:** this app does not start by itself, so do not open it. Remove it from the CFW menu, or remove CFW as above.
 

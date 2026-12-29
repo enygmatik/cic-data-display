@@ -32,7 +32,7 @@ static void begin(const struct DashboardFrame *frame, const char *engine, unsign
     memset(&ui, 0, sizeof ui);
     ui_identify(&ui, engine, capabilities);
     ui_sample(&ui, frame);
-    open_list("Monitoring");
+    open_list("Live Data");
 }
 
 int main(int argc, char **argv) {
@@ -66,12 +66,12 @@ int main(int argc, char **argv) {
     push(frame.unit == FAHRENHEIT ? "212 " : "100 "); show("maximum chosen");
     push("Minimum"); push(frame.unit == FAHRENHEIT ? "176 " : "80 "); show("all set");
     push("Back"); show("limits set");
-    open_list("Monitoring");
+    open_list("Live Data");
     coolant(72); show("below the minimum");
     coolant(101); show("above the maximum");
     ui_home(&ui); show("above the maximum");
     push("!"); show("after confirming the warning");
-    open_list("Monitoring"); show("after confirming the warning");
+    open_list("Live Data"); show("after confirming the warning");
     ui_suspend(&ui);
     ui.engine = ENGINE_UNKNOWN; ui.link = LINK_NO_ANSWER; ui.capabilities = 0;
     show("the engine does not answer");

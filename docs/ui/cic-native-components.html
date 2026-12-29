@@ -198,7 +198,7 @@ inputResults:()=>({title:'Search',body:dim(field(16,40,448,'VEG_'))+rows(['VEGA 
 toolGauge:()=>({title:'Player',body:dim(tool(0,(x,y)=>`<path d="${GLYPH[0](x,y)}" fill="#fff"/>`)+tool(2,(x,y)=>`<path d="${GLYPH[2](x,y)}" fill="#fff"/>`)+'<rect x="62" y="32" width="1.5" height="150" fill="#56626f"/>'+t(78,60,'Horizonte',17))+tool(1,(x,y)=>`<rect x="${x-13}" y="${y-4}" width="26" height="8" fill="#0d1219" stroke="#8b99aa"/><rect x="${x-12}" y="${y-3}" width="15" height="6" fill="#dbe7f2"/>`,true)}),
 toolGaugeSlide:()=>({title:'Player',body:dim(tool(0,(x,y)=>`<path d="${GLYPH[0](x,y)}" fill="#fff"/>`)+tool(2,(x,y)=>`<path d="${GLYPH[2](x,y)}" fill="#fff"/>`)+'<rect x="62" y="32" width="1.5" height="150" fill="#56626f"/>')+`<rect x="14" y="76" width="250" height="32" fill="#11161d" stroke="${O}" stroke-width="2.5"/><path d="M28 92l8-6v12zM250 92l-8-6v12z" fill="#fff"/>`+bar(48,87,182,.55,'#dbe7f2')}),
 location:()=>({title:'Enter address',body:[['Country','Spain'],['Town','Madrid'],['Street','']].map(([k,v],i)=>{const y=38+i*28;return(i===2?focus(16,y+1,448,25):'')+rule(16,y+27,448)+t(28,y+19,k,16,GREY)+t(150,y+19,v)}).join('')}),
-menu:()=>({title:'Vehicle information',body:rows(['Onboard info','Vehicle status','Engine Data Display','Settings'],2,38)}),
+menu:()=>({title:'Vehicle information',body:rows(['Onboard info','Vehicle status','Engine Data','Settings'],2,38)}),
 };
 function shot(draw,from,what){const d=D[draw](),mark=from==='shot'?"Redrawn from the framework's screenshot":'Sketch, not drawn from a picture';
  return`<svg class="shot" viewBox="0 0 480 204" role="img" aria-label="Preview of ${what}. ${mark}."><rect width="480" height="184" fill="url(#pane)"/>`+

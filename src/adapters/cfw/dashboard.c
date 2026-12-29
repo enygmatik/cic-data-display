@@ -30,14 +30,14 @@ static struct { const char *title; struct Picture pictures[2]; } icons[] = {
 };
 enum { ICONS = sizeof icons / sizeof *icons };
 _Static_assert((int)ICONS == (int)MAX_DASHBOARDS && (int)ICONS == (int)CICFW_DASH_ICONS,
-               "the page has as many icons as Monitoring has categories");
+               "the page has as many icons as Live Data has categories");
 _Static_assert((int)PICTURE_PLACES == (int)CICFW_DASH_PICTURE + 1, "app.h has a place for each picture of the page");
 
 static void note(struct App *app, const char *text) {
     if (app->host->log) app->host->log(app->ctx, text);
 }
 
-/* Session peaks has a gauge and no icons. On Monitoring, red while a reading is above its maximum: the engine for
+/* Session peaks has a gauge and no icons. On Live Data, red while a reading is above its maximum: the engine for
  * any of them, an icon for those of its category. */
 static void choose(const struct App *app, const struct Picture *out[PICTURE_PLACES]) {
     int any = 0;
@@ -70,7 +70,7 @@ int dashboard_open(struct App *app, const char *title) {
     choose(app, now);
     for (int i = 0; app->ui.screen == UI_DASH && i < ui_pages(&app->ui); ++i) {
         if (!now[i]) {
-            note(app, "dashboard: the picture of an icon is missing, Monitoring stays a plain list");
+            note(app, "dashboard: the picture of an icon is missing, Live Data stays a plain list");
             return 0;
         }
         page.icon[i] = (CicFwHmiIconV1){ui_page_title(&app->ui, i), image(now[i])};

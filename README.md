@@ -2,19 +2,19 @@
 
 Live engine data on the screen of a BMW CIC High.
 
-![Monitoring on a diesel: a BMW list with a status row, then coolant, oil, intake, exhaust, boost, lambda and rail pressure](docs/images/dashboard.png)
+![Live Data on a diesel: a BMW list with a status row, then coolant, oil, intake, exhaust, boost, lambda and rail pressure](docs/images/dashboard.png)
 
-A read-only app for the [CIC Plugin Framework](https://github.com/josemalm32/cic-plugin-framework) (CFW). It appears as **Vehicle information → Engine Data Display** and shows what the car's engine controller reports. It does not code, clear faults or change settings in the car.
+A read-only app for the [CIC Plugin Framework](https://github.com/josemalm32/cic-plugin-framework) (CFW). It appears as **Vehicle information → Engine Data** and shows what the car's engine controller reports. It does not code, clear faults or change settings in the car.
 
 Every screen is made of BMW's own elements, which the CIC draws itself. The pictures here come from the [UI demo](docs/ui/ui-demo.html), not from a CIC. The [bench checks](docs/bench.md) list what is still to be confirmed in a car.
 
-**In the works:** a [page with a picture](docs/screens.md#monitoring-with-categories-and-a-picture) for Monitoring and Session peaks, also drawn by the CIC. It needs [our change to CFW](docs/hmi-dashboard.md), and is built and waits for its first test in a car.
+**In the works:** a [page with a picture](docs/screens.md#live-data-with-categories-and-a-picture) for Live Data and Session peaks, also drawn by the CIC. It needs [our change to CFW](docs/hmi-dashboard.md), and is built and waits for its first test in a car.
 
-![Monitoring with three icons, an engine and a list with two columns](docs/images/dashboard-page.png)
+![Live Data with three icons, an engine and a list with two columns](docs/images/dashboard-page.png)
 
 ## What it does
 
-- **Monitoring** shows the readings that tell you how the engine is doing. The app finds the engine and picks seven sensors for it: a diesel, a petrol engine with a turbocharger or one without.
+- **Live Data** shows the readings that tell you how the engine is doing. The app finds the engine and picks seven sensors for it: a diesel, a petrol engine with a turbocharger or one without.
 - **Session peaks** keep the highest value of each reading, until you reset them or the head unit restarts.
 - **Alerts** let you set your own maximum and minimum for a reading. A reading outside its limits is marked *HIGH* or *LOW*, and a warning can appear as the first row of every list.
 - **Service mode** stops the app's engine reader, so an OBD scanner can work without the app in the way.
@@ -22,7 +22,7 @@ Every screen is made of BMW's own elements, which the CIC draws itself. The pict
 <table>
   <tr>
     <td><img src="docs/images/session-peaks.png" alt="Session peaks"><br><sub>Session peaks</sub></td>
-    <td><img src="docs/images/alert-warning.png" alt="A warning in the first row of Monitoring"><br><sub>A reading above your maximum</sub></td>
+    <td><img src="docs/images/alert-warning.png" alt="A warning in the first row of Live Data"><br><sub>A reading above your maximum</sub></td>
   </tr>
   <tr>
     <td><img src="docs/images/alert-setup.png" alt="The limits of coolant"><br><sub>Your limits for coolant</sub></td>

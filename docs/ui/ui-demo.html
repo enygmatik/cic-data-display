@@ -24,7 +24,7 @@ button[aria-pressed=true]{background:#3a4654;border-color:#ff7a2f}button:hover{b
 <nav><b>Reader</b><button data-link="0">Answering</button><button data-link="1">Searching</button><button data-link="2">No diagnosis</button><button data-link="3">No answer</button><button data-link="4">Lost</button><button data-link="5">Not supported</button><button data-link="6">Reader stopped</button></nav>
 <nav><b>Engine</b><button data-engine="diesel">Diesel</button><button data-engine="turbo">Petrol turbo</button><button data-engine="aspirated">Petrol, naturally aspirated</button></nav>
 <nav><b>CIC</b><button data-do="minute">Let a minute pass</button><button data-do="restart">Restart the CIC</button><button data-do="disk" id="disk"></button></nav>
-<nav><b>Jump to</b><button data-go="menu">Menu</button><button data-go="dash">Monitoring</button><button data-go="peaks">Session peaks</button><button data-go="alerts">Alerts</button><button data-go="sensor">Limits of coolant</button><button data-go="values">Values for a maximum</button><button data-go="settings">Settings</button><button data-go="warning">Warning on Monitoring</button><button data-go="warninglist">Warning on another list</button></nav>
+<nav><b>Jump to</b><button data-go="menu">Menu</button><button data-go="dash">Live Data</button><button data-go="peaks">Session peaks</button><button data-go="alerts">Alerts</button><button data-go="sensor">Limits of coolant</button><button data-go="values">Values for a maximum</button><button data-go="settings">Settings</button><button data-go="warning">Warning on Live Data</button><button data-go="warninglist">Warning on another list</button></nav>
 <script>
 /* A copy of the logic in src/core/ui.c. Every screen is one of BMW's own, so only the rows and the pictures are ours. */
 const el=id=>document.getElementById(id);
@@ -52,9 +52,9 @@ const S=[
  {name:"Lambda 2",unit:"",decimals:2,min:0,max:16,value:0.99},
  {name:"Wastegate",unit:"%",decimals:0,min:0,max:100,value:32},
  {name:"Fuel supply",unit:"bar",decimals:2,min:0,max:12,value:5.24}];
-const MENU=['Monitoring','Session peaks','Alerts','Settings'];
+const MENU=['Live Data','Session peaks','Alerts','Settings'];
 const LINKS=['Engine data OK','Finding the engine...','Diagnosis not available','No answer. Ignition on?','Lost. Reconnecting...','Engine not supported','Stopped. Reopen app'];
-/* The first row of Monitoring in two columns. */
+/* The first row of Live Data in two columns. */
 const CELLS=[['Engine data','OK'],['Engine','Searching...'],['Diagnosis','Not available'],['Ignition on?','No answer'],['Lost','Reconnecting'],['Engine','Not supported'],['Reopen app','Stopped']];
 const GROUPS={
  diesel:[['Engine',7,['Coolant','Oil','Intake','Exhaust','Boost','Lambda 1','Rail']],['Air and fuel',6,['Manifold','Target MAP','Target rail','Airflow','Injection']],['Filter',6,['DPF inlet','DPF delta','Soot','Ash','Regeneration','Since regen']]],
@@ -116,11 +116,11 @@ function openValues(min){const low=whole(sensor,sensor.min),high=whole(sensor,se
  lower(Math.floor(VALUES/2))}
 /* A row: t is its text, a what a push does. */
 function rows(){
- if(mode==='exit')return[{t:'Onboard info'},{t:'Engine Data Display',a:()=>go('menu')}];
+ if(mode==='exit')return[{t:'Onboard info'},{t:'Engine Data',a:()=>go('menu')}];
  const w=warned(),warn=w?[{t:`! ${w.name} ${fmt(w,val(w))}, limit ${fmt(w,limits[w.name].max)}`,a:()=>{acked[w.name]=true}}]:[];
  const now=pages()[mode==='dash'?page:0],next=()=>{page=(page+1)%pages().length},more=pages().length>1&&cfw!=='ours'?[{t:'Next page: '+pages()[(page+1)%pages().length].title,a:next}]:[];
  const back={t:'Back to Alerts',a:()=>go('alerts')},l=limits[sensor.name];
- /* The first row of Monitoring is always there, so a warning does not move the readings. */
+ /* The first row of Live Data is always there, so a warning does not move the readings. */
  /* On our page a row has two columns, l and v. */
  if(barred())return[w?{l:'! '+w.name+level(w),v:fmt(w,val(w)),a:warn[0].a}:{l:CELLS[link][0],v:CELLS[link][1]},...now.list.map(s=>({l:s.name+level(s),v:fmt(s,val(s))}))].map(x=>({t:x.l+'\t'+x.v,...x}));
  if(mode==='dash')return[warn[0]??{t:LINKS[link]},...now.list.map(s=>({t:s.name+': '+fmt(s,val(s))+level(s)})),...more];
@@ -141,7 +141,7 @@ function setLimit(v){const l=limits[sensor.name];l[minimum?'min':'max']=v;acked[
 /* A BMW popup. The app cannot open a list while the CIC closes it, so Turn off ends on the menu. */
 const QUESTION=[{t:'Service mode is on. Turn it off?'},{t:'Turn off',a:()=>setService(false)},{t:'Keep on',a(){}}];
 const list=()=>asking?QUESTION:rows();
-const title=()=>asking?'Service mode':{exit:'Vehicle information',menu:'Engine Data Display',dash:pages()[page].title,peaks:'Session peaks',alerts:'Alerts',sensor:sensor.name,values:sensor.name+(minimum?' minimum':' maximum'),settings:'Settings'}[mode];
+const title=()=>asking?'Service mode':{exit:'Vehicle information',menu:'Engine Data',dash:pages()[page].title,peaks:'Session peaks',alerts:'Alerts',sensor:sensor.name,values:sensor.name+(minimum?' minimum':' maximum'),settings:'Settings'}[mode];
 const moves=()=>!['dash','exit'].includes(mode);
 const selectFirst=()=>{focus=moves()&&warned()?1:0};
 function go(m){mode=m;bar=-1;idle=m==='exit'&&idle;selectFirst()}
@@ -206,11 +206,11 @@ function panel(){let rings='';for(let i=0;i<19;i++)rings+=`<ellipse cx="150" cy=
  <path transform="translate(${-D})" d="M362 -4Q440 240 378 484" fill="none" stroke="url(#arc)" stroke-width="9"/>${body(list())}${dashboard()}${KNOB()}`}
 function describe(){
  if(asking)return['Service mode','A BMW popup. Back keeps service mode on. After Turn off you are on the menu again: choose the screen once more.'];
- return{exit:['BMW menu','You left the app. Push on Engine Data Display to open it again.'],
+ return{exit:['BMW menu','You left the app. Push on Engine Data to open it again.'],
  menu:['Main menu','Push opens a section, Back leaves the app. A reading above your maximum shows as the first row of every list. Push that row to confirm it.'],
- dash:['Monitoring: '+title(),'The sensors that matter for this engine, updated at most once a second. The first row says whether there is engine data, or shows a warning: push confirms it. HIGH and LOW mark a reading outside your limits.'+(cfw==='ours'?' Tilt left to reach the icons, turn to choose one and push to open that category. An icon and the engine are red while a reading is above your maximum.':'')],
- peaks:['Session peaks','Highest values since the CIC started, for the same sensors as Monitoring. The last row resets them at once.'],
- alerts:['Alerts','The sensors on Monitoring with your limits. Push a sensor to set them. Limits stay after a restart.'],
+ dash:['Live Data: '+title(),'The sensors that matter for this engine, updated at most once a second. The first row says whether there is engine data, or shows a warning: push confirms it. HIGH and LOW mark a reading outside your limits.'+(cfw==='ours'?' Tilt left to reach the icons, turn to choose one and push to open that category. An icon and the engine are red while a reading is above your maximum.':'')],
+ peaks:['Session peaks','Highest values since the CIC started, for the same sensors as Live Data. The last row resets them at once.'],
+ alerts:['Alerts','The sensors on Live Data with your limits. Push a sensor to set them. Limits stay after a restart.'],
  sensor:['Limits: '+title(),'Push Maximum or Minimum to choose a value. A reading above its maximum warns, one below its minimum is only marked. Back on the controller leads to the main menu from every list, because CFW does it that way. The last row leads to Alerts.'],
  values:['Values: '+title(),'Push a value to set it at once. Values that would put the minimum at or above the maximum are not offered.'],
  settings:['Settings','Push switches service mode. While it is on, the app sends nothing to the car, and this stays so after a restart.']}[mode]}

@@ -59,7 +59,7 @@ A port is a header of functions, whose implementation is chosen when the module 
 
 | Adapter | Talks to | Files |
 | --- | --- | --- |
-| `adapters/cfw` | CFW: its callbacks, lists, the page of Monitoring and popups | `module.c` has the callbacks. `dashboard.c` opens Monitoring on the page with categories and a picture, if CFW has it. `session.c` has the worker that runs the engine reader, refreshes the open list, and keeps Service mode and the alert limits in the app's data folder. `app.h` is private to the folder |
+| `adapters/cfw` | CFW: its callbacks, lists, the page of Live Data and popups | `module.c` has the callbacks. `dashboard.c` opens Live Data on the page with categories and a picture, if CFW has it. `session.c` has the worker that runs the engine reader, refreshes the open list, and keeps Service mode and the alert limits in the app's data folder. `app.h` is private to the folder |
 | `adapters/reader` | The engine reader, a child process, over a local socket | `live.c` starts it and tells it what to read. `telemetry.c` checks its readings and calculates boost |
 | `adapters/os` | The operating system | `os.c` |
 
@@ -67,9 +67,9 @@ One lock guards everything in `struct App` that changes after `start`. What `sta
 
 ### The page with categories
 
-`dashboard.c` opens Monitoring and Session peaks on [`hmi_dashboard`](hmi-dashboard.md) when CFW offers it. Session peaks has a gauge and no icons. If CFW does not have the page, does not offer it where the app was opened, or refuses it, both are plain lists. The app itself calls no function of BMW: that is CFW's part.
+`dashboard.c` opens Live Data and Session peaks on [`hmi_dashboard`](hmi-dashboard.md) when CFW offers it. Session peaks has a gauge and no icons. If CFW does not have the page, does not offer it where the app was opened, or refuses it, both are plain lists. The app itself calls no function of BMW: that is CFW's part.
 
-`ui.table` says that the open screen is on that page. `ui_rows` then puts a tab between the name and the value. `ui.categories` says that this CFW has the page at all. The core then has all pages of the engine type instead of `PAGES_SHOWN`, also where Monitoring is a plain list, so that a limit is not dropped because the app was opened from another menu.
+`ui.table` says that the open screen is on that page. `ui_rows` then puts a tab between the name and the value. `ui.categories` says that this CFW has the page at all. The core then has all pages of the engine type instead of `PAGES_SHOWN`, also where Live Data is a plain list, so that a limit is not dropped because the app was opened from another menu.
 
 The pictures in `assets/` are our own. The app reads them on its worker, and sends one from `rows` only when it is another one than before. A picture that is due asks for a refresh like a changed row does. BMW's pictures must never be checked in or put on a stick: the app is to read them in the car.
 
@@ -79,7 +79,7 @@ With the `CFW.so` of a released CFW, the app does not hear that the page was cov
 
 CFW sends a whole list to the CIC on every refresh. The worker therefore composes the rows after each reading, compares them with the rows CFW has, and asks for a refresh only when they differ, at most once a second. A change that comes too early is sent when the second has passed, also when no reading follows it. Only the worker asks for these refreshes: a call of `rows` from any other thread counts as the driver opening the app.
 
-A warning adds a row on every list except Monitoring, which has a status row for it. When a refresh adds or removes a row, pushes do not count for a second, so that one meant for the row before does not hit another.
+A warning adds a row on every list except Live Data, which has a status row for it. When a refresh adds or removes a row, pushes do not count for a second, so that one meant for the row before does not hit another.
 
 The module is built with hidden visibility and exports one function, `cicfw_module_query`.
 

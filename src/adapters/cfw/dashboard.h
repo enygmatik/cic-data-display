@@ -1,6 +1,6 @@
 #ifndef CIC_DASHBOARD_H
 #define CIC_DASHBOARD_H
-/* Monitoring and Session peaks on hmi_dashboard: a picture and a list with two columns, and on Monitoring an icon
+/* Live Data and Session peaks on hmi_dashboard: a picture and a list with two columns, and on Live Data an icon
  * for each category. It needs our change to CFW, cfw/hmi_dashboard.patch. Without it, both are plain lists. */
 #include <cicfw/module.h>
 struct App;

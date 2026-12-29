@@ -47,7 +47,7 @@ struct App {
     char units[64];
     int reported;                           /* CFW said that the open list is in front, so it also says when it is not */
     uint32_t used_at;                       /* the last push */
-    const void *shown[PICTURE_PLACES];      /* the pictures on the open page of Monitoring */
+    const void *shown[PICTURE_PLACES];      /* the pictures on the open page of Live Data */
     char pictures[3][240];
     int pictures_noted;
 };

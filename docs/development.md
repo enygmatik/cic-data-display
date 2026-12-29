@@ -13,7 +13,7 @@ This needs Docker with Linux ARM64 support. `make usb` tests and builds the app,
 
 The [installation guide](install.md) continues from there. `make usb` copies it to the stick as `INSTALL.md`, so it must read well without the other documents.
 
-`make usb-dashboard` fills `usb-dashboard/` with the same app and a CFW that has [our change](dependencies.md#our-change-to-cfw). Only there do Monitoring and Session peaks have a picture and two columns, and Monitoring its icons.
+`make usb-dashboard` fills `usb-dashboard/` with the same app and a CFW that has [our change](dependencies.md#our-change-to-cfw). Only there do Live Data and Session peaks have a picture and two columns, and Live Data its icons.
 
 CFW updates an app by itself only when both versions are plain numbers and the new one is higher, so the version in `plugin.ini` is three plain numbers. Raise it when you put another build on the car. Both sticks of one build have the same app and the same version, and only CFW's files differ.
 
@@ -64,6 +64,6 @@ A release holds the source code, which GitHub adds by itself, and the stick file
 make usb                                        # tests, then builds usb/ from the current commit
 V=$(sed -n 's/^version=//p' plugin.ini)
 (cd usb && zip -q -r -X "../out/cic-data-display-$V-usb.zip" . -x '*.DS_Store')
-git tag -a "v$V" -m "Engine Data Display $V" && git push origin "v$V"
-gh release create "v$V" "out/cic-data-display-$V-usb.zip" --verify-tag --title "Engine Data Display $V" --notes "..."
+git tag -a "v$V" -m "Engine Data $V" && git push origin "v$V"
+gh release create "v$V" "out/cic-data-display-$V-usb.zip" --verify-tag --title "Engine Data $V" --notes "..."
 ```

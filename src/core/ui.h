@@ -37,8 +37,8 @@ struct Ui {
     int has_reset;
     int service;
     int reading;
-    int categories;     /* this CFW has a page with icons, so Monitoring has all pages of the engine */
-    int table;          /* Monitoring or Session peaks is open on that page: a tab in a row starts the second column */
+    int categories;     /* this CFW has a page with icons, so Live Data has all pages of the engine */
+    int table;          /* Live Data or Session peaks is open on that page: a tab in a row starts the second column */
 };
 
 void ui_new_session(struct Ui *);
@@ -50,7 +50,7 @@ int ui_list(const struct Ui *);         /* a list of its own is open, not the me
 void ui_title(const struct Ui *, char title[ROW_MAX]);
 int ui_rows(struct Ui *, char rows[][ROW_MAX], int max);
 void ui_select(struct Ui *, int row, uint32_t now);
-void ui_category(struct Ui *, int page);     /* the page behind an icon of Monitoring */
+void ui_category(struct Ui *, int page);     /* the page behind an icon of Live Data */
 void ui_answer(struct Ui *, int off);
 unsigned ui_requested(const struct Ui *);
 

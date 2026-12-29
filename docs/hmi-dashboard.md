@@ -2,9 +2,9 @@
 
 A page for CFW made of BMW's own elements: up to three icons, a picture and a list with up to four columns. Any app can use it and choose the parts it needs. `hmi_page`, `hmi_screen` and the apps that use them stay as they are.
 
-It is written as a change to CFW 0.12.4, [`cfw/hmi_dashboard.patch`](../cfw/hmi_dashboard.patch), with its tests, examples and guide, ready to be proposed to the author. The author can change every name and number. **It has not run in a car yet.** The [bench checks](bench.md#monitoring-with-icons-and-a-picture) say what to look at.
+It is written as a change to CFW 0.12.4, [`cfw/hmi_dashboard.patch`](../cfw/hmi_dashboard.patch), with its tests, examples and guide, ready to be proposed to the author. The author can change every name and number. **It has not run in a car yet.** The [bench checks](bench.md#live-data-with-icons-and-a-picture) say what to look at.
 
-![Monitoring with three icons, an engine and a list with two columns](images/dashboard-page.png)
+![Live Data with three icons, an engine and a list with two columns](images/dashboard-page.png)
 
 ## Which elements of BMW it uses
 

@@ -10,7 +10,7 @@ extern volatile unsigned test_mask;
 #define DASH_LIST (native && !strcmp(title, "Engine") && count == 8 && !strcmp(list[0], "Engine data OK"))
 #define PEAKS_LIST (native && !strcmp(title, "Session peaks") && count == 8 && !strcmp(list[7], "Reset peaks"))
 
-#define MENU_ROWS (!native && count == 4 && !strcmp(list[0], "Monitoring"))
+#define MENU_ROWS (!native && count == 4 && !strcmp(list[0], "Live Data"))
 #define BASIC (CICFW_HOST_CAP_KEY | CICFW_HOST_CAP_VISIBILITY)
 #define COMPLETE (BASIC | CICFW_HOST_CAP_HMI_SCREEN | CICFW_HOST_CAP_HMI_POPUP)
 #define SERVICE_ON "Service mode: On. Engine reading is stopped"
@@ -66,7 +66,7 @@ static void reload(const char *path, const char *text) {
 }
 static void wait_ms(int ms) { for (int i = 0; i < ms / 10; ++i) tick(); }
 
-/* Monitoring is a list of CFW that follows the readings. */
+/* Live Data is a list of CFW that follows the readings. */
 static void live_list(void) {
     choose_row(0); assert(native && !strcmp(title, "Engine") && !*note);
     eventually(DASH_LIST);
@@ -131,7 +131,7 @@ static void settling(void) {
     test_boost = 171; eventually(WARNS); wait_ms(400); choose_row(5); assert(!strcmp(title, "Coolant maximum"));
     wait_ms(700); choose_row(5); assert(!strcmp(title, "Coolant") && WARNS && strcmp(list[1], "Maximum: Off"));
     choose_row(1); choose("Off"); assert(!strcmp(list[1], "Maximum: Off"));
-    /* The menu moves too. Monitoring does not: its first row is always there. */
+    /* The menu moves too. Live Data does not: its first row is always there. */
     test_boost = 84; back_list(); eventually(MENU_ROWS); wait_ms(1100);
     test_boost = 171; eventually(WARNS); choose_row(2); assert(!native); wait_ms(1100);
     choose_row(1); eventually(native && WARNS && count == 8); test_boost = 84; eventually(DASH_LIST);

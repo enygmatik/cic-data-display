@@ -29,20 +29,20 @@ const status = pattern => assert.match(parts.status.textContent, pattern);
 /* Turns to the row with this text and pushes it. */
 const choose = text => {shows(text); up(60); down(rows().indexOf(text)); push()};
 const names = () => rows().filter(t => t.includes(': ') && !t.startsWith('!')).map(t => t.split(':')[0]).join(',');
-const DASH = 'Monitoring: Engine', PEAKS = 'Session peaks', LIMITS = 'Limits: Coolant', OK = 'Engine data OK';
+const DASH = 'Live Data: Engine', PEAKS = 'Session peaks', LIMITS = 'Limits: Coolant', OK = 'Engine data OK';
 const HOT = '! Coolant 101 °C, limit 100 °C';
 
 // The page with icons, a picture and two columns, on a CFW with our change.
 const left = () => key('ArrowLeft'), right = () => key('ArrowRight'), drawn = name => parts.screen.innerHTML.includes(`assets/${name}.png`);
 const cells = text => rows().filter(t => t.includes(text)).map(t => t.split('\t'));
-at('Main menu'); push(); at('Monitoring: Engine'); assert.deepEqual(cells('Engine data'), [['Engine data', 'OK']]); assert.equal(rows().length, 8);
+at('Main menu'); push(); at('Live Data: Engine'); assert.deepEqual(cells('Engine data'), [['Engine data', 'OK']]); assert.equal(rows().length, 8);
 assert.deepEqual(cells('Boost'), [['Boost', '0.84 bar']]); hides('Next page: Air and fuel');
 for (const name of ['engine-normal', 'icon-engine', 'icon-air', 'icon-filter']) assert(drawn(name) && fs.existsSync(path.join(root, `assets/${name}.png`)), name);
-left(); down(1); push(); at('Monitoring: Air and fuel'); assert.deepEqual(cells('Manifold'), [['Manifold', '1840 hPa']]); shows('Engine data\tOK');
+left(); down(1); push(); at('Live Data: Air and fuel'); assert.deepEqual(cells('Manifold'), [['Manifold', '1840 hPa']]); shows('Engine data\tOK');
 press('temp', '101'); shows('! Coolant HIGH\t101 °C'); assert(drawn('icon-engine-red') && drawn('engine-red') && drawn('icon-air') && !drawn('icon-air-red'));
 right(); push(); shows('Engine data\tOK'); assert(drawn('engine-red')); press('temp', '92'); assert(drawn('engine-normal') && drawn('icon-engine'));
-left(); down(5); push(); at('Monitoring: Filter'); assert.equal(rows().length, 7); press('link', '3'); shows('Ignition on?\tNo answer'); press('link', '0');
-back(); at('Main menu'); push(); at('Monitoring: Engine'); left(); right(); down(1); push(); at('Monitoring: Engine');
+left(); down(5); push(); at('Live Data: Filter'); assert.equal(rows().length, 7); press('link', '3'); shows('Ignition on?\tNo answer'); press('link', '0');
+back(); at('Main menu'); push(); at('Live Data: Engine'); left(); right(); down(1); push(); at('Live Data: Engine');
 press('go', 'peaks'); assert.equal(rows().length, 8); assert(drawn('gauge') && !drawn('icon-engine') && !drawn('engine-normal')); assert.deepEqual(cells('Exhaust'), [['Exhaust', '612 °C']]);
 press('temp', '101'); shows('! Coolant HIGH\t101 °C'); shows('Coolant\t101 °C'); wait(1000); assert(drawn('gauge')); press('temp', '92'); wait(1000);
 left(); choose('Reset peaks'); at('Session peaks'); shows('Exhaust\t328 °C');
@@ -54,12 +54,12 @@ assert.deepEqual([...links.matchAll(/"([^"]*)"/g)].map(m => m[1]), columns);
 
 // Everything below is the app on a released CFW, where every screen is a list.
 press('cfw', 'released'); press('go', 'menu');
-at('Main menu'); assert.deepEqual(rows(), ['Monitoring', 'Session peaks', 'Alerts', 'Settings']);
+at('Main menu'); assert.deepEqual(rows(), ['Live Data', 'Session peaks', 'Alerts', 'Settings']);
 push(); at(DASH); shows(OK); assert.equal(rows().length, 8); down(1); push(); at(DASH); up(2); push(); at(DASH); back(); at('Main menu');
 back(); at('BMW menu'); push(); at('Main menu');
-assert(parts.screen.innerHTML.includes('>Monitoring</text>'));
+assert(parts.screen.innerHTML.includes('>Live Data</text>'));
 
-// A warning takes the first row of Monitoring. Push confirms it and nothing moves, so there is no pause.
+// A warning takes the first row of Live Data. Push confirms it and nothing moves, so there is no pause.
 push(); press('temp', '101'); at(DASH); shows(HOT); shows('Coolant: 101 °C HIGH'); hides(OK); assert.equal(rows().length, 8);
 down(1); push(); shows(HOT); up(1); push(); at(DASH); shows(OK); shows('Coolant: 101 °C HIGH');
 press('temp', '101'); shows(OK); press('temp', '92'); shows('Coolant: 92 °C'); press('temp', '101'); shows(HOT);

@@ -143,7 +143,7 @@ static const char *link_text(const struct Ui *ui) {
 }
 
 static const struct { const char *name; int screen, reads_engine; } menu[MENU_ROWS] = {
-    {"Monitoring", UI_DASH, 1}, {"Session peaks", UI_PEAKS, 1}, {"Alerts", UI_ALERTS, 1}, {"Settings", UI_SETTINGS, 0}};
+    {"Live Data", UI_DASH, 1}, {"Session peaks", UI_PEAKS, 1}, {"Alerts", UI_ALERTS, 1}, {"Settings", UI_SETTINGS, 0}};
 
 static void show(struct Ui *ui, int screen) {
     ui->screen = screen;
@@ -155,7 +155,7 @@ void ui_home(struct Ui *ui) {
     ui->asking = ui->table = 0;
 }
 
-/* The limits of sensors that Monitoring does not show go. */
+/* The limits of sensors that Live Data does not show go. */
 static void drop_limits(struct Ui *ui) {
     int list[SENSOR_COUNT];
     unsigned char kept[SENSOR_COUNT] = {0};
@@ -293,7 +293,7 @@ static int limits(char *out, int pos, const struct Ui *ui, int i) {
     return pos;
 }
 
-/* The first row of Monitoring is always there, so that a warning does not move the readings. */
+/* The first row of Live Data is always there, so that a warning does not move the readings. */
 static int readings(const struct Ui *ui, char rows[][ROW_MAX], int n, int max) {
     const struct DashboardFrame *f = ui->screen == UI_PEAKS ? &ui->peaks : &ui->now;
     int list[MAX_PLACES], places = ui_places(ui, ui->page, list);
@@ -312,7 +312,7 @@ static int readings(const struct Ui *ui, char rows[][ROW_MAX], int n, int max) {
     return n;
 }
 
-/* Monitoring and Session peaks in two columns, with a tab between them. The mark is beside the name, so that
+/* Live Data and Session peaks in two columns, with a tab between them. The mark is beside the name, so that
  * the values line up. The rows are those of readings(), so a push means the same. */
 static int table(const struct Ui *ui, char rows[][ROW_MAX]) {
     static const char *const links[] = {
@@ -456,7 +456,7 @@ static void select_value(struct Ui *ui, int row) {
 void ui_select(struct Ui *ui, int row, uint32_t now) {
     if (ui->asking) return;
     if (ui->menu_alert || ui->screen == UI_DASH) {
-        /* The warning, or the status of Monitoring. The row can be older than the reading. */
+        /* The warning, or the status of Live Data. The row can be older than the reading. */
         int i = ui->menu_alert - 1;
         if (!row && i >= 0 && pending(ui, i)) ui->acknowledged[i] = 1;
         if (row-- <= 0) return;

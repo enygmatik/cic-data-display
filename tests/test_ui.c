@@ -87,7 +87,7 @@ static void navigation(void) {
     fresh();
     at(UI_DASH); assert(titled("Engine"));
     menu(); at(UI_MENU);
-    assert(!strcmp(row(0), "Monitoring") && !strcmp(row(1), "Session peaks") && !strcmp(row(2), "Alerts") && !strcmp(row(3), "Settings") && !*row(4));
+    assert(!strcmp(row(0), "Live Data") && !strcmp(row(1), "Session peaks") && !strcmp(row(2), "Alerts") && !strcmp(row(3), "Settings") && !*row(4));
     push(9); push(-1); at(UI_MENU);
     push(1); at(UI_PEAKS); assert(titled("Session peaks")); menu();
     push(2); at(UI_ALERTS); assert(titled("Alerts"));

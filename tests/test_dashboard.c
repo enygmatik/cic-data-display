@@ -1,4 +1,4 @@
-/* Monitoring on the page with icons, a picture and two columns, and what is left without that page. */
+/* Live Data on the page with icons, a picture and two columns, and what is left without that page. */
 #include "host/cfw.h"
 
 #define COMPLETE (CICFW_HOST_CAP_KEY | CICFW_HOST_CAP_VISIBILITY | CICFW_HOST_CAP_HMI_SCREEN | CICFW_HOST_CAP_HMI_POPUP)
@@ -56,7 +56,7 @@ static void on_the_page(void) {
     push_icon(1); assert(on_page && !strcmp(title, "Air and fuel") && !strncmp(list[1], "Manifold\t", 9));
     push_icon(2); assert(!strcmp(title, "Filter") && !strncmp(list[1], "DPF inlet\t", 10) && count == 7 && row_is(0, "Engine data\tOK"));
     push_icon(2); assert(!strcmp(title, "Filter") && count == 7);
-    back_list(); assert(!strcmp(list[0], "Monitoring"));
+    back_list(); assert(!strcmp(list[0], "Live Data"));
     choose_row(0); assert(!strcmp(title, "Engine"));                             /* always the first one from the menu */
     /* Session peaks has a gauge and no icons. The other screens stay plain lists. */
     back_list(); choose_row(1); assert(on_page && !strcmp(title, "Session peaks") && !strcmp(names, "||") && is(3, "gauge"));

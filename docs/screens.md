@@ -7,18 +7,18 @@ Every screen is made of BMW's own elements, drawn by the CIC: lists, a question 
 | Screen | BMW element | Planned |
 | --- | --- | --- |
 | The app's menu | CFW's menu of the app | Stays |
-| Monitoring | [Page with categories and a picture](#monitoring-with-categories-and-a-picture) (`hmi_dashboard`), or a list screen (`hmi_screen`) on a released CFW | BMW's own picture of your car |
+| Live Data | [Page with categories and a picture](#live-data-with-categories-and-a-picture) (`hmi_dashboard`), or a list screen (`hmi_screen`) on a released CFW | BMW's own picture of your car |
 | Session peaks | The same page with a gauge and no icons (`hmi_dashboard`), or a list screen (`hmi_screen`) on a released CFW | Stays |
 | Alerts and its lists, Settings | List screen (`hmi_screen`) | Stays |
 | The question about Service mode | Question window (`hmi_popup`) | Stays |
 
-The app opens on its menu: **Monitoring**, **Session peaks**, **Alerts** and **Settings**.
+The app opens on its menu: **Live Data**, **Session peaks**, **Alerts** and **Settings**.
 
-## Monitoring
+## Live Data
 
-![Monitoring on a diesel](images/dashboard.png)
+![Live Data on a diesel](images/dashboard.png)
 
-**Monitoring** shows the seven readings that tell you how the engine is doing. You do not choose them: the app finds the engine and uses the group for its type. Values change by themselves, at most once a second.
+**Live Data** shows the seven readings that tell you how the engine is doing. You do not choose them: the app finds the engine and uses the group for its type. Values change by themselves, at most once a second.
 
 | Diesel | Petrol turbo | Petrol, naturally aspirated |
 | --- | --- | --- |
@@ -39,11 +39,11 @@ The app opens on its menu: **Monitoring**, **Session peaks**, **Alerts** and **S
 
 The app has more sensors, such as soot and target pressures. They only appear on the page with categories, below. Without it they are neither shown nor read.
 
-### Monitoring with categories and a picture
+### Live Data with categories and a picture
 
-![Monitoring with three icons, an engine and a list with two columns](images/dashboard-page.png)
+![Live Data with three icons, an engine and a list with two columns](images/dashboard-page.png)
 
-With [our change to CFW](dependencies.md#our-change-to-cfw), Monitoring opens on a wider BMW page. The CIC draws all of it. **It has not been in a car yet**, so the picture is a sketch.
+With [our change to CFW](dependencies.md#our-change-to-cfw), Live Data opens on a wider BMW page. The CIC draws all of it. **It has not been in a car yet**, so the picture is a sketch.
 
 - **Categories:** *Engine*, *Air and fuel* and *Filter* on a diesel, *Engine* and *Air and fuel* on a petrol engine. Tilt the controller to the icons, turn to choose one and push. The title says which category is open.
 - **Icons** are white, and red while a reading of the category is above its maximum. If the app opens before it knows your engine, the third icon can stay until you push an icon.
@@ -53,13 +53,13 @@ With [our change to CFW](dependencies.md#our-change-to-cfw), Monitoring opens on
 
 ![A warning while Air and fuel is open: the engine and the icon of its category are red](images/dashboard-page-warning.png)
 
-Open the app from **Vehicle information**. From the menu of CFW, Monitoring is a plain list, and its last row leads to the next category.
+Open the app from **Vehicle information**. From the menu of CFW, Live Data is a plain list, and its last row leads to the next category.
 
 ## Session peaks
 
 ![Session peaks with a gauge beside the list](images/session-peaks-page.png)
 
-**Session peaks** shows the highest value of each sensor on Monitoring. The last row, **Reset peaks**, resets them at once. Peaks last until the head unit restarts. The gauge is a fixed picture: it does not move with the values.
+**Session peaks** shows the highest value of each sensor on Live Data. The last row, **Reset peaks**, resets them at once. Peaks last until the head unit restarts. The gauge is a fixed picture: it does not move with the values.
 
 On a released CFW it is a plain list:
 
@@ -67,7 +67,7 @@ On a released CFW it is a plain list:
 
 ## Alerts
 
-**Alerts** lists the sensors on Monitoring that your engine provides, with their limits. Push a sensor to set them:
+**Alerts** lists the sensors on Live Data that your engine provides, with their limits. Push a sensor to set them:
 
 ![The limits of coolant](images/alert-setup.png)
 
@@ -78,22 +78,22 @@ On a released CFW it is a plain list:
 
 ![Choosing a maximum for coolant](images/alert-values.png)
 
-All limits start off. They are your own choices, not vehicle recommendations. They are still set after the head unit restarts. If a limit cannot be saved, the menu says *Alerts could not be saved*, and the limit works until the head unit restarts. A limit is dropped, for good, if a different engine is found for which Monitoring does not show that sensor.
+All limits start off. They are your own choices, not vehicle recommendations. They are still set after the head unit restarts. If a limit cannot be saved, the menu says *Alerts could not be saved*, and the limit works until the head unit restarts. A limit is dropped, for good, if a different engine is found for which Live Data does not show that sensor.
 
 ### Warnings
 
-![A warning on Monitoring](images/alert-warning.png)
+![A warning on Live Data](images/alert-warning.png)
 
 A reading above its maximum is the first row of whichever list of the app is open, with the live value and your limit. Push that row to confirm it. The warning returns only after the reading has dropped to the maximum or lower and risen again. One that you confirmed appears again after a restart if the reading is still above its maximum.
 
-Except on Monitoring, a warning moves the rows below it. For a second after it appears or goes away a push does nothing, so that you do not hit a row you did not mean.
+Except on Live Data, a warning moves the rows below it. For a second after it appears or goes away a push does nothing, so that you do not hit a row you did not mean.
 
 ## Settings and Service mode
 
-**Settings → Service mode** stops the engine reader completely, so an OBD scanner can work without this app in the way. It stays on after a restart. While it is on, **Monitoring**, **Session peaks** and **Alerts** only ask whether to turn it off. After **Turn off** you are on the menu again and choose the screen once more.
+**Settings → Service mode** stops the engine reader completely, so an OBD scanner can work without this app in the way. It stays on after a restart. While it is on, **Live Data**, **Session peaks** and **Alerts** only ask whether to turn it off. After **Turn off** you are on the menu again and choose the screen once more.
 
 ## When the engine is read
 
-The app reads the engine for as long as one of its lists is open, and for up to a minute after its menu opens, so that a warning can appear there. On Monitoring and Session peaks with a picture it stops half an hour after your last push, and the first row then says *Reopen app* and *Stopped*: push an icon to go on, or open the screen again. Reading then stops until you open a list or the menu again.
+The app reads the engine for as long as one of its lists is open, and for up to a minute after its menu opens, so that a warning can appear there. On Live Data and Session peaks with a picture it stops half an hour after your last push, and the first row then says *Reopen app* and *Stopped*: push an icon to go on, or open the screen again. Reading then stops until you open a list or the menu again.
 
 The pictures on this page come from the [UI demo](ui/ui-demo.html), with test values. They are not from a CIC. See [development](development.md#ui-demo) to try it yourself.
