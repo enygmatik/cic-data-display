@@ -27,8 +27,6 @@ make test preview
 
 `make preview` prints every list of the app as text, by the same C code as the head unit, in Celsius and Fahrenheit. The numbers are fixed test values from `tests/`, which are not part of the app.
 
-`make snapshot` prints Monitoring and Session peaks of a recorded session, see [vehicle data](vehicle-data.md#inspect-a-recorded-session).
-
 ## UI demo
 
 Open [`docs/ui/ui-demo.html`](ui/ui-demo.html) in a browser to try the app without a car: the controller, alerts, missing engine data, Service mode, the one-minute limit and a restart of the CIC. The look of the list is a sketch. The rows and what a push does are those of the app. It is a separate copy of the logic, in JavaScript, so change it together with the app. New ideas can be tried there first. Its **Engine** buttons switch between the three engine types. The pictures in `docs/images/` are taken from it: replace them when a screen changes. Its **CFW** buttons switch between a CFW with [our page](hmi-dashboard.md) and a released one. The pictures in `assets/` are those the app sends to the CIC: the engine and the gauge are 290 × 300, an icon 50 × 50.
@@ -49,8 +47,6 @@ The source in `src/` is described in the [architecture](architecture.md).
 | `toolchain.py`, `compile.sh` | The build for the CIC inside the pinned compiler image |
 | `compile-cfw.sh` | The build of CFW's main program with our change |
 | `live_build.py` | `make usb` and `make usb-dashboard`: builds and fills `usb/` or `usb-dashboard/` |
-| `preview.py` | `make preview` and `make snapshot`: the lists as text |
-| `snapshot.py`, `engines.py` | Reads a recorded session, and the offline list of engine controllers |
 
 `tests/` has the tests, and in `tests/host/` the stand-ins for the CFW runtime and the engine reader that let the app run on a computer. They are compiled with the pinned headers of CFW and of the reader.
 

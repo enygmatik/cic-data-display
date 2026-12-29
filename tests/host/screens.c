@@ -1,4 +1,4 @@
-/* Prints the lists of the app as text, with test values or those of a recorded session. */
+/* Prints the lists of the app as text, with test values. */
 #include "values.h"
 #include "core/ui.h"
 #include <stdio.h>
@@ -28,16 +28,6 @@ static void coolant(int value) {
     f.sensors[COOLANT_C].value = value;
     ui_sample(&ui, &f);
 }
-static int load(const char *path, struct DashboardFrame *f) {
-    FILE *in = fopen(path, "r");
-    int sensor, value, got = EOF;
-    while (in && (got = fscanf(in, "%d %d", &sensor, &value)) == 2) {
-        if (sensor < 0 || sensor >= SENSOR_COUNT || value < -100000 || value > 100000) return -1;
-        f->sensors[sensor] = (struct Reading){value, 1, 0};
-    }
-    if (in) fclose(in);
-    return in && got == EOF ? 0 : -1;
-}
 static void begin(const struct DashboardFrame *frame, const char *engine, unsigned capabilities) {
     memset(&ui, 0, sizeof ui);
     ui_identify(&ui, engine, capabilities);
@@ -46,22 +36,11 @@ static void begin(const struct DashboardFrame *frame, const char *engine, unsign
 }
 
 int main(int argc, char **argv) {
-    const char *engine = NULL;
     struct DashboardFrame frame;
     memset(&frame, 0, sizeof frame);
-    if (argc > 1 && !strcmp(argv[1], "--fahrenheit")) { frame.unit = FAHRENHEIT; --argc; ++argv; }
-    if (argc > 2 && !strcmp(argv[1], "--engine")) { engine = argv[2]; argc -= 2; argv += 2; }
-    if (argc != 1 && argc != 3) return 2;
-    if (argc == 3) {
-        if (load(argv[2], &frame)) return 2;
-        begin(&frame, engine ? engine : "DDE", ~0u);
-        memset(frame.sensors, 0, sizeof frame.sensors);
-        if (load(argv[1], &frame)) return 2;
-        ui_sample(&ui, &frame);
-        show(engine ? engine : "recorded");
-        open_list("Session peaks");
-        show(engine ? engine : "recorded");
-        return 0;
+    if (argc > 1) {
+        if (strcmp(argv[1], "--fahrenheit")) return 2;
+        frame.unit = FAHRENHEIT;
     }
     test_frame(&frame);
     begin(&frame, "DDE / D73N57B0 N57", 0x03ffffffu);

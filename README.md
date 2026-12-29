@@ -63,7 +63,6 @@ Open [docs/ui/ui-demo.html](docs/ui/ui-demo.html) in a browser to use the app wi
 | [hmi_dashboard](docs/hmi-dashboard.md) | The page we add to CFW: parts, functions and limits |
 | [Dependencies](docs/dependencies.md) | What the build downloads, how it is pinned and how to move a pin |
 | [Engine data](docs/engine-data.md) | How the app reads the car, engine types and coverage |
-| [Vehicle data](docs/vehicle-data.md) | Signals and units, recorded sessions and the offline controller lookup |
 | [Bench checks](docs/bench.md) | What only a head unit can confirm |
 
 ## Licenses

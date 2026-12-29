@@ -15,7 +15,7 @@ How the app gets its readings. See [screens and controls](screens.md) for what t
 
 ## Engine coverage
 
-The reader contains 85 E and F series engine profiles and picks one from the controller's identity. Our [offline table](vehicle-data.md#engine-coverage) is smaller and only used to inspect recordings. It does not restrict the app. Secondary-bank selection is not implemented.
+The reader contains 85 E and F series engine profiles and picks one from the controller's identity. Secondary-bank selection is not implemented.
 
 All four M57 and M57N2 profiles are included. They have no regeneration status or distance since regeneration. Their conversions have not been compared with a real engine. That M57N2 controllers answer through the CIC of an E60 is also unconfirmed.
 
