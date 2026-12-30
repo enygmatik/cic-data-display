@@ -1,6 +1,5 @@
 /out/
-/usb/
-/usb-dashboard/
+/stick/
 /.local/
 /docs/plans/
 __pycache__/

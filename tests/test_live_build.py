@@ -16,7 +16,7 @@ FILES = ["CFW/CFW.so", "CFW/runtime.so", "CFW/slot.xml", "copie_scr.sh"]
 class UsbFolderTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.usb = self.root / "usb"
+        self.usb = self.root / "stick/standard"
         built = self.root / "built"
         built.mkdir()
         for name in (live_build.toolchain.LIB, live_build.toolchain.COLLECTOR):
@@ -61,8 +61,8 @@ class UsbFolderTests(unittest.TestCase):
         self.download.assert_not_called()
         self.build.assert_called_with({"cicfw/module.h": b""}, {"src/a.c": b""}, ["src/a.c"])
 
-    def test_the_dashboard_stick_differs_in_two_files_of_cfw(self):
-        dest, changed = self.root / "usb-dashboard", self.root / "changed"
+    def test_the_dashboard_stick_differs_in_two_files_of_cfw_and_the_version(self):
+        dest, changed = self.root / "stick/dashboard", self.root / "changed"
         changed.mkdir()
         for name in live_build.CHANGED:
             (changed / name).write_text("ours")
@@ -72,11 +72,20 @@ class UsbFolderTests(unittest.TestCase):
         live_build.stage(dashboard=True)
         found = [{p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()} for root in (self.usb, dest)]
         self.assertEqual(set(found[0]), set(found[1]))
-        self.assertEqual({n for n in found[0] if found[0][n] != found[1][n]}, {"CFW/runtime.so", "CFW/slot.xml", "SHA256SUMS"})
+        self.assertEqual({n for n in found[0] if found[0][n] != found[1][n]}, {
+            "CFW/runtime.so", "CFW/slot.xml", "SHA256SUMS", "plugins/cic-data-display/plugin.ini"})
+        standard, ours = (files["plugins/cic-data-display/plugin.ini"].decode().splitlines() for files in found)
+        self.assertEqual([line for line in ours if line not in standard], [f"version={live_build.DASHBOARD_VERSION}"])
+        self.assertEqual(len(standard), len(ours))
 
-    def test_the_version_is_three_plain_numbers(self):
-        """CFW updates an app by itself only from one plain number to a higher one."""
-        self.assertRegex((live_build.deps.ROOT / "plugin.ini").read_text(), r"(?m)^version=\d+\.\d+\.\d+$")
+    def test_the_versions_are_releases_or_prereleases(self):
+        """0.5.0, or 0.5.0-rc.1 before it. CFW takes at most 15 characters. The dashboard stick has the higher one."""
+        manifest = (live_build.deps.ROOT / "plugin.ini").read_text()
+        versions = [next(line[8:] for line in manifest.splitlines() if line.startswith("version=")), live_build.DASHBOARD_VERSION]
+        for version in versions:
+            self.assertRegex(version, r"^(?=.{1,15}$)\d+\.\d+\.\d+(-(alpha|beta|rc)\.[1-9]\d*)?$")
+        standard, dashboard = ([int(n) for n in version.split("-")[0].split(".")] for version in versions)
+        self.assertLess(standard, dashboard)
 
     def test_changed_download_stops_before_the_build(self):
         self.installer.write_bytes(b"changed")
@@ -92,7 +101,7 @@ class UsbFolderTests(unittest.TestCase):
         self.assertFalse(self.usb.exists())
 
     def test_foreign_folder_is_kept(self):
-        self.usb.mkdir()
+        self.usb.mkdir(parents=True)
         (self.usb / "mine.txt").write_text("keep")
         with self.assertRaisesRegex(ValueError, "not made by"):
             live_build.stage()

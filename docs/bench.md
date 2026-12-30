@@ -34,14 +34,14 @@ The log only shows that the CIC switched off. Step 4 decides about the whole car
 
 This is the page we want, built with [our change to CFW](dependencies.md#our-change-to-cfw). It also shows how the CIC copes with a list that keeps changing. Do it parked, with the engine running. It takes about 30 minutes.
 
-**The risk:** our build of CFW's main program runs inside BMW's software and has never been in a car. If the display restarts, or anything of BMW's looks or works differently, insert the stick with `usb/`: it brings the released files back. Prepare that stick before you start.
+**The risk:** our build of CFW's main program runs inside BMW's software and has never been in a car. If the display restarts, or anything of BMW's looks or works differently, insert the stick with `stick/standard/`: it brings the released files back. Prepare that stick before you start.
 
 ### Install it
 
-1. Prepare two sticks as in the [installation guide](install.md#1-prepare-the-stick): one with what is inside `usb/`, one with what is inside `usb-dashboard/`.
-2. Insert the `usb/` stick first. It moves CFW to 0.12.4 as released. Coming from 0.9 this writes the flash memory once, with the author's own files. An installed app with a lower version is updated by itself.
+1. Prepare two sticks as in the [installation guide](install.md#1-prepare-the-stick): one with what is inside `stick/standard/`, one with what is inside `stick/dashboard/`.
+2. Insert the `stick/standard/` stick first. It moves CFW to 0.12.4 as released. Coming from 0.9 this writes the flash memory once, with the author's own files. An installed app with a lower version is updated by itself. If 0.5.0 or a prerelease is installed, choose **Settings → CFW → Install and manage apps → Engine Data → Update to 0.4.4**.
 3. In **Settings → CFW**, set **Logging** to **On**. Open the app and **Live Data**: it is a plain list. Check that values change and that BMW's own screens are as before.
-4. Remove that stick and insert the `usb-dashboard/` one. It changes two files and the pages of the apps, all on the hard disk, and the CIC restarts by itself. The app keeps its version: `APP_SAME` in `CFWINSTALL.TXT` is right.
+4. Remove that stick and insert the `stick/dashboard/` one. It changes two files and the pages of the apps, all on the hard disk, and the CIC restarts by itself. `APP_KEPT` in `CFWINSTALL.TXT` is right, because CFW does not install a prerelease by itself: choose **Settings → CFW → Install and manage apps → Engine Data → Update to 0.5.0-rc.1**.
 5. Open the app from **Vehicle information**. From the menu of CFW it has the plain list.
 
 ### Look at the page
@@ -50,7 +50,7 @@ Take a photo of each category.
 
 | Check | Expected |
 | --- | --- |
-| Open the app the first time after a restart | Note how long it takes, compared with the `usb/` stick |
+| Open the app the first time after a restart | Note how long it takes, compared with the `stick/standard/` stick |
 | Open **Live Data** a few times | A title, three icons, the engine and the list, about as fast as BMW's own lists. Nothing is cut off or overlaps. Note how much room is left at the right. |
 | Turn the controller | The selection moves through all rows |
 | The two columns | Names on the left, values lined up on the right. Note a name or a value that is cut, also one above its maximum, such as *!- Coolant (HIGH)*. |
@@ -87,7 +87,7 @@ These lines are there for this test and will be removed afterwards.
 | The list is empty, or has only the names | Photos and `framework.log` show whether the table or the column settings are the reason |
 | Something is cut, or the page is not wide | Other positions in the page file |
 | The icons are empty or do not react | The categories need another way, such as the last row *Next page* |
-| It is slow or flickers, or BMW's own screens change | Insert the `usb/` stick. Live Data stays a list. |
+| It is slow or flickers, or BMW's own screens change | Insert the `stick/standard/` stick. Live Data stays a list. |
 
 ## Engine and storage
 

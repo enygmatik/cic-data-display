@@ -9,13 +9,24 @@ make setup    # once, downloads the compiler image
 make usb
 ```
 
-This needs Docker with Linux ARM64 support. `make usb` tests and builds the app, downloads the pinned CFW, its source and the engine reader's source if needed, checks them against [`dependencies.lock.json`](../dependencies.lock.json) and fills `usb/` with everything for the stick. Compilation runs in a container without network access. Git ignores the folder. If you share it, keep the notices in it, see [NOTICE.md](../NOTICE.md).
+This needs Docker with Linux ARM64 support. `make usb` tests and builds the app, downloads the pinned CFW, its source and the engine reader's source if needed, checks them against [`dependencies.lock.json`](../dependencies.lock.json) and fills `stick/standard/` with everything for the stick. Compilation runs in a container without network access. Git ignores the folder. If you share it, keep the notices in it, see [NOTICE.md](../NOTICE.md).
 
 The [installation guide](install.md) continues from there. `make usb` copies it to the stick as `INSTALL.md`, so it must read well without the other documents.
 
-`make usb-dashboard` fills `usb-dashboard/` with the same app and a CFW that has [our change](dependencies.md#our-change-to-cfw). Only there do Live Data and Session peaks have a picture and two columns, and Live Data its icons.
+`make usb-dashboard` fills `stick/dashboard/` with the same app and a CFW that has [our change](dependencies.md#our-change-to-cfw). Only there do Live Data and Session peaks have a picture and two columns, and Live Data its icons.
 
-CFW updates an app by itself only when both versions are plain numbers and the new one is higher, so the version in `plugin.ini` is three plain numbers. Raise it when you put another build on the car. Both sticks of one build have the same app and the same version, and only CFW's files differ.
+The two sticks have the same app with two versions. `plugin.ini` has the version of the standard stick, and `DASHBOARD_VERSION` in `.cic-dev/live_build.py` the higher one of the dashboard stick. Versions follow [Semantic Versioning](https://semver.org):
+
+| Version | Use |
+|---|---|
+| `0.5.0-alpha.1` | Early build, features are missing |
+| `0.5.0-beta.1` | All features are in, bugs are expected |
+| `0.5.0-rc.1` | Release candidate, to be tested in the car |
+| `0.5.0` | Release |
+
+Raise the last number when you put another build on the car: `0.4.4` to `0.4.5`, `rc.1` to `rc.2`. CFW takes at most 15 characters.
+
+CFW updates an app by itself only when both versions are plain numbers and the new one is higher. To install a prerelease over another version, or the release over a prerelease, use the CFW menu: see [Update or remove](install.md#update-or-remove).
 
 ## Run it on a computer
 
@@ -46,7 +57,7 @@ The source in `src/` is described in the [architecture](architecture.md).
 | `deps.py` | Downloads and checks what `dependencies.lock.json` pins, and moves a pin to another release |
 | `toolchain.py`, `compile.sh` | The build for the CIC inside the pinned compiler image |
 | `compile-cfw.sh` | The build of CFW's main program with our change |
-| `live_build.py` | `make usb` and `make usb-dashboard`: builds and fills `usb/` or `usb-dashboard/` |
+| `live_build.py` | `make usb` and `make usb-dashboard`: builds and fills `stick/standard/` or `stick/dashboard/` |
 
 `tests/` has the tests, and in `tests/host/` the stand-ins for the CFW runtime and the engine reader that let the app run on a computer. They are compiled with the pinned headers of CFW and of the reader.
 
@@ -61,9 +72,9 @@ The build requires ELF32 little-endian SuperH, an exported module query and only
 A release holds the source code, which GitHub adds by itself, and the stick files as `cic-data-display-<version>-usb.zip`.
 
 ```sh
-make usb                                        # tests, then builds usb/ from the current commit
+make usb                                        # tests, then builds stick/standard/ from the current commit
 V=$(sed -n 's/^version=//p' plugin.ini)
-(cd usb && zip -q -r -X "../out/cic-data-display-$V-usb.zip" . -x '*.DS_Store')
+(cd stick/standard && zip -q -r -X "../../out/cic-data-display-$V-usb.zip" . -x '*.DS_Store')
 git tag -a "v$V" -m "Engine Data $V" && git push origin "v$V"
-gh release create "v$V" "out/cic-data-display-$V-usb.zip" --verify-tag --title "Engine Data $V" --notes "..."
+gh release create "v$V" "out/cic-data-display-$V-usb.zip" --verify-tag --title "Engine Data $V" --notes "..."   # a prerelease: add --prerelease
 ```

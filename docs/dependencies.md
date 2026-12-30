@@ -22,7 +22,7 @@ The app has no other dependency. The tools use only Python's standard library an
 | `CFW/runtime.so` | CFW's main program, which runs inside BMW's software | Compiled from the patched source with our compiler image, by `.cic-dev/compile-cfw.sh` |
 | `CFW/slot.xml` | The template for the pages of an app that is opened from a BMW menu | Written by the patched `tools/build.py` of CFW |
 
-The author builds CFW with another, older compiler. The unchanged source compiled with ours gives a program with the same functions and the same library, but **our build has not run in a car**. The files for the flash memory are always the released ones. Inserting the `usb/` stick brings the released files back.
+The author builds CFW with another, older compiler. The unchanged source compiled with ours gives a program with the same functions and the same library, but **our build has not run in a car**. The files for the flash memory are always the released ones. Inserting the `stick/standard/` stick brings the released files back.
 
 `make test` applies the patch and runs its test of the page. The rest of CFW's own tests need Linux, and are run by hand when the patch changes.
 

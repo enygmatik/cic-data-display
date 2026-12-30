@@ -4,7 +4,7 @@ CIC Data Display is licensed under the PolyForm Noncommercial License 1.0.0, see
 
 Required Notice: Copyright (c) 2026 Ion Manoil
 
-It uses the work of others. Each part keeps its own license. When you share the app or the `usb/` folder, this file and `LICENSE.md` must go with it.
+It uses the work of others. Each part keeps its own license. When you share the app or the `stick/standard/` folder, this file and `LICENSE.md` must go with it.
 
 ## CIC Live Monitor
 

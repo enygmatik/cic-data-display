@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -8,8 +9,9 @@ import zipfile
 import deps
 import toolchain
 
-DEST = deps.ROOT / "usb"
-DASHBOARD_DEST = deps.ROOT / "usb-dashboard"    # the same app, and CFW with our change
+DEST = deps.ROOT / "stick/standard"
+DASHBOARD_DEST = deps.ROOT / "stick/dashboard"    # the same app, and CFW with our change
+DASHBOARD_VERSION = "0.5.0-rc.1"    # higher than the version in plugin.ini, which is that of the standard stick
 APP = "cic-data-display"
 PICTURES = ("engine-normal.png", "engine-red.png", "gauge.png", *(f"icon-{name}{red}.png" for name in ("engine", "air", "filter")
                                                       for red in ("", "-red")))
@@ -35,7 +37,10 @@ def stage(dashboard=False):
             if set(z.namelist()) != set(cfw["installer"]["files"]):
                 raise ValueError("Unexpected files in the CFW installer")
             z.extractall(usb)
-        shutil.copyfile(deps.ROOT / "plugin.ini", app / "plugin.ini")
+        manifest = (deps.ROOT / "plugin.ini").read_text()
+        if dashboard:
+            manifest = re.sub(r"(?m)^version=.*$", f"version={DASHBOARD_VERSION}", manifest)
+        (app / "plugin.ini").write_text(manifest)
         for picture in PICTURES:
             shutil.copyfile(deps.ROOT / "assets" / picture, app / picture)
         if dashboard:
@@ -53,6 +58,7 @@ def stage(dashboard=False):
         (usb / "SHA256SUMS").write_text("".join(f"{sums[name]}  {name}\n" for name in sorted(sums)))
         if dest.exists():
             shutil.rmtree(dest)
+        dest.parent.mkdir(exist_ok=True)
         usb.rename(dest)
     print(f"Ready: copy everything inside {dest} to the root of a FAT32 stick")
 

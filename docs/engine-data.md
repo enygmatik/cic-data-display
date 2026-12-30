@@ -21,7 +21,7 @@ All four M57 and M57N2 profiles are included. They have no regeneration status o
 
 ## Build
 
-`make usb` compiles the app and the reader from pinned sources and packs CFW 0.12.4. The versions and digests are in `dependencies.lock.json`, see [dependencies](dependencies.md). Compare changes before moving a pin. Nothing downloaded is checked into this project, and `usb/` must not go through CI.
+`make usb` compiles the app and the reader from pinned sources and packs CFW 0.12.4. The versions and digests are in `dependencies.lock.json`, see [dependencies](dependencies.md). Compare changes before moving a pin. Nothing downloaded is checked into this project, and `stick/standard/` must not go through CI.
 
 ### Public and private builds of the reader
 

@@ -15,6 +15,8 @@ Every screen is made of BMW's own elements, drawn by the CIC: lists, a question 
 
 The app opens on its menu: **Live Data**, **Session peaks**, **Alerts** and **Settings**.
 
+![The menu of the app](images/menu.png)
+
 ## Live Data
 
 ![Live Data on a diesel](images/dashboard.png)
@@ -33,6 +35,9 @@ The app opens on its menu: **Live Data**, **Session peaks**, **Alerts** and **Se
 
 - The first row says *Engine data OK*, or why there is no engine data, such as *No answer. Ignition on?*. The installation guide [explains each message](install.md#4-first-test-parked). The rows never move.
 - A reading above your maximum stands out: *!- Coolant (HIGH): 118 °C*.
+
+![Live Data with coolant above its maximum](images/alert-reading.png)
+
 - A reading that your engine does not provide keeps its row and shows `--`. No diesel controller reports lambda today, so a diesel shows `--` there.
 - The app tells the engine type from the controller that answers, by the rule in [engine data](engine-data.md#what-runs-where). N53 and N54 share the MSD80, so an N53 gets the turbo sensors, with `--` for boost readings it does not have. Until the engine is recognized, the sensors are those of a diesel, with `--`.
 - Pushing a sensor does nothing.
@@ -44,7 +49,7 @@ The app has more sensors, such as soot and target pressures. They only appear on
 
 ![Live Data with three icons, an engine and a list with two columns](images/dashboard-page.png)
 
-With [our change to CFW](dependencies.md#our-change-to-cfw), Live Data opens on a wider BMW page. The CIC draws all of it. **It has not been in a car yet**, so the picture is a sketch.
+From version 0.5.0, with [our change to CFW](dependencies.md#our-change-to-cfw), Live Data opens on a wider BMW page. The CIC draws all of it. **It has not been in a car yet**, so the picture is a sketch.
 
 - **Categories:** *Engine*, *Air and fuel* and *Filter* on a diesel, *Engine* and *Air and fuel* on a petrol engine. Tilt the controller to the icons, turn to choose one and push. The title says which category is open.
 - **Icons** are white, and red while a reading of the category is above its maximum. If the app opens before it knows your engine, the third icon can stay until you push an icon.
