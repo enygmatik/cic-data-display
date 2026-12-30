@@ -10,7 +10,9 @@ A read-only app for the [CIC Plugin Framework](https://github.com/josemalm32/cic
 
 Every screen is made of BMW's own elements, which the CIC draws itself. The pictures here come from the [UI demo](docs/ui/ui-demo.html), not from a CIC. The [bench checks](docs/bench.md) list what is still to be confirmed in a car.
 
-**In the works, for version 0.5.0:** a page with icons, a picture and two columns for Live Data and Session peaks, also drawn by the CIC. It is developed on the branch [feat/dashboard-page](https://github.com/enygmatik/cic-data-display/tree/feat/dashboard-page) and waits for its first test in a car.
+**In the works, for version 0.5.0:** a [page with a picture](docs/screens.md#live-data-with-categories-and-a-picture) for Live Data and Session peaks, also drawn by the CIC. It needs [our change to CFW](docs/hmi-dashboard.md), and is built and waits for its first test in a car.
+
+![Live Data with three icons, an engine and a list with two columns](docs/images/dashboard-page.png)
 
 ## What it does
 
@@ -45,7 +47,14 @@ To build it yourself you also need Docker with Linux ARM64 support:
 ```sh
 make setup    # once, downloads the compiler image
 make usb      # tests, builds and fills stick/standard/
+
+make usb-dashboard   # the same with the new page, in stick/dashboard/: read docs/bench.md first
 ```
+
+| Folder | Version | What it is |
+| --- | --- | --- |
+| `stick/standard/` | 0.4.4 | The release: every screen is a BMW list, and CFW is as its author released it |
+| `stick/dashboard/` | 0.5.0-rc.1 | The next version, with the picture page and our change to CFW. Not tested in a car yet |
 
 ## Try it without a car
 
@@ -62,6 +71,7 @@ Open [docs/ui/ui-demo.html](docs/ui/ui-demo.html) in a browser to use the app wi
 | --- | --- |
 | [Development](docs/development.md) | Build, tests, preview, UI demo, tools, CI checks and releases |
 | [Architecture](docs/architecture.md) | Ports and adapters, and where a change goes |
+| [hmi_dashboard](docs/hmi-dashboard.md) | The page we add to CFW: parts, functions and limits |
 | [Dependencies](docs/dependencies.md) | What the build downloads, how it is pinned and how to move a pin |
 | [Engine data](docs/engine-data.md) | How the app reads the car, engine types and coverage |
 | [Bench checks](docs/bench.md) | What only a head unit can confirm |

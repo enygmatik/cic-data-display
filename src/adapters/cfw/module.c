@@ -1,5 +1,6 @@
-/* Every screen is a BMW list or question that CFW shows for the app. They only open from a press. */
+/* Every screen is a BMW list, page or question that CFW shows for the app. They only open from a press. */
 #include "adapters/cfw/app.h"
+#include "adapters/cfw/dashboard.h"
 #include "adapters/os/os.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +40,7 @@ static int start(const CicFwHostV1 *h, void **state) {
     app->log = h->log;
     app->notice = OFFERS(h, hmi_notice) ? h->hmi_notice : NULL;
     app->ui.link = LINK_SEARCHING;
+    app->ui.categories = OFFERS(h, hmi_dashboard) != 0;
     if (pthread_mutex_init(&app->lock, NULL)) { free(app); return -1; }
     if (os_cond_init(&app->wake)) { pthread_mutex_destroy(&app->lock); free(app); return -1; }
     pthread_t thread;
@@ -105,6 +107,7 @@ static int rows(void *state, char out[][CICFW_ROW_MAX], int max) {
     app->room = max;
     app_sent(app, out, n);
     log_trial(app);
+    dashboard_draw(app);
     status(app);
     pthread_mutex_unlock(&app->lock);
     return n;
@@ -112,6 +115,8 @@ static int rows(void *state, char out[][CICFW_ROW_MAX], int max) {
 
 static int open_list(struct App *app, const char *title) {
     const CicFwHostV1 *h = app->host;
+    app->ui.table = (app->ui.screen == UI_DASH || app->ui.screen == UI_PEAKS) && dashboard_open(app, title);
+    if (app->ui.table) return 1;
     CicFwHmiScreenV1 screen = {sizeof screen, title, NULL};
     return OFFERS(h, hmi_screen) && !h->hmi_screen(app->ctx, &screen);
 }
@@ -121,6 +126,8 @@ static void present(struct App *app, int listed) {
     const CicFwHostV1 *h = app->host;
     int sent = 1;
     app->watched = 0;
+    app->used_at = now_ms();
+    if (!listed) app->reported = 0;
     if (app->ui.asking) {
         CicFwHmiPopupV1 popup = {sizeof popup, "Service mode", "Service mode is on. Turn it off?", "Turn off", "Keep on"};
         sent = OFFERS(h, hmi_popup) && !h->hmi_popup(app->ctx, &popup);
@@ -179,9 +186,11 @@ static int32_t event(void *state, uint32_t kind, uint32_t id, const void *parcel
          * CFW is still closing its popup here. */
         ui_answer(&app->ui, id == CICFW_HMI_POPUP_YES);
         pthread_cond_broadcast(&app->wake);
+    } else if (kind == CICFW_MOD_EV_ACTION && dashboard_category(app, id)) {
+        present(app, 1);
     } else if (kind == CICFW_MOD_EV_VISIBILITY && id) {
         if (ui_list(&app->ui)) {
-            app->watched = 1;
+            app->reported = app->watched = 1;
             forward(app);
         }
     } else if (kind == CICFW_MOD_EV_VISIBILITY) {

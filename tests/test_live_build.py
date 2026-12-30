@@ -44,7 +44,7 @@ class UsbFolderTests(unittest.TestCase):
         live_build.stage()
         app = self.usb / "plugins/cic-data-display"
         self.assertEqual({f.name for f in app.iterdir()}, {
-            "plugin.ini", "cic_data_display.so", "n57-collect", "NOTICE.md", "LICENSE.md"})
+            "plugin.ini", "cic_data_display.so", "n57-collect", "NOTICE.md", "LICENSE.md", *live_build.PICTURES})
         self.assertTrue((self.usb / "NOTICE.md").is_file())
         manifest = (app / "plugin.ini").read_text().splitlines()
         self.assertIn("id=cic-data-display", manifest)
@@ -61,10 +61,31 @@ class UsbFolderTests(unittest.TestCase):
         self.download.assert_not_called()
         self.build.assert_called_with({"cicfw/module.h": b""}, {"src/a.c": b""}, ["src/a.c"])
 
-    def test_the_version_is_a_release_or_a_prerelease(self):
-        """0.5.0, or 0.5.0-rc.1 before it. CFW takes at most 15 characters."""
-        self.assertRegex((live_build.deps.ROOT / "plugin.ini").read_text(),
-                         r"(?m)^version=(?=.{1,15}$)\d+\.\d+\.\d+(-(alpha|beta|rc)\.[1-9]\d*)?$")
+    def test_the_dashboard_stick_differs_in_two_files_of_cfw_and_the_version(self):
+        dest, changed = self.root / "stick/dashboard", self.root / "changed"
+        changed.mkdir()
+        for name in live_build.CHANGED:
+            (changed / name).write_text("ours")
+        self.enterContext(patch.object(live_build, "DASHBOARD_DEST", dest))
+        self.enterContext(patch.object(live_build.toolchain, "build_cfw", return_value=changed))
+        live_build.stage()
+        live_build.stage(dashboard=True)
+        found = [{p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()} for root in (self.usb, dest)]
+        self.assertEqual(set(found[0]), set(found[1]))
+        self.assertEqual({n for n in found[0] if found[0][n] != found[1][n]}, {
+            "CFW/runtime.so", "CFW/slot.xml", "SHA256SUMS", "plugins/cic-data-display/plugin.ini"})
+        standard, ours = (files["plugins/cic-data-display/plugin.ini"].decode().splitlines() for files in found)
+        self.assertEqual([line for line in ours if line not in standard], [f"version={live_build.DASHBOARD_VERSION}"])
+        self.assertEqual(len(standard), len(ours))
+
+    def test_the_versions_are_releases_or_prereleases(self):
+        """0.5.0, or 0.5.0-rc.1 before it. CFW takes at most 15 characters. The dashboard stick has the higher one."""
+        manifest = (live_build.deps.ROOT / "plugin.ini").read_text()
+        versions = [next(line[8:] for line in manifest.splitlines() if line.startswith("version=")), live_build.DASHBOARD_VERSION]
+        for version in versions:
+            self.assertRegex(version, r"^(?=.{1,15}$)\d+\.\d+\.\d+(-(alpha|beta|rc)\.[1-9]\d*)?$")
+        standard, dashboard = ([int(n) for n in version.split("-")[0].split(".")] for version in versions)
+        self.assertLess(standard, dashboard)
 
     def test_changed_download_stops_before_the_build(self):
         self.installer.write_bytes(b"changed")

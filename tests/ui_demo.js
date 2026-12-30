@@ -35,6 +35,28 @@ const HOT = 'Coolant 101 °C, limit 100 °C';
 const warns = text => {const drawn = parts.screen.innerHTML; assert.equal(drawn.includes(`>${text}</text>`), true, text)};
 const quiet = () => assert.doesNotMatch(parts.screen.innerHTML, /, limit /);
 
+// The page with icons, a picture and two columns, on a CFW with our change.
+const left = () => key('ArrowLeft'), right = () => key('ArrowRight'), drawn = name => parts.screen.innerHTML.includes(`assets/${name}.png`);
+const cells = text => rows().filter(t => t.includes(text)).map(t => t.split('\t'));
+at('Main menu'); push(); at('Live Data: Engine'); assert.deepEqual(cells('Engine data'), [['Engine data', 'OK']]); assert.equal(rows().length, 8);
+assert.deepEqual(cells('Boost'), [['Boost', '0.84 bar']]); hides('Next page: Air and fuel');
+for (const name of ['engine-normal', 'icon-engine', 'icon-air', 'icon-filter']) assert(drawn(name) && fs.existsSync(path.join(root, `assets/${name}.png`)), name);
+left(); down(1); push(); at('Live Data: Air and fuel'); assert.deepEqual(cells('Manifold'), [['Manifold', '1840 hPa']]); shows('Engine data\tOK');
+press('temp', '101'); shows('Engine data\tOK'); quiet(); assert(drawn('icon-engine-red') && drawn('engine-red') && drawn('icon-air') && !drawn('icon-air-red'));
+left(); up(5); push(); at('Live Data: Engine'); shows('!- Coolant (HIGH)\t101 °C'); press('temp', '92'); assert(drawn('engine-normal') && drawn('icon-engine'));
+left(); down(5); push(); at('Live Data: Filter'); assert.equal(rows().length, 7); press('link', '3'); shows('Ignition on?\tNo answer'); press('link', '0');
+back(); at('Main menu'); push(); at('Live Data: Engine'); left(); right(); down(1); push(); at('Live Data: Engine');
+press('go', 'peaks'); assert.equal(rows().length, 8); assert(drawn('gauge') && !drawn('icon-engine') && !drawn('engine-normal')); assert.deepEqual(cells('Exhaust'), [['Exhaust', '612 °C']]);
+press('temp', '101'); shows('Coolant\t101 °C'); assert.equal(rows().length, 8); assert(drawn('gauge')); press('temp', '92');
+left(); choose('Reset peaks'); at('Session peaks'); shows('Exhaust\t328 °C');
+press('go', 'alerts'); assert.equal(rows().length, 17);
+press('go', 'dash'); press('engine', 'turbo'); assert(drawn('icon-air') && !drawn('icon-filter')); press('engine', 'diesel');
+const columns = [...html.match(/const CELLS=(.*);/)[1].matchAll(/\['([^']*)','([^']*)'\]/g)].map(m => m[1] + '\\t' + m[2]);
+const links = read('src/core/ui.c').match(/links\[\] = \{([\s\S]*?)\};/)[1];
+assert.deepEqual([...links.matchAll(/"([^"]*)"/g)].map(m => m[1]), columns);
+
+// Everything below is the app on a released CFW, where every screen is a list.
+press('cfw', 'released'); press('go', 'menu');
 at('Main menu'); assert.deepEqual(rows(), ['Live Data', 'Session peaks', 'Alerts', 'Settings']);
 push(); at(DASH); shows(OK); assert.equal(rows().length, 8); down(1); push(); at(DASH); up(2); push(); at(DASH); back(); at('Main menu');
 back(); at('BMW menu'); back(); at('BMW main menu'); down(1); push(); at('BMW menu'); down(1); push(); at('Main menu');
@@ -133,7 +155,7 @@ assert.equal(context.shown, +read('src/core/ui.h').match(/#define PAGES_SHOWN (\
 
 const absent = ['No supported sensors', 'More sensors', 'First sensors', 'This screen needs a newer CFW'];
 const app = read('src/adapters/cfw/module.c'), label = app.match(/static void status\([\s\S]*?\n}/)[0] + app.match(/static void present\([\s\S]*?\n}/)[0];
-const texts = [read('src/core/ui.c'), label].join('\n').replace(/^#.*$/gm, '').match(/"(?:[^"\\\n]|\\.)*"/g)
+const texts = [read('src/core/ui.c').replace(links, ''), label].join('\n').replace(/^#.*$/gm, '').match(/"(?:[^"\\\n]|\\.)*"/g)
   .map(t => t.slice(1, -1)).filter(t => /^[A-Z][a-z]/.test(t));
 assert(texts.length > 20);
 for (const text of new Set(texts)) assert.notEqual(script.includes(text), absent.includes(text), `demo and app differ: "${text}"`);

@@ -1,10 +1,10 @@
 PYTHON ?= $(shell command -v python3.13 || command -v python3)
 DEV := .cic-dev
-.PHONY: help setup test preview demo usb deps-check deps-bump
+.PHONY: help setup test preview demo usb usb-dashboard deps-check deps-bump
 .NOTPARALLEL:
 
 help:
-	@echo "For the car: make setup (once), then make usb"
+	@echo "For the car: make setup (once), then make usb or make usb-dashboard"
 	@echo "On the computer: make test preview demo"
 	@echo "Dependencies: make deps-check | make deps-bump CFW=0.13.0 | make deps-bump READER=0.5.10"
 
@@ -14,7 +14,7 @@ setup:
 SDK = .local/sdk
 READER_DIR = .local/reader
 READY = .local/ready
-$(READY): dependencies.lock.json NOTICE.md $(DEV)/deps.py
+$(READY): dependencies.lock.json NOTICE.md $(DEV)/deps.py cfw/hmi_dashboard.patch
 	$(PYTHON) $(DEV)/deps.py unpack
 $(READER_DIR)/%: $(READY) ;
 
@@ -23,9 +23,9 @@ export ASAN_OPTIONS = detect_stack_use_after_return=0
 HOST_FLAGS = -Wall -Wextra -Werror -DHOST_TEST -Isrc -Itests/host -isystem $(READER_DIR)/include -isystem $(SDK)/include
 HEADERS := $(shell find src tests/host -name '*.h' -o -name '*.def') $(READY) Makefile
 SHARED = src/core/ui.c src/core/readings.c
-MODULE = src/adapters/cfw/module.c src/adapters/cfw/session.c
+MODULE = src/adapters/cfw/module.c src/adapters/cfw/session.c src/adapters/cfw/dashboard.c
 READER_SOURCES = $(addprefix $(READER_DIR)/,$(shell $(PYTHON) $(DEV)/deps.py sources))
-BINARIES = out/test_rows out/test_ui out/test_ui_pages out/test_app out/test_live out/screens \
+BINARIES = out/test_dashboard out/cfw_dashboard out/test_rows out/test_ui out/test_ui_pages out/test_app out/test_live out/screens \
 	out/reader_control out/reader_engines out/reader_collect
 
 out/reader_%:
@@ -46,10 +46,17 @@ out/test_ui out/test_ui_pages: tests/test_ui.c $(SHARED) $(HEADERS)
 out/screens: tests/host/screens.c $(SHARED) $(HEADERS)
 out/test_app: tests/test_app.c $(MODULE) src/adapters/os/os.c tests/host/source.c $(SHARED) $(HEADERS)
 out/test_live: tests/test_live.c $(MODULE) src/adapters/os/os.c src/adapters/reader/live.c src/adapters/reader/telemetry.c $(SHARED) $(HEADERS)
-# The app shows one page. This tests the lists with more pages.
+# A CFW without icons gets one page. This tests the lists with more pages, as with our page in CFW.
 out/test_ui_pages: EXTRA_FLAGS = -DPAGES_SHOWN=3
-out/test_app out/test_live: LIBS = -pthread
-out/test_rows out/test_ui out/test_ui_pages out/test_app out/test_live: FLAGS = -fsanitize=address,undefined
+out/test_dashboard: tests/test_dashboard.c $(MODULE) src/adapters/os/os.c tests/host/source.c $(SHARED) $(HEADERS)
+# The test of our change to CFW, from the patch. It has its own dlopen and dlsym. Under these names the address sanitizer on Linux does not call them.
+out/cfw_dashboard: $(READY)
+	@mkdir -p out
+	cd .local/cfw && $(CC) -std=gnu99 -Wall -Wextra -Werror -g -fsanitize=address,undefined -Iinclude -Isrc \
+		-Ddlopen=test_dlopen -Ddlsym=test_dlsym \
+		tests/host/test_dashboard.c src/runtime/dashboard.c src/runtime/cic_hmi.c -o $(CURDIR)/$@
+out/test_dashboard out/test_app out/test_live: LIBS = -pthread
+out/test_rows out/test_ui out/test_ui_pages out/test_app out/test_dashboard out/test_live: FLAGS = -fsanitize=address,undefined
 
 test: $(BINARIES)
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -fsyntax-only -Isrc src/core/*.c
@@ -61,6 +68,8 @@ test: $(BINARIES)
 	out/test_app settle
 	out/test_app background
 	out/test_live
+	out/test_dashboard
+	out/cfw_dashboard
 	out/reader_control
 	out/reader_engines
 	out/reader_collect; test $$? -eq 64
@@ -76,6 +85,10 @@ demo: out/screens $(READY)
 
 usb: test
 	$(PYTHON) $(DEV)/live_build.py
+
+# The same app, and CFW with our change
+usb-dashboard: test
+	$(PYTHON) $(DEV)/live_build.py --dashboard
 
 deps-check:
 	$(PYTHON) $(DEV)/deps.py check

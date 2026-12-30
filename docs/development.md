@@ -13,7 +13,9 @@ This needs Docker with Linux ARM64 support. `make usb` tests and builds the app,
 
 The [installation guide](install.md) continues from there. `make usb` copies it to the stick as `INSTALL.md`, so it must read well without the other documents.
 
-The version in `plugin.ini` follows [Semantic Versioning](https://semver.org):
+`make usb-dashboard` fills `stick/dashboard/` with the same app and a CFW that has [our change](dependencies.md#our-change-to-cfw). Only there do Live Data and Session peaks have a picture and two columns, and Live Data its icons.
+
+The two sticks have the same app with two versions. `plugin.ini` has the version of the standard stick, and `DASHBOARD_VERSION` in `.cic-dev/live_build.py` the higher one of the dashboard stick. Versions follow [Semantic Versioning](https://semver.org):
 
 | Version | Use |
 |---|---|
@@ -38,7 +40,7 @@ make test preview
 
 ## UI demo
 
-Open [`docs/ui/ui-demo.html`](ui/ui-demo.html) in a browser to try the app without a car: the controller, alerts with BMW's line on its main menu, the ignition, Service mode, the one-minute limits and a restart of the CIC. The look of the list is a sketch. The rows and what a push does are those of the app. It is a separate copy of the logic, in JavaScript, so change it together with the app. New ideas can be tried there first. Its **Engine** buttons switch between the three engine types. The pictures in `docs/images/` are taken from it: replace them when a screen changes.
+Open [`docs/ui/ui-demo.html`](ui/ui-demo.html) in a browser to try the app without a car: the controller, alerts with BMW's line on its main menu, the ignition, Service mode, the one-minute limits and a restart of the CIC. The look of the list is a sketch. The rows and what a push does are those of the app. It is a separate copy of the logic, in JavaScript, so change it together with the app. New ideas can be tried there first. Its **Engine** buttons switch between the three engine types. The pictures in `docs/images/` are taken from it: replace them when a screen changes. Its **CFW** buttons switch between a CFW with [our page](hmi-dashboard.md) and a released one. The pictures in `assets/` are those the app sends to the CIC: the engine and the gauge are 290 × 300, an icon 50 × 50.
 
 `make demo` checks its behavior, that its texts, sensors and sensor groups match the C code, and that its lists for alerts have the same rows as those of `make preview`.
 
@@ -54,7 +56,8 @@ The source in `src/` is described in the [architecture](architecture.md).
 | --- | --- |
 | `deps.py` | Downloads and checks what `dependencies.lock.json` pins, and moves a pin to another release |
 | `toolchain.py`, `compile.sh` | The build for the CIC inside the pinned compiler image |
-| `live_build.py` | `make usb`: builds and fills `stick/standard/` |
+| `compile-cfw.sh` | The build of CFW's main program with our change |
+| `live_build.py` | `make usb` and `make usb-dashboard`: builds and fills `stick/standard/` or `stick/dashboard/` |
 
 `tests/` has the tests, and in `tests/host/` the stand-ins for the CFW runtime and the engine reader that let the app run on a computer. They are compiled with the pinned headers of CFW and of the reader.
 

@@ -138,7 +138,7 @@ static void dashboard(void) {
     feed(COOLANT_C, 118, 1);
     assert(!strcmp(row(0), "Engine data OK") && !strcmp(row(1), "!- Coolant (HIGH): 118 °C") && count == 8 + ALL_PAGES);
     push(0); at(UI_DASH); assert(!strcmp(row(1), "!- Coolant (HIGH): 118 °C"));
-
+    ui.table = 1; assert(!strcmp(row(0), "Engine data\tOK") && !strcmp(row(1), "!- Coolant (HIGH)\t118 °C") && count == 8); ui.table = 0;
     feed(COOLANT_C, -40, 1); assert(!strcmp(row(1), "Coolant: -40 °C"));
     feed(COOLANT_C, 0, 0); assert(!strcmp(row(1), "Coolant: --"));
     fresh(); ui_identify(&ui, "DME / MSD80 N54", ~0u);

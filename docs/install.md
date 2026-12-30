@@ -1,6 +1,6 @@
 # Install on the car
 
-You install two things from one USB stick: first the CIC Plugin Framework (CFW), then this app. The zip of a [release](https://github.com/enygmatik/cic-data-display/releases/latest) has everything for the stick. To build it yourself, `make usb` prepares the same in the `stick/standard/` folder. Git ignores that folder.
+You install two things from one USB stick: first the CIC Plugin Framework (CFW), then this app. The zip of a [release](https://github.com/enygmatik/cic-data-display/releases/latest) has everything for the stick. To build it yourself, `make usb` prepares the same in the `stick/standard/` folder. Git ignores that folder. `make usb-dashboard` fills `stick/dashboard/` instead, with the new page for Live Data and Session peaks, which has not been in a car yet: read the bench checks first.
 
 ## Before you start
 
@@ -18,7 +18,7 @@ You need:
 ## 1. Prepare the stick
 
 1. If the stick was used for CFW before, delete its old `CFW` and `plugins` folders.
-2. Copy everything **inside** the unzipped release or `stick/standard/` to the root of the stick. `copie_scr.sh` must be at the top level, not inside another folder.
+2. Copy everything **inside** the unzipped release, `stick/standard/` or `stick/dashboard/` to the root of the stick. `copie_scr.sh` must be at the top level, not inside another folder.
 3. On a Mac, remove its hidden extra files and check the copy. Replace `STICK` with the name of your stick:
 
    ```sh

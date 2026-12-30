@@ -17,8 +17,9 @@
 #include <unistd.h>
 
 extern char **environ;
-unsigned test_keep_ms = 60000, test_trial_ms = 60000;
+unsigned test_keep_ms = 60000, test_trial_ms = 60000, test_unseen_ms = 60000;
 unsigned test_silent_ms = 60000, test_check_ms = 60000, test_answer_ms = 20000, test_minute_ms = 60000;
+const char *const test_folders[3] = {"out/pictures", "out/none", "out/none"};
 extern const CicFwModuleV1 *cicfw_module_query(void);
 static const CicFwModuleV1 *module;
 static void *self;
@@ -27,7 +28,11 @@ static pthread_mutex_t runtime = PTHREAD_MUTEX_INITIALIZER;
 static char list[32][CICFW_ROW_MAX];
 static int count, pending;
 static int native, asking, callback, away;     /* away: another app is open */
-static char title[96], note[96], question[96];
+static int on_page;            /* the open list is on the dashboard */
+static int unreported;         /* the CFW.so of a released CFW: it does not say that the dashboard is in front */
+static char title[96], note[96], question[96], names[96];
+static int layout, refuse_page, images_sent;
+static unsigned char image[4][16];      /* the end of each picture on the dashboard, as CFW copied it */
 static _Atomic int refreshes, sources, no_thread;
 static _Thread_local int peer = -1;
 static int paired[256];
@@ -90,6 +95,33 @@ static int hmi_screen(void *ctx, const CicFwHmiScreenV1 *s) {
     snprintf(note, sizeof note, "%s", s->label ? s->label : "");
     if (!native) pending = LIST_OPENS;
     native = 1;
+    on_page = 0;
+    return 0;
+}
+static void copy_image(uint32_t place, const CicFwHmiImageV1 *i) {
+    assert(place < 4 && i->size > 16 && i->size <= CICFW_DASH_IMAGE_MAX && !i->reserved && !memcmp(i->png, "\x89PNG", 4));
+    memcpy(image[place], (const char *)i->png + i->size - 16, 16);
+    ++images_sent;
+}
+static int hmi_dashboard(void *ctx, const CicFwHmiDashboardV1 *p) {
+    (void)ctx;
+    if (refuse_page || !templates(CICFW_HOST_CAP_HMI_DASHBOARD) || !p) return -1;
+    assert(p->struct_size == sizeof *p && p->columns == 2);
+    snprintf(title, sizeof title, "%s", p->title ? p->title : "");
+    snprintf(names, sizeof names, "%s|%s|%s", p->icon[0].name ? p->icon[0].name : "", p->icon[1].name ? p->icon[1].name : "",
+             p->icon[2].name ? p->icon[2].name : "");
+    for (uint32_t i = 0; i < 3; ++i) if (p->icon[i].name) copy_image(i, &p->icon[i].image);
+    if (p->picture.png) copy_image(CICFW_DASH_PICTURE, &p->picture);
+    layout = (int)p->layout;
+    if (!native || !on_page) pending = LIST_OPENS;
+    native = on_page = 1;
+    return 0;
+}
+/* As in runtime.c: also from rows(), with the lock. */
+static int hmi_dashboard_image(void *ctx, uint32_t place, const CicFwHmiImageV1 *i) {
+    (void)ctx;
+    if (!native || !on_page) return -1;
+    copy_image(place, i);
     return 0;
 }
 static int hmi_popup(void *ctx, const CicFwHmiPopupV1 *p) {
@@ -155,6 +187,7 @@ static void unlock(void) {
     while (pending) {
         int what = pending;
         pending = 0;
+        if (what == LIST_OPENS && on_page && unreported) continue;
         if (what == LIST_OPENS) module->event(self, CICFW_MOD_EV_VISIBILITY, 1, NULL);    /* CFW reports its list screen too */
         else { reopen(); settle(); }
     }
@@ -198,6 +231,7 @@ static void tick(void) {
 }
 #define eventually(condition) do { int left = 600, met; while (!(met = !!(condition)) && --left) tick(); assert(met && #condition); } while (0)
 
+static int has_dashboard;      /* this CFW has the page at all */
 static void boot(char *data) {
     assert(mkdtemp(data));
     module = cicfw_module_query();
@@ -205,6 +239,7 @@ static void boot(char *data) {
         .set_message = set_message,
         .log = log_line, .parcel_bytes = parcel_bytes,
         .hmi_screen = hmi_screen, .hmi_popup = hmi_popup, .hmi_notice = hmi_notice,
+        .hmi_dashboard = has_dashboard ? hmi_dashboard : NULL, .hmi_dashboard_image = has_dashboard ? hmi_dashboard_image : NULL,
         .dir = "tests/host", .data_dir = data, .spawn_logged = spawn_child};
     assert(module->init(NULL, &self));
     host.data_dir = NULL; assert(module->init(&host, &self)); host.data_dir = data;

@@ -2,7 +2,7 @@
 
 The app follows **ports and adapters**. A core holds the logic and does no I/O. Each outside system has one adapter, and the adapters meet the core and each other only through the core's functions and one small port header. Both adapters share the helpers of `adapters/os`. The outside systems are the CIC Plugin Framework (CFW) and the engine reader.
 
-The app is a plugin module that runs inside the head unit's software. It draws nothing, and that is a rule: every screen is made of BMW's own elements. The full-screen drawing of earlier versions was too slow and is not coming back. The module gives CFW a title and rows of text, and the CIC shows them with its own elements. The engine reader is a separate program that the module starts.
+The app is a plugin module that runs inside the head unit's software. It draws nothing, and that is a rule: every screen is made of BMW's own elements. The full-screen drawing of earlier versions was too slow and is not coming back. The module gives CFW a title, rows of text and a few pictures, and the CIC shows them with its own elements. The engine reader is a separate program that the module starts.
 
 See [development](development.md) for the build, the tests and the tools, and [engine data](engine-data.md) for what the reader adapter does with the car.
 
@@ -47,7 +47,7 @@ Every include of a project file is written from `src/`, such as `#include "core/
 
 `src/core/ui.c` is a state machine over `struct Ui`. An adapter hands it an event: a chosen row, an answer, a frame of readings. It changes the state and returns. It never calls an adapter. Every screen is a list: `ui_title` and `ui_rows` give its text and `ui_select` takes a push. `struct Ui` is plain data.
 
-`src/core/readings.c` has the table of sensors from `signals.def` and writes a reading as text. `signals.def` gives every sensor its name, the reader's number for it, its unit, range and lifetime. `src/core/groups.def` has the sensors of each engine type, page by page, and the page titles. The app shows only the first page: `PAGES_SHOWN` in `ui.h` says how many. The sensors of the other pages are then neither shown nor read, and `make test` runs the core with all pages so that they keep working.
+`src/core/readings.c` has the table of sensors from `signals.def` and writes a reading as text. `signals.def` gives every sensor its name, the reader's number for it, its unit, range and lifetime. `src/core/groups.def` has the sensors of each engine type, page by page, and the page titles. On a CFW without icons for them the app shows only the first page: `PAGES_SHOWN` in `ui.h` says how many. The sensors of the other pages are then neither shown nor read, and `make test` runs the core with all pages so that they keep working.
 
 ## The ports
 
@@ -59,11 +59,21 @@ A port is a header of functions, whose implementation is chosen when the module 
 
 | Adapter | Talks to | Files |
 | --- | --- | --- |
-| `adapters/cfw` | CFW: its callbacks, lists, popups and BMW's line for messages | `module.c` has the callbacks. `session.c` has the worker that runs the engine reader, refreshes the open list, sends warnings, decides when the engine is read, and keeps Service mode and the alert limits in the app's data folder. `app.h` is private to the folder |
+| `adapters/cfw` | CFW: its callbacks, lists, the page of Live Data, popups and BMW's line for messages | `module.c` has the callbacks. `dashboard.c` opens Live Data on the page with categories and a picture, if CFW has it. `session.c` has the worker that runs the engine reader, refreshes the open list, sends warnings, decides when the engine is read, and keeps Service mode and the alert limits in the app's data folder. `app.h` is private to the folder |
 | `adapters/reader` | The engine reader, a child process, over a local socket | `live.c` starts it and tells it what to read. `telemetry.c` checks its readings and calculates boost |
 | `adapters/os` | The operating system | `os.c` |
 
 One lock guards everything in `struct App` that changes after `start`. What `start` copies from CFW (its folders and functions) never changes and is read without it. The worker never holds it while it calls CFW's `refresh`, because CFW then asks for the rows on that same thread. It does hold it for `hmi_notice`, which only stores the text and never calls back. So `stop` can remove the text and be sure that the worker does not send another.
+
+### The page with categories
+
+`dashboard.c` opens Live Data and Session peaks on [`hmi_dashboard`](hmi-dashboard.md) when CFW offers it. Session peaks has a gauge and no icons. If CFW does not have the page, does not offer it where the app was opened, or refuses it, both are plain lists. The app itself calls no function of BMW: that is CFW's part.
+
+`ui.table` says that the open screen is on that page. `ui_rows` then puts a tab between the name and the value. `ui.categories` says that this CFW has the page at all. The core then has all pages of the engine type instead of `PAGES_SHOWN`, also where Live Data is a plain list, so that a limit is not dropped because the app was opened from another menu.
+
+The pictures in `assets/` are our own. The app reads them on its worker, and sends one from `rows` only when it is another one than before. A picture that is due asks for a refresh like a changed row does. BMW's pictures must never be checked in or put on a stick: the app is to read them in the car.
+
+With the `CFW.so` of a released CFW, the app does not hear that the page was covered or left with MENU. `unseen` in `session.c` therefore ends reading half an hour after the last push. It does not apply when CFW reports it, or while an alert is set.
 
 ### Refreshing a list
 
