@@ -1,5 +1,4 @@
 #include "adapters/cfw/app.h"
-#include "adapters/cfw/dashboard.h"
 #include "adapters/os/os.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -10,16 +9,14 @@
 #include <unistd.h>
 
 #ifdef HOST_TEST
-extern unsigned test_keep_ms, test_unseen_ms, test_silent_ms, test_check_ms, test_answer_ms, test_minute_ms;
+extern unsigned test_keep_ms, test_silent_ms, test_check_ms, test_answer_ms, test_minute_ms;
 #define KEEP_MS test_keep_ms
-#define UNSEEN_MS test_unseen_ms
 #define SILENT_MS test_silent_ms
 #define CHECK_MS test_check_ms
 #define ANSWER_MS test_answer_ms
 #define MINUTE_MS test_minute_ms
 #else
 #define KEEP_MS 60000
-#define UNSEEN_MS 1800000
 #define SILENT_MS 60000
 #define CHECK_MS 60000      /* with an alert, from one stop to the next look whether the engine answers */
 #define ANSWER_MS 20000     /* how long that takes: finding the engine needs several requests of up to 2 s */
@@ -35,15 +32,9 @@ pid_t app_spawn(struct App *app, const char *path, char *const argv[]) { return 
  * CFW does report when one of its lists is hidden, so reading goes on for as long as that is open. */
 static int recent(const struct App *app) { return now_ms() - app->keep_from < KEEP_MS; }
 
-/* The CFW.so in the flash of a released CFW does not say whether the dashboard is in front. The driver
- * may have left it with MENU, so without an alert reading stops half an hour after the last push. */
-static int unseen(const struct App *app) {
-    return app->watched && app->ui.table && !app->reported && now_ms() - app->used_at >= UNSEEN_MS;
-}
-
 static int wanted(const struct App *app) {
     if (app->closed || !app->loaded || app->ui.service || app->stopped) return 0;
-    return ui_alerts(&app->ui) || (app->opened && ((app->watched && !unseen(app)) || recent(app)));
+    return ui_alerts(&app->ui) || (app->opened && (app->watched || recent(app)));
 }
 
 void app_used(struct App *app) {
@@ -99,7 +90,6 @@ static int outdated(const struct App *app) {
     if (app->closed || app->room <= 0) return 0;
     int n = ui_rows(&copy, rows, app->room);
     if (n != app->sent_count) return 1;
-    if (dashboard_outdated(app)) return 1;
     for (int i = 0; i < n; ++i) if (strcmp(rows[i], app->sent[i])) return 1;
     return 0;
 }
@@ -333,7 +323,6 @@ static void keep_limits(struct App *app) {
 void *app_source_thread(void *arg) {
     struct App *app = arg;
     struct Stored list[STORED_MAX];
-    dashboard_load(app);
     int stored = load_service(app), found = load_limits(app, list);
     pthread_mutex_lock(&app->lock);
     app->rewrite = found < 0;
@@ -397,7 +386,7 @@ void *app_source_thread(void *arg) {
         app->ui.reading = 0;
         app->checking = 0;
         if (broken) end_reading(app);
-        app->ui.link = waiting(app) ? LINK_NO_ANSWER : app->stopped || unseen(app) ? LINK_STOPPED : LINK_SEARCHING;
+        app->ui.link = waiting(app) ? LINK_NO_ANSWER : app->stopped ? LINK_STOPPED : LINK_SEARCHING;
         pthread_mutex_unlock(&app->lock);
     }
     pthread_cond_destroy(&app->wake);

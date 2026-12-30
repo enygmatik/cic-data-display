@@ -15,27 +15,16 @@ CORE = b'#define N57_VERSION "2.0"\n'
 NOTICE = b"Required Notice: Copyright (c) someone\n"
 MODULE = b"#define CICFW_MODULE_ABI_MAJOR    1u\nint a;\nint b;\nint c;\nint d;\n"
 RUNTIME = b"#define CF_FRAMEWORK_ABI 7u /* a note */\n"
-CHANGE = """diff --git a/include/cicfw/module.h b/include/cicfw/module.h
---- a/include/cicfw/module.h
-+++ b/include/cicfw/module.h
-@@ -1,4 +1,5 @@
-+#define CICFW_HOST_CAP_HMI_DASHBOARD 512u
- #define CICFW_MODULE_ABI_MAJOR    1u
- int a;
- int b;
- int c;
-"""
 
 
 class CfwTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory()))
-        for name, value in {"LOCAL": self.root / "local", "ROOT": self.root, "PATCH": self.root / "change.patch",
+        for name, value in {"LOCAL": self.root / "local", "ROOT": self.root,
                             "CFW": self.root / "local/cfw"}.items():
             self.enterContext(patch.object(deps, name, value))
         self.enterContext(patch.object(deps, "download", side_effect=OSError("offline")))
         (self.root / "NOTICE.md").write_text(NOTICE.decode() + COMMIT)
-        (self.root / "change.patch").write_text(CHANGE)
         self.files = {"include/cicfw/module.h": MODULE, "src/runtime/runtime.c": RUNTIME, "NOTICE.md": NOTICE}
         self.cfw = {"project": "someone/framework", "version": "1.0", "commit": COMMIT, "framework_abi": 7, "module_abi": 1,
                     "installer": {"file": "CFW-1.0-usb.zip", "url": "https://example.invalid/", "files": ["a", "b"]},
@@ -54,16 +43,10 @@ class CfwTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, message):
             deps.cfw_source(self.cfw)
 
-    def test_the_pinned_source_with_our_change(self):
+    def test_the_pinned_source(self):
         deps.write_tree(deps.CFW, deps.cfw_source(self.cfw))
-        deps.apply_patch(deps.CFW)
-        self.assertEqual(deps.sdk_headers(), {"cicfw/module.h": b"#define CICFW_HOST_CAP_HMI_DASHBOARD 512u\n" + MODULE})
+        self.assertEqual(deps.sdk_headers(), {"cicfw/module.h": MODULE})
         self.assertEqual((deps.CFW / "src/runtime/runtime.c").read_bytes(), RUNTIME)
-
-    def test_our_change_must_fit(self):
-        deps.write_tree(deps.CFW, {**self.files, "include/cicfw/module.h": b"other\n"})
-        with self.assertRaisesRegex(ValueError, "does not fit"):
-            deps.apply_patch(deps.CFW)
 
     def test_a_changed_added_or_missing_file(self):
         for files in ({**self.files, "src/runtime/runtime.c": RUNTIME + b"int more;\n"}, {**self.files, "tools/new.py": b""},
@@ -129,10 +112,6 @@ class CfwTests(unittest.TestCase):
         for expected in ("changed: include/cicfw/module.h (+1 -0)", "+/* added */", "installer adds c", "installer drops b",
                          "framework_abi changes from 7 to 8"):
             self.assertIn(expected, text)
-        self.assertNotIn("must be adapted:", text)
-
-    def test_bump_says_when_our_change_does_not_fit(self):
-        self.assertIn("Our change must be adapted", self.bumped(MODULE.replace(b"    ", b" ")))
 
 
 class ReaderTests(unittest.TestCase):

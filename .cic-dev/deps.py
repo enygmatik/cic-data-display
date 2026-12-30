@@ -1,5 +1,5 @@
 """What the app takes from outside, as dependencies.lock.json pins it: the CIC Plugin Framework
-(its installer and its source, with our change to it), the engine reader of CIC Live Monitor and the compiler image.
+(its installer and its source), the engine reader of CIC Live Monitor and the compiler image.
 Nothing else is downloaded."""
 import argparse
 import difflib
@@ -10,8 +10,6 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
-import subprocess
-import tempfile
 import urllib.request
 import zipfile
 
@@ -21,8 +19,7 @@ LOCAL = ROOT / ".local"
 SDK = LOCAL / "sdk"
 READER = LOCAL / "reader"
 READY = LOCAL / "ready"
-CFW = LOCAL / "cfw"        # the source of CFW with our change
-PATCH = ROOT / "cfw/hmi_dashboard.patch"
+CFW = LOCAL / "cfw"        # the source of CFW
 HEADER = "include/cicfw/module.h"
 ABI = {"module_abi": (HEADER, "CICFW_MODULE_ABI_MAJOR"), "framework_abi": ("src/runtime/runtime.c", "CF_FRAMEWORK_ABI")}
 RELEASES = "https://github.com/{project}/releases/download/v{version}/{file}"
@@ -141,14 +138,6 @@ def write_tree(folder, files):
         save(folder / name, data)
 
 
-def apply_patch(folder):
-    """Without the ceiling, git would take the paths from our own repository and skip them all."""
-    done = subprocess.run(["git", "apply", "--whitespace=nowarn", str(PATCH)], cwd=folder, capture_output=True, text=True,
-                          env={**os.environ, "GIT_CEILING_DIRECTORIES": str(folder.resolve().parent)})
-    if done.returncode or b"CICFW_HOST_CAP_HMI_DASHBOARD" not in (folder / HEADER).read_bytes():
-        raise ValueError(f"{PATCH.name} does not fit this source of CFW\n{done.stderr}".strip())
-
-
 def sdk_headers():
     """The header of CFW our module is built with, by the name it is included with. After unpack()."""
     return {HEADER.removeprefix("include/"): (CFW / HEADER).read_bytes()}
@@ -193,7 +182,6 @@ def unpack():
     source, reader = cfw_source(pins["cfw"]), reader_files(pins["reader"])
     READY.unlink(missing_ok=True)
     write_tree(CFW, source)
-    apply_patch(CFW)
     write_tree(SDK, {"include/" + name: data for name, data in sdk_headers().items()})
     write_tree(READER, reader)
     READY.touch()
@@ -281,14 +269,8 @@ def bump(version):
             print(f"{key} changes from {old[key]} to {new[key]}: check whether the app must be adapted")
     pins["cfw"] = new
     write_lock(pins)
-    with tempfile.TemporaryDirectory() as tmp:
-        write_tree(Path(tmp) / "cfw", after)
-        try:
-            apply_patch(Path(tmp) / "cfw")
-        except ValueError as exc:
-            print(f"Our change must be adapted: {exc}")
     print(f"dependencies.lock.json now pins CFW {version}. Review the changes above, update NOTICE.md and the "
-          "documents, then run make test usb usb-dashboard and the bench checks.")
+          "documents, then run make test usb and the bench checks.")
 
 
 if __name__ == "__main__":

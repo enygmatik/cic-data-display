@@ -1,9 +1,8 @@
-"""Compile the app and our change to CFW for the CIC with the pinned Linux ARM64 compiler image."""
+"""Compile the app for the CIC with the pinned Linux ARM64 compiler image."""
 import argparse
 import os
 from pathlib import Path
 import subprocess
-import sys
 import tempfile
 
 import deps
@@ -43,26 +42,6 @@ def build(sdk_headers, reader_files, collector_sources):
                "-e", "READER_SOURCES=" + " ".join(collector_sources),
                "-v", f"{DEV}:/tools:ro", "-v", f"{out}:/out",
                "--entrypoint", "/bin/sh", IMAGE, "/tools/compile.sh")
-    return out
-
-
-def build_cfw(tree):
-    """runtime.so and slot.xml of CFW with our change, from its patched source in tree."""
-    out = ROOT / "out/cfw"
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("runtime.so", "runtime.txt", "slot.xml"):
-        (out / name).unlink(missing_ok=True)
-    check_image()
-    ask = ("import sys; sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True; import build; "
-           "ids = build.reserved_ids()[3]; page = build.slot_xml(ids); problems = build.check_dashboard(page, ids); "
-           "sys.exit(str(problems)) if problems else None; open(sys.argv[2], 'wb').write(page); "
-           "print(*build.RUNTIME_SOURCES)")
-    sources = subprocess.run([sys.executable, "-I", "-c", ask, str(tree / "tools"), str(out / "slot.xml")],
-                             check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
-    docker("run", "--rm", "--platform", "linux/arm64", "--network", "none", "--cap-drop", "ALL",
-           "--user", f"{os.getuid()}:{os.getgid()}", "-e", f"RUNTIME_SOURCES={sources}",
-           "-v", f"{tree}:/cfw:ro", "-v", f"{DEV}:/tools:ro", "-v", f"{out}:/out",
-           "--entrypoint", "/bin/sh", IMAGE, "/tools/compile-cfw.sh")
     return out
 
 

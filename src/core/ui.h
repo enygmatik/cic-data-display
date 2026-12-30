@@ -11,8 +11,8 @@ enum UiScreen { UI_MENU, UI_DASH, UI_PEAKS, UI_ALERTS, UI_VALUES, UI_SETTINGS };
 enum Engine { ENGINE_UNKNOWN, ENGINE_DIESEL, ENGINE_TURBO, ENGINE_ASPIRATED };
 enum { MAX_PLACES = 7, MENU_ROWS = 4, LEAST_ROWS = 9 };
 
-/* How many pages of core/groups.def the app shows when CFW has no page with icons for them. The sensors
- * of the pages behind it are neither shown nor read. With more than one, the last row opens the next page. */
+/* How many pages of core/groups.def the app shows. The sensors of the pages behind it are neither
+ * shown nor read. With more than one, the last row opens the next page. */
 #ifndef PAGES_SHOWN
 #define PAGES_SHOWN 1
 #endif
@@ -34,8 +34,6 @@ struct Ui {
     int has_reset;
     int service;
     int reading;
-    int categories;     /* this CFW has a page with icons, so Live Data has all pages of the engine */
-    int table;          /* Live Data or Session peaks is open on that page: a tab in a row starts the second column */
 };
 
 void ui_new_session(struct Ui *);
@@ -47,7 +45,6 @@ int ui_list(const struct Ui *);         /* a list of its own is open, not the me
 void ui_title(const struct Ui *, char title[ROW_MAX]);
 int ui_rows(struct Ui *, char rows[][ROW_MAX], int max);
 void ui_select(struct Ui *, int row, uint32_t now);
-void ui_category(struct Ui *, int page);     /* the page behind an icon of Live Data */
 void ui_answer(struct Ui *, int off);
 unsigned ui_requested(const struct Ui *);
 

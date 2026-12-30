@@ -22,7 +22,7 @@ Required Notice: Copyright (c) 2026 josemalm32 (https://github.com/josemalm32)
 - Project: https://github.com/josemalm32/cic-plugin-framework
 - Version: 0.12.4, commit c1b1e943cc3ee6cfcff5b395adc7e88674e980bf
 - License: PolyForm Noncommercial 1.0.0, https://polyformproject.org/licenses/noncommercial/1.0.0
-- Used for: the installer in `CFW/` and `copie_scr.sh`, copied without changes, and the header our module is built with. The stick of `make usb-dashboard` has two changed files, `CFW/runtime.so` and `CFW/slot.xml`. They are built from the framework's source with our change, `cfw/hmi_dashboard.patch`, which adds the page `hmi_dashboard`. That patch is a new work based on the framework, under the same license. The framework contains LVGL under the MIT license, see `CFW/LVGL-LICENCE.txt`.
+- Used for: the installer in `CFW/` and `copie_scr.sh`, copied without changes, and the header our module is built with. The framework contains LVGL under the MIT license, see `CFW/LVGL-LICENCE.txt`.
 
 ## What this means
 

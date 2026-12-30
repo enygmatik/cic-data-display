@@ -23,9 +23,6 @@ static const struct Page pages[] = {
 static int group(const struct Ui *ui) { return ui->engine ? ui->engine : ENGINE_DIESEL; }
 
 _Static_assert(PAGES_SHOWN >= 1 && PAGES_SHOWN <= MAX_DASHBOARDS, "PAGES_SHOWN is out of range");
-static int shown(const struct Ui *ui) {
-    return ui->categories ? MAX_DASHBOARDS : PAGES_SHOWN;
-}
 
 struct Layout {
     int count, n[MAX_DASHBOARDS], shows[MAX_DASHBOARDS][MAX_PLACES];
@@ -38,7 +35,7 @@ static void lay_out(const struct Ui *ui, struct Layout *l) {
     for (unsigned p = 0; p < sizeof pages / sizeof *pages; ++p) {
         const struct Page *page = &pages[p];
         int first = !l->count, *shows = l->shows[l->count], n = 0;
-        if (page->engine != group(ui) || l->count == shown(ui)) continue;
+        if (page->engine != group(ui) || l->count == PAGES_SHOWN) continue;
         for (int k = 0; k < page->count && n < page->limit; ++k) {
             int sensor = page->sensors[k];
             if (!placed[sensor] && (first || provided(ui, sensor))) placed[shows[n++] = sensor] = 1;
@@ -157,7 +154,7 @@ static void show(struct Ui *ui, int screen) {
 
 void ui_home(struct Ui *ui) {
     show(ui, UI_MENU);
-    ui->asking = ui->table = 0;
+    ui->asking = 0;
 }
 
 /* The limits of sensors that Live Data does not show go. */
@@ -257,9 +254,8 @@ static void open_values(struct Ui *ui, int i) {
     lower(ui, value_rows(ui) / 2);
 }
 
-/* The last row opens the next page, unless the pages have icons. Session peaks then keeps to the first page. */
+/* The last row opens the next page. */
 static int page_row(const struct Ui *ui) {
-    if (ui->table || (ui->categories && ui->screen == UI_PEAKS)) return 0;
     return ui_pages(ui) > 1;
 }
 
@@ -284,25 +280,6 @@ static int readings(const struct Ui *ui, char rows[][ROW_MAX], int max) {
         ++n;
     }
     if (ui->screen == UI_PEAKS && n < max) append_text(rows[n++], 0, "Reset peaks");
-    return n;
-}
-
-/* Live Data and Session peaks in two columns, with a tab between them. The mark is beside the name, so that
- * the values line up. The rows are those of readings(), so a push means the same. */
-static int table(const struct Ui *ui, char rows[][ROW_MAX]) {
-    static const char *const links[] = {
-        [LINK_OK] = "Engine data\tOK", [LINK_SEARCHING] = "Engine\tSearching...",
-        [LINK_NO_SERVICE] = "Diagnosis\tNot available", [LINK_NO_ANSWER] = "Ignition on?\tNo answer",
-        [LINK_LOST] = "Lost\tReconnecting", [LINK_UNSUPPORTED] = "Engine\tNot supported",
-        [LINK_STOPPED] = "Reopen app\tStopped"};
-    int list[MAX_PLACES], places = ui_places(ui, ui->page, list), peaks = ui->screen == UI_PEAKS, n = 0;
-    const struct DashboardFrame *f = peaks ? &ui->peaks : &ui->now;
-    if (!peaks) append_text(rows[n++], 0, links[ui->link]);
-    for (int k = 0; k < places; ++k, ++n) {
-        int i = list[k], pos = name(rows[n], i, !peaks && ui_high(ui, i));
-        append_reading(rows[n], append_text(rows[n], pos, "\t"), i, f->sensors[i], f->unit);
-    }
-    if (peaks) append_text(rows[n++], 0, "Reset peaks");
     return n;
 }
 
@@ -342,7 +319,7 @@ int ui_rows(struct Ui *ui, char rows[][ROW_MAX], int max) {
     ui->room = max;
     switch (ui->screen) {
     case UI_DASH:
-    case UI_PEAKS: return ui->table ? table(ui, rows) : readings(ui, rows, max);
+    case UI_PEAKS: return readings(ui, rows, max);
     case UI_ALERTS: return sensors(ui, rows, max);
     case UI_VALUES: return values(ui, rows);
     case UI_SETTINGS:
@@ -411,10 +388,6 @@ void ui_select(struct Ui *ui, int row, uint32_t now) {
     ui->page = 0;
     if (ui->service && menu[row].reads_engine) ui->asking = 1;
     else show(ui, menu[row].screen);
-}
-
-void ui_category(struct Ui *ui, int page) {
-    if (ui->screen == UI_DASH && page >= 0 && page < ui_pages(ui)) ui->page = page;
 }
 
 unsigned ui_requested(const struct Ui *ui) {

@@ -14,8 +14,6 @@ struct Trial {
     struct { uint32_t stamp; unsigned count, gap; } sensors[SENSOR_COUNT];
 };
 
-enum { PICTURE_PLACES = MAX_DASHBOARDS + 1 };     /* an icon for each category, and the engine */
-
 struct App {
     pthread_mutex_t lock;
     pthread_cond_t wake;
@@ -54,11 +52,6 @@ struct App {
     uint32_t moved_at;
     struct Trial trial;
     char units[64];
-    int reported;                           /* CFW said that the open list is in front, so it also says when it is not */
-    uint32_t used_at;                       /* the last push */
-    const void *shown[PICTURE_PLACES];      /* the pictures on the open page of Live Data */
-    char pictures[3][240];
-    int pictures_noted;
 };
 
 #define OFFERS(h, call) ((h)->struct_size >= offsetof(CicFwHostV1, call) + sizeof (h)->call && (h)->call)
